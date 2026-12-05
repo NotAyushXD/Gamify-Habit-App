@@ -124,6 +124,12 @@ body { font-family: "Figtree", "Roboto", system-ui, sans-serif; }
 @keyframes hq-bars { from { transform: scaleX(0) } to { transform: scaleX(1) } }
 @keyframes hq-glow { 0%,100% { opacity: .55 } 50% { opacity: .95 } }
 .hq-glow { animation: hq-glow 2.4s ease-in-out infinite; }
+/* Poké Ball catch: the creature turns red and is pulled in, the ball drops, wobbles, then clicks shut or bursts open. */
+@keyframes hq-suck { 0% { transform: scale(1); filter: none; opacity: 1 } 35% { filter: brightness(1.5) sepia(1) saturate(7) hue-rotate(-35deg) } 100% { transform: scale(0) translateY(26px); filter: brightness(2) sepia(1) saturate(8) hue-rotate(-35deg); opacity: 0 } }
+@keyframes hq-ball-drop { 0% { transform: translate(-50%,-50%) translateY(-34px) } 55% { transform: translate(-50%,-50%) translateY(0) } 75% { transform: translate(-50%,-50%) translateY(-9px) } 100% { transform: translate(-50%,-50%) } }
+@keyframes hq-ball-wobble { 0%,100% { transform: translate(-50%,-50%) rotate(0) } 25% { transform: translate(-50%,-50%) rotate(-24deg) } 70% { transform: translate(-50%,-50%) rotate(18deg) } }
+@keyframes hq-ball-burst { 0% { transform: translate(-50%,-50%) scale(1); opacity: 1 } 100% { transform: translate(-50%,-50%) scale(1.8); opacity: 0 } }
+@keyframes hq-pop-in { 0% { transform: scale(0); opacity: 0 } 60% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1) } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition: none !important; } }
 :focus-visible { outline: 2px solid rgb(var(--primary)); outline-offset: 2px; }
 input[type="range"] { accent-color: rgb(var(--primary)); }
@@ -342,7 +348,7 @@ function eggChain(growth) {
 
 /* ---------- game/World.kt (planned piece 2: the map). Real habits are the fuel: steps, dojo doors and the hilltop gate. ---------- */
 const WCFG = { tile: 32, stepsStart: 40, perHabit: 20, perTask: 10, perPerfectDay: 30, perReflection: 10, encounter: 0.16,
-  dojoNeeds: 0.75, dojoDays: 7, gateLevel: 10, trainerCoins: 5, leaderCoins: 20, spawn: { x: 9, y: 29 }, restSpot: { x: 4, y: 26 } };
+  dojoNeeds: 0.75, dojoDays: 7, gateLevel: 10, trainerCoins: 5, leaderCoins: 20, spawn: { x: 9, y: 29 }, restSpot: { x: 4, y: 26 }, ballsPerHabit: 1, ballPrice: 20 };
 // . grass  , tall grass (wild creatures, 1 step each)  * flowers  = path  ~ water  T tree  # fence  B building  G hilltop gate  s sign
 const WMAP = [
   "TTTTTTTTTTTTTTTTTTTT", "T,,,,.TTBBBBTT.,,,,T", "T,,,,..TBBBBT..,,,,T", "T,,*...TBBBBT...*,,T", "T,,....*.==..*....,T",
@@ -350,7 +356,7 @@ const WMAP = [
   "TTT......==......TTT", "#########GG#########", "T........==s.......T", "T.~~~~...==..,,,,,.T", "T~~~~~~..==.,,,,,,.T",
   "T~~~~~~..==.,,,,,,,T", "T.~~~~...==..,,,,..T", "T........==........T", "T.BBBB...==...,,,,.T", "T.BBBB...==..,,,,,.T",
   "T.BBBB...==..,,,,,.T", "T..========........T", "########.==.########", "#..BBBB..==..BBBB..#", "#..BBBB..==..BBBB..#",
-  "#..BBBB..==..BBBB..#", "#...============...#", "#*.......==.......*#", "#..*.BB..==..s..*..#", "#....BB..==........#",
+  "#..BBBB..==..BBBB..#", "#...============...#", "#*.......==.......*#", "#..*.BB..==..sBBB..#", "#....BB..==...BBB..#",
   "#*..*....==....*..*#", "####################",
 ];
 const WH = WMAP.length, WW = WMAP[0].length;
@@ -370,6 +376,7 @@ const BUILDINGS = [
   { id: "SOUL", kind: "DOJO", name: "Soul Dojo", x: 8, y: 1, w: 4, h: 3, roof: "#D9962A", leader: "Elder Fen", cid: "bloomhorn", crest: "Bloom Crest", look: { shirt: "#D9962A", hair: "#F2F0EA", skin: "#F0C9A6" },
     hello: "Kindness to yourself is a kind of strength. Show me.", win: "There it is. A gentle, steady heart." },
   { id: "home", kind: "HOME", name: "Your home", x: 5, y: 28, w: 2, h: 2, roof: "#9C7B62" },
+  { id: "mart", kind: "MART", name: "Poké Mart", x: 14, y: 28, w: 3, h: 2, roof: "#3D7BD8" },
 ];
 const buildingAt = (x, y) => BUILDINGS.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
 const TRAINERS = [
@@ -389,6 +396,12 @@ const SIGNS = {
 const PLAYER_LOOK = { shirt: "#F08A4B", hair: "#2E2622", skin: "#E3AE86", cap: "#0F8B6F", pack: "#3E6B8A" };
 
 // Steps: earned only from real actions since the world started (like coins, never from the game itself).
+// Poké Balls: one for every habit finished since the world started (never from the game itself), plus any bought at the mart.
+function ballsEarned(db, c, from, to) {
+  let n = 0;
+  for (const h of db.habits) { const S = c.S[h.id] || {}; for (const d in S) if (+d >= from && +d <= to && S[d].done) n += WCFG.ballsPerHabit; }
+  return n;
+}
 function stepsEarned(db, c, from, to) {
   let n = 0;
   for (const h of db.habits) { const S = c.S[h.id] || {}; for (const d in S) if (+d >= from && +d <= to && S[d].done) n += WCFG.perHabit; }
@@ -457,7 +470,7 @@ function emptyDb(today) {
     settings: { limit: 3, quietStart: 1410, quietEnd: 360, checklist: true },
     perms: { overlay: false, notifAccess: false, usage: false, location: "none", exact: false, notifications: false },
     reminderLog: [], snoozes: [], seenWelcome: false, nextId: 1000,
-    world: { x: WCFG.spawn.x, y: WCFG.spawn.y, dir: "up", hp: 100, spent: 0, since: today, beaten: {}, badges: [] }, journal: {},
+    world: { x: WCFG.spawn.x, y: WCFG.spawn.y, dir: "up", hp: 100, spent: 0, since: today, beaten: {}, badges: [], ballsBought: 0, ballsThrown: 0, martSpent: 0 }, journal: {},
   };
 }
 
@@ -538,6 +551,7 @@ function seedDb(today) {
   // World: started two days ago, with 46 steps left and a slightly tired companion.
   db.world = { ...db.world, since: today - 2, hp: 72 };
   db.world.spent = WCFG.stepsStart + stepsEarned(db, c, today - 2, today) - 46;
+  db.world.ballsThrown = Math.max(0, ballsEarned(db, c, today - 2, today) - 3); // start the demo with 3 balls in the bag
   return db;
 }
 
@@ -628,7 +642,7 @@ function deriveToday(db, now) {
   const earnedSince = Object.entries(c.dayTotal).filter(([d]) => +d >= db.coinsStart).reduce((a, [, v]) => a + v, 0);
   const sparWins = db.spars.reduce((a, s) => a + (s.result === "WON" ? (s.coins ?? CFG.sparWinCoins) : 0), 0);
   const spent = db.redemptions.reduce((a, r) => a + r.cost, 0);
-  const coins = Math.max(0, earnedSince + sparWins + db.bonusCoins - spent);
+  const coins = Math.max(0, earnedSince + sparWins + db.bonusCoins - spent - (db.world.martSpent || 0));
   const growth = Math.max(0, earnedSince + sparWins + db.growthOffset);
   const egg = eggChain(growth);
   // Growth split by Mind / Body / Soul for the egg line (points shared equally between an item's dimensions).
@@ -643,7 +657,8 @@ function deriveToday(db, now) {
   const bond = companion ? bondOf(db, companion.id) : 0;
   const compState = !companion ? null : confirmedToday > 0 ? "ACTIVE" : today - lastDone >= CFG.restingDays ? "RESTING" : "WAITING";
   const steps = Math.max(0, WCFG.stepsStart + stepsEarned(db, c, db.world.since, today) - db.world.spent);
-  return { today, c, habits, tasks, totalPoints, lifetime, level, bal, coins, growth, egg, eggSplit, companion, bond, stage: stageOf(bond), compState, steps, dimWeek: dimWeek(db, c, today),
+  const balls = Math.max(0, ballsEarned(db, c, db.world.since, today) + (db.world.ballsBought || 0) - (db.world.ballsThrown || 0));
+  return { today, c, habits, tasks, totalPoints, lifetime, level, bal, coins, growth, egg, eggSplit, companion, bond, stage: stageOf(bond), compState, steps, balls, dimWeek: dimWeek(db, c, today),
     tickets: Math.max(0, confirmedToday - sparsToday), confirmedToday, nudge: dailyNudge(habits, bal) };
 }
 
@@ -839,6 +854,7 @@ function CelebrationOverlay({ c, onDone }) {
           </div>
           {c.points > 0 && <div className={cx("font-extrabold text-primary tabular-nums", c.big ? "text-[26px] mt-2" : "text-[15px]")}>+{c.points}</div>}
           {c.steps > 0 && <div className={cx("font-extrabold text-amber tabular-nums", c.big ? "text-[15px] mt-1" : "text-[14px]")}>👣 +{c.steps}</div>}
+          {c.balls > 0 && <div className={cx("font-extrabold text-coral tabular-nums flex items-center justify-center gap-1", c.big ? "text-[15px] mt-1" : "text-[14px]")}><PokeBall size={15} />+{c.balls}</div>}
         </div>
       </div>
     </div>
@@ -1084,7 +1100,7 @@ function TodayScreen({ D, db, now, act, nav, hop }) {
           <ReflectCard db={db} D={D} onOpen={(score) => setReflect({ score })} />
           {D.companion && <button type="button" onClick={() => nav.tab("world")} className="rounded-[22px] bg-card p-3.5 flex items-center gap-3 text-left hover:brightness-[.98]">
             <div className="w-12 h-12 rounded-2xl bg-[#8CCF80] grid place-items-center overflow-hidden"><Person look={PLAYER_LOOK} size={26} /></div>
-            <div className="flex-1 min-w-0"><div className="text-[15px] font-bold text-fg">👣 {D.steps} steps to explore</div><div className="text-[12.5px] text-onsv truncate">{worldHint(db, D)}</div></div>
+            <div className="flex-1 min-w-0"><div className="text-[15px] font-bold text-fg">👣 {D.steps} steps · {D.balls} Poké Ball{plural(D.balls)}</div><div className="text-[12.5px] text-onsv truncate">{worldHint(db, D)}</div></div>
             <I.ChevronRight size={18} className="text-onsv" />
           </button>}
           <div className="text-[12.5px] italic text-onsv text-center px-6">“{quoteOfTheDay(now.day)}”</div>
@@ -1789,6 +1805,38 @@ function RestFx({ at }) {
     {ps.map((p, i) => <span key={i} style={{ ...pos, top: at.y + 20, "--px": p.px, width: p.s, height: p.s, background: p.c, clipPath: "polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%)", animation: `hq-rest-up 1s ${p.d}s ease-out both` }} />)}
   </>;
 }
+function PokeBall({ size = 26, lit }) {
+  return (
+    <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" style={{ display: "block" }}>
+      <circle cx="20" cy="20" r="18" fill="#F7F7F7" stroke="#222" strokeWidth="2.5" />
+      <path d="M2 20 A18 18 0 0 1 38 20 Z" fill="#E3352B" stroke="#222" strokeWidth="2.5" />
+      <path d="M8 12 A13 13 0 0 1 16 6" stroke="#fff" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity=".7" />
+      <rect x="2" y="18" width="36" height="4" fill="#222" />
+      <circle cx="20" cy="20" r="6" fill="#F7F7F7" stroke="#222" strokeWidth="2.5" />
+      <circle cx="20" cy="20" r="2.6" fill={lit ? "#FF5A4F" : "#FFFFFF"} stroke="#999" strokeWidth=".8" />
+    </svg>
+  );
+}
+/* The ball's part of a catch, drawn at the target: thrown in an arc, pulls the creature in, wobbles, clicks or bursts. */
+function CatchFx({ fx, geo }) {
+  const at = geo.them, ground = { x: at.x, y: at.y + 30 };
+  const pos = (p) => ({ position: "absolute", display: "block", left: p.x, top: p.y, pointerEvents: "none" });
+  if (fx.phase === "throw") return <span style={{ ...pos(geo.me), "--dx": at.x - geo.me.x + "px", "--dy": at.y - geo.me.y + "px", "--ax": "0px", "--ay": "-90px", animation: "hq-arc .75s ease-in both" }}><PokeBall size={28} /></span>;
+  if (fx.phase === "absorb") return <>
+    <span style={{ ...pos(at), width: 130, height: 130, borderRadius: 99, background: "radial-gradient(circle, rgba(255,70,60,.65), rgba(255,70,60,0) 65%)", animation: "hq-aura .7s ease-out forwards" }} />
+    <span style={{ ...pos(at), transform: "translate(-50%,-50%)" }}><PokeBall size={30} lit /></span>
+  </>;
+  if (fx.phase === "wobble") return <span style={{ ...pos(ground), transform: "translate(-50%,-50%)", animation: fx.first ? "hq-ball-drop .35s ease-out, hq-ball-wobble .6s .35s ease-in-out" : "hq-ball-wobble .6s ease-in-out" }}><PokeBall size={30} lit /></span>;
+  if (fx.phase === "click") return <>
+    <span style={{ ...pos(ground), transform: "translate(-50%,-50%)" }}><PokeBall size={30} /></span>
+    {[-1, 0, 1].map((i) => <span key={i} style={{ ...pos(ground), "--px": i * 22 + "px", width: 12, height: 12, background: "#FFD23F", clipPath: "polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%)", animation: `hq-rest-up .9s ${0.15 + Math.abs(i) * 0.1}s ease-out both` }} />)}
+  </>;
+  if (fx.phase === "break") return <>
+    <span style={{ ...pos(at), width: 130, height: 130, borderRadius: 99, background: "radial-gradient(circle, rgba(255,255,255,.9), rgba(255,255,255,0) 65%)", animation: "hq-aura .5s ease-out forwards" }} />
+    <span style={{ ...pos(ground), animation: "hq-ball-burst .45s ease-out forwards" }}><PokeBall size={30} lit /></span>
+  </>;
+  return null;
+}
 function Hearts({ at }) {
   return <>{Array.from({ length: 7 }, (_, i) => <span key={i} style={{ position: "absolute", display: "block", left: at.x, top: at.y, "--px": (i - 3) * 14 + "px", fontSize: 18, color: "#FF6FA0", pointerEvents: "none", animation: `hq-rest-up 1.2s ${i * 0.08}s ease-out both` }}>❤</span>)}</>;
 }
@@ -1858,7 +1906,7 @@ function BattleScreen({ db, D, act, nav, params = {} }) {
   const theirSlot = (them) => (them.rests > 0 && them.energy <= them.max * SPAR.restBelow / 100 ? 2 : Math.random() * 100 < SPAR.bigChance ? 1 : 0);
   const end = (me, them, turn, steps) => {
     const outcome = them.energy <= 0 ? "WON" : me.energy <= 0 ? "LOST" : turn >= SPAR.maxTurns ? "DRAW" : "PLAYING";
-    if (outcome === "WON") steps.push([mode === "WILD" ? `${them.c.name} is tired out. Offer it a snack?` : `${them.c.name} is tired out and bows. You won!`, null, 1200]);
+    if (outcome === "WON") steps.push([mode === "WILD" ? `${them.c.name} is tired out. Throw a Poké Ball!` : `${them.c.name} is tired out and bows. You won!`, null, 1200]);
     if (outcome === "LOST") steps.push([`${me.c.name} needs a breather. Good match!`, null, 1200]);
     if (outcome === "DRAW") steps.push(["Both are tired out. It's a draw!", null, 1200]);
     return outcome;
@@ -1870,14 +1918,14 @@ function BattleScreen({ db, D, act, nav, params = {} }) {
     const owned = db.owned.some((o) => o.id === them.c.id);
     let result = null;
     if (outcome === "WON") result = mode === "SPAR" ? `+${CFG.sparWinCoins} coins · bond +1` : mode === "WILD" ? "Bond +1" : mode === "TRAINER" ? (first ? `+${WCFG.trainerCoins} coins · bond +1` : "Bond +1") : first ? `🏅 ${st.who.crest} · +${WCFG.leaderCoins} coins` : "Bond +1";
-    if (outcome === "FRIEND") result = owned ? `You already have ${them.c.name}. It waves and runs off happily.` : `${them.c.name} joined your collection!`;
+    if (outcome === "FRIEND") result = owned ? `You already have ${them.c.name}, so you let it go. It waves and runs off happily.` : `${them.c.name} was caught and joined your collection!`;
     if (outcome === "LOST") {
       const m = matchup(them.c.dim, me.c.dim);
       result = (world ? `You walked back to the Rest House and ${me.c.name} is rested again.` : "Every session you confirm makes your companion stronger.") + (m === 1 ? ` Tip: ${dimOf(them.c.dim).label} beats ${dimOf(me.c.dim).label}. Try a companion it doesn't beat.` : "");
     }
     if (outcome === "DRAW") result = "No coins, no loss. Try again another time.";
     setSt((s) => ({ ...s, outcome, result }));
-    if (outcome === "FRIEND" && !owned) act.celebrate({ big: true, emoji: "🤝", title: `${them.c.name} befriended!`, message: `A ${dimOf(them.c.dim).label} creature joined your collection.` });
+    if (outcome === "FRIEND" && !owned) act.celebrate({ big: true, emoji: "🎉", title: `${them.c.name} was caught!`, message: `A ${dimOf(them.c.dim).label} creature joined your collection.` });
     if (outcome === "WON" && mode === "LEADER" && first) act.celebrate({ big: true, emoji: "🏅", title: st.who.crest, message: `You beat ${st.who.leader}. +${WCFG.leaderCoins} coins` });
   };
   const play = (slot) => {
@@ -1890,12 +1938,17 @@ function BattleScreen({ db, D, act, nav, params = {} }) {
     say(steps, () => { setSt((s) => ({ ...s, me, them, turn })); if (outcome !== "PLAYING" && !(outcome === "WON" && mode === "WILD")) finish(outcome, me, them); if (outcome === "WON" && mode === "WILD") setSt((s) => ({ ...s, tired: true })); });
   };
   const befriend = () => {
-    if (st.busy || st.outcome !== "PLAYING") return;
+    if (st.busy || st.outcome !== "PLAYING" || D.balls <= 0) return;
+    act.throwBall();
     const me = { ...st.me }, them = { ...st.them }, steps = [];
     const chance = them.energy <= 0 ? 1 : Math.min(0.92, Math.max(0.08, 1.05 - them.energy / them.max));
-    steps.push([`You toss ${them.c.name} a berry snack…`, () => ({ fx: { phase: "snack", id: Math.random() } }), 900]);
-    if (Math.random() < chance) { steps.push([`${them.c.name} wants to come with you! 🎉`, () => ({ fx: { phase: "friend", id: Math.random() } }), 1300]); say(steps, () => finish("FRIEND", me, them)); return; }
-    steps.push([`${them.c.name} sniffs it… not yet. Tire it out a bit more.`, () => ({ fx: null }), 1100]);
+    const caught = Math.random() < chance, shakes = caught ? 3 : Math.floor(Math.random() * 3);
+    const ball = (phase, extra) => () => ({ fx: { phase, by: "me", target: "them", id: Math.random(), ...extra } });
+    steps.push(["You threw a Poké Ball!", ball("throw"), 760]);
+    steps.push([`${them.c.name} was pulled inside…`, ball("absorb"), 700]);
+    for (let i = 0; i < shakes; i++) steps.push([["Wobble…", "Wobble… wobble…", "Wobble… wobble… wobble…"][i], ball("wobble", { first: i === 0 }), 850]);
+    if (caught) { steps.push([`Gotcha! ${them.c.name} was caught!`, ball("click"), 1500]); say(steps, () => finish("FRIEND", me, them)); return; }
+    steps.push([[`${them.c.name} broke free straight away!`, `${them.c.name} broke free! Tire it out a bit more.`, `Argh, so close! ${them.c.name} broke free!`][shakes], ball("break"), 1100]);
     move(me, them, steps, false, theirSlot(them));
     const turn = st.turn + 1, outcome = end(me, them, turn, steps);
     say(steps, () => { setSt((s) => ({ ...s, me, them, turn })); if (outcome !== "PLAYING") finish(outcome, me, them); });
@@ -1918,7 +1971,11 @@ function BattleScreen({ db, D, act, nav, params = {} }) {
     if (fx.slot === 1 || fx.eff === 1 || fx.dim === "BODY") arena.current.animate([{ transform: "translate(0,0)" }, { transform: "translate(-7px,3px)" }, { transform: "translate(6px,-4px)" }, { transform: "translate(-3px,2px)" }, { transform: "translate(0,0)" }], { duration: 360, easing: "ease-out" });
   }, [fx && fx.id]);
   const spriteAnim = (who) => {
+    if (who === "them" && st.outcome === "FRIEND") return { opacity: 0 };
     if (!fx || !geo) return {};
+    if (who === "them" && fx.phase === "absorb") return { animation: "hq-suck .55s ease-in forwards" };
+    if (who === "them" && (fx.phase === "wobble" || fx.phase === "click")) return { opacity: 0 };
+    if (who === "them" && fx.phase === "break") return { animation: "hq-pop-in .45s ease-out" };
     if (fx.phase === "cast" && fx.by === who) {
       if (tackle) { const from = geo[who], to = geo[fx.target]; return { "--dx": to.x - from.x + "px", "--dy": to.y - from.y + "px", animation: "hq-tackle .6s cubic-bezier(.3,.7,.4,1)" }; }
       return { "--glow": FX_COL[fx.dim][1], animation: "hq-charge .5s ease-out" };
@@ -1966,8 +2023,8 @@ function BattleScreen({ db, D, act, nav, params = {} }) {
           {geo && fx && fx.phase === "hit" && <Impact key={fx.id} fx={fx} at={geo[fx.target]} />}
           {geo && fx && fx.phase === "hit" && fx.slot === 1 && <div key={"w" + fx.id} className="absolute inset-0 bg-white pointer-events-none" style={{ animation: "hq-flashw .32s ease-out forwards" }} />}
           {geo && fx && fx.phase === "rest" && <RestFx key={fx.id} at={geo[fx.by]} />}
-          {geo && fx && fx.phase === "snack" && <span key={fx.id} style={{ position: "absolute", display: "block", left: geo.me.x, top: geo.me.y, fontSize: 26, "--dx": geo.them.x - geo.me.x + "px", "--dy": geo.them.y - geo.me.y + "px", "--ax": "0px", "--ay": "-80px", animation: "hq-arc .75s ease-in both", pointerEvents: "none" }}>🍓</span>}
-          {geo && fx && fx.phase === "friend" && <Hearts key={fx.id} at={geo.them} />}
+          {geo && fx && ["throw", "absorb", "wobble", "click", "break"].includes(fx.phase) && <CatchFx key={fx.id} fx={fx} geo={geo} />}
+          {geo && !fx && st.outcome === "FRIEND" && <span style={{ position: "absolute", left: geo.them.x, top: geo.them.y + 30, transform: "translate(-50%,-50%)", pointerEvents: "none" }}><PokeBall size={30} /></span>}
         </div>
         <div className="retro-box px-4 py-2 min-h-[74px] relative" aria-live="polite">
           {lines.map((l, i, a) => i === a.length - 1
@@ -1979,7 +2036,7 @@ function BattleScreen({ db, D, act, nav, params = {} }) {
           <div className="retro-box p-1.5 grid grid-cols-2 gap-0.5">
             {!st.tired && MOVES[me0.dim].map((m, i) => <MoveBtn key={m} label={m} sub={i === 0 ? (me0.dim === "BODY" ? "TACKLE · 15" : "STEADY · 15") : i === 1 ? "BIG · 24 · 75%" : `REST +18 · ${st.me.rests}/2`} disabled={st.busy || (i === 2 && st.me.rests <= 0)} onClick={() => play(i)} />)}
             {mode === "WILD" ? <>
-              <MoveBtn label="🍓 Snack" sub={!st.tired && st.them.energy > st.them.max * 0.6 ? "BEFRIEND · HARD NOW" : "BEFRIEND"} disabled={st.busy} onClick={befriend} />
+              <MoveBtn label="Poké Ball" sub={D.balls <= 0 ? "BAG EMPTY · VISIT MART" : `${D.balls} IN BAG${!st.tired && st.them.energy > st.them.max * 0.6 ? " · HARD NOW" : ""}`} disabled={st.busy || D.balls <= 0} onClick={befriend} />
               <MoveBtn label={st.tired ? "Let it rest" : "Run"} sub={st.tired ? "BOND +1" : "GET AWAY"} disabled={st.busy} onClick={leave} wide={!st.tired} />
             </> : <MoveBtn label="Run" sub="LEAVE" disabled={st.busy} onClick={leave} />}
           </div>
@@ -2140,6 +2197,7 @@ const MapArt = React.memo(function MapArt({ gateOpen, badges, night }) {
       {b.kind !== "HOME" && <>{win(X + 9)}{win(X + W - 23)}</>}
       {b.kind === "HOME" && <><rect x={X + W - 16} y={Y - 4} width="7" height="13" fill="#8E6A47" /><circle cx={X + W - 12.5} cy={Y - 10} r="3.5" fill="#EEEEEE" opacity=".75" className="anim-float" /></>}
       {b.kind === "REST" && <g><circle cx={cxm} cy={Y + roofH / 2 + 2} r="12" fill="#FFFFFF" /><path d={`M${cxm} ${Y + roofH / 2 + 9} c-9 -6 -9 -14 -4 -15 c2 -0.5 3.5 0.6 4 2 c0.5 -1.4 2 -2.5 4 -2 c5 1 5 9 -4 15 z`} fill="#EF6F6C" /></g>}
+      {b.kind === "MART" && <g><circle cx={cxm} cy={Y + roofH / 2 + 1} r="11" fill="#FFFFFF" /><path d={`M${cxm - 8} ${Y + roofH / 2 + 1} a8 8 0 0 1 16 0 z`} fill="#E3352B" /><circle cx={cxm} cy={Y + roofH / 2 + 1} r="8" fill="none" stroke="#222" strokeWidth="1.5" /><path d={`M${cxm - 8} ${Y + roofH / 2 + 1} h16`} stroke="#222" strokeWidth="1.5" /><circle cx={cxm} cy={Y + roofH / 2 + 1} r="2.6" fill="#FFFFFF" stroke="#222" strokeWidth="1.2" /></g>}
       {b.kind === "DOJO" && <g><circle cx={cxm} cy={Y + roofH / 2 + 2} r="12" fill="#FFFFFF" /><text x={cxm} y={Y + roofH / 2 + 8} textAnchor="middle" fontSize="15">{dimOf(b.id).emoji}</text></g>}
       {b.kind === "DOJO" && badges.includes(b.id) && <g><rect x={X + W - 10} y={Y - 14} width="2" height="18" fill="#6B5540" /><path d={`M${X + W - 8} ${Y - 14} l12 4 l-12 4 z`} fill="#FFD166" /></g>}
     </g>);
@@ -2176,7 +2234,8 @@ const Butterfly = ({ x, y, color, delay }) => (
 );
 
 /* ---------- ui/WorldScreen.kt: a pocket-console view. D-pad walks, A talks/opens, B runs/cancels, START menu, SELECT town map ---------- */
-const MENU = ["Companion", "Journal", "Town map", "How it works", "Save", "Close"];
+const MENU = ["Companion", "Bag", "Journal", "Town map", "How it works", "Save", "Close"];
+const SHOP = [[1, 1], [5, 5], [10, 9]]; // [balls, price in units of WCFG.ballPrice]: ten for the price of nine
 function WorldScreen({ db, D, act, nav, now }) {
   const w = db.world, T = WCFG.tile, gateOpen = D.level.number >= WCFG.gateLevel;
   const startTrail = () => { for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) if (canWalk(wtile(w.x + dx, w.y + dy), gateOpen) && !npcAt(w.x + dx, w.y + dy)) return { x: w.x + dx, y: w.y + dy }; return { x: w.x, y: w.y }; };
@@ -2189,6 +2248,8 @@ function WorldScreen({ db, D, act, nav, now }) {
   const [sel, setSel] = useState(0);
   const [menu, setMenu] = useState(null);
   const [townMap, setTownMap] = useState(false);
+  const [shop, setShop] = useState(null);
+  const [shopMsg, setShopMsg] = useState("");
   const [flash, setFlash] = useState(false);
   const [rustle, setRustle] = useState(null);
   const [banner, setBanner] = useState({ name: areaAt(w.y).name, id: 1 });
@@ -2196,8 +2257,8 @@ function WorldScreen({ db, D, act, nav, now }) {
   const posRef = useRef(pos), stepsRef = useRef(D.steps), drive = useRef({ hold: null, path: [] }), blocked = useRef(false), vp = useRef(null), mapEl = useRef(null), stepRef = useRef(null), runRef = useRef(false), tickRef = useRef(0), ui = useRef({});
   stepsRef.current = Math.min(stepsRef.current, D.steps);
   useEffect(() => { stepsRef.current = D.steps; }, [D.steps]);
-  useEffect(() => { blocked.current = !!msg || flash || menu != null || townMap; }, [msg, flash, menu, townMap]);
-  useEffect(() => { act.registerBack(msg || menu != null || townMap ? () => { setMsg(null); setMenu(null); setTownMap(false); return true; } : null); }, [msg, menu, townMap]);
+  useEffect(() => { blocked.current = !!msg || flash || menu != null || townMap || shop != null; }, [msg, flash, menu, townMap, shop]);
+  useEffect(() => { act.registerBack(msg || menu != null || townMap || shop != null ? () => { setMsg(null); setMenu(null); setTownMap(false); setShop(null); return true; } : null); }, [msg, menu, townMap, shop]);
   useEffect(() => { const el = vp.current; if (!el) return; const f = () => setSize({ w: el.clientWidth, h: el.clientHeight }); f(); const ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect(); }, []);
   useEffect(() => { if (document.activeElement && document.activeElement.closest && document.activeElement.closest("nav")) document.activeElement.blur(); return () => act.saveWorld({ x: posRef.current.x, y: posRef.current.y, dir: posRef.current.dir }); }, []);
   useEffect(() => { const t = setTimeout(() => setBanner((b) => ({ ...b, hide: true })), banner.id === 1 ? 3600 : 2200); return () => clearTimeout(t); }, [banner.id]);
@@ -2210,7 +2271,7 @@ function WorldScreen({ db, D, act, nav, now }) {
   const outOfSteps = () => ({ who: "Out of steps", icon: "👣", text: `Tall grass needs steps. Finish a habit (+${WCFG.perHabit} 👣), a task (+${WCFG.perTask}) or write today's journal (+${WCFG.perReflection}) to explore more. Paths are always free.`,
     actions: [{ label: "OK" }, { label: "Habits", primary: true, run: () => nav.tab("today") }] });
   const go = (params) => { stop(); setFlash(true); setTimeout(() => nav.push("battle", params), 900); };
-  const help = () => say({ who: "How it works", icon: "🗺️", text: `D-pad walks. Hold B to run. A talks, reads signs and opens doors. START opens the menu, SELECT the town map. Tall grass costs 1 👣 and hides wild creatures: tire one out, then offer a snack. ${worldHint(db, D)}.` });
+  const help = () => say({ who: "How it works", icon: "🗺️", text: `D-pad walks. Hold B to run. A talks, reads signs and opens doors. START opens the menu, SELECT the town map. Tall grass costs 1 👣 and hides wild creatures: tire one out, then throw a Poké Ball. Every habit you finish puts a Poké Ball in your bag; buy more at the Poké Mart. ${worldHint(db, D)}.` });
 
   const talk = (n) => {
     if (n.kind === "HELPER") {
@@ -2228,6 +2289,7 @@ function WorldScreen({ db, D, act, nav, now }) {
   };
   const enter = (b) => {
     if (b.kind === "REST") { const tired = w.hp < 100; if (tired) act.heal(); return say({ who: "Rest House", icon: "💚", text: !comp ? "A warm fire and a cup of tea. Come back with a companion!" : tired ? `${comp.name} had a nap by the fire and is full of energy again.` : `${comp.name} is already full of energy. Come back any time.` }); }
+    if (b.kind === "MART") return say({ who: "Poké Mart", icon: "🏪", text: `Welcome! Every habit you finish gives you a free Poké Ball. Need more? They're ${WCFG.ballPrice} coins each, or ten for the price of nine.`, actions: [{ label: "Leave" }, { label: "Shop", primary: true, run: () => { setShopMsg(""); setShop(0); } }] });
     if (b.kind === "HOME") return say({ who: "Your home", icon: "🏡", text: "Home sweet home. Your journal is on the desk.", actions: [{ label: "Close" }, { label: "Journal", primary: true, run: () => nav.tab("journal") }] });
     const dim = dimOf(b.id), r = D.dimWeek.find((x) => x.dim.key === b.id)?.rate, has = w.badges.includes(b.id);
     if (r == null && !has) return say({ who: b.name, icon: dim.emoji, text: `This dojo is for ${dim.label} habits. Add one (Good for: ${dim.label}) and keep it up to open the door.` });
@@ -2279,13 +2341,21 @@ function WorldScreen({ db, D, act, nav, now }) {
     setMenu(null);
     const item = MENU[i];
     if (item === "Companion") nav.tab("companion");
+    else if (item === "Bag") say({ who: "Bag", icon: "🎒", text: `Poké Balls: ${D.balls}. Coins: ${D.coins}. You get one ball for every habit you finish. Buy more at the Poké Mart in Willowby Town (${WCFG.ballPrice} coins each).` });
     else if (item === "Journal") nav.tab("journal");
     else if (item === "Town map") setTownMap(true);
     else if (item === "How it works") help();
     else if (item === "Save") { act.saveWorld({ x: posRef.current.x, y: posRef.current.y, dir: posRef.current.dir }); say({ who: "Saved", icon: "💾", text: `Your journey is saved at ${areaAt(posRef.current.y).name}. Steps, coins and crests always come from your real habits.` }); }
   };
+  const buy = (i) => {
+    if (i >= SHOP.length) { setShop(null); return; }
+    const [n, units] = SHOP[i], cost = units * WCFG.ballPrice;
+    if (D.coins < cost) { setShopMsg("Not enough coins yet. Finish a habit or a task to earn more!"); return; }
+    act.buyBalls(n, cost); setShopMsg(`Here you go: ${n} Poké Ball${n > 1 ? "s" : ""}. Thank you!`);
+  };
   const msgDone = !!msg && shown >= msg.text.length;
   const pressA = () => {
+    if (shop != null) { buy(shop); return; }
     if (townMap) { setTownMap(false); return; }
     if (menu != null) { chooseMenu(menu); return; }
     if (msg) { if (!msgDone) { setShown(msg.text.length); return; } const a = msg.actions[sel] || msg.actions[0]; setMsg(null); if (a.run) a.run(); return; }
@@ -2293,14 +2363,16 @@ function WorldScreen({ db, D, act, nav, now }) {
   };
   const pressB = (down) => {
     if (!down) { runRef.current = false; setRunning(false); return; }
+    if (shop != null) { setShop(null); return; }
     if (townMap) { setTownMap(false); return; }
     if (menu != null) { setMenu(null); return; }
     if (msg) { if (!msgDone) { setShown(msg.text.length); return; } const cancel = msg.actions.find((a) => !a.primary); setMsg(null); if (cancel && cancel.run) cancel.run(); return; }
     runRef.current = true; setRunning(true);
   };
-  const pressStart = () => { if (msg || flash) return; setTownMap(false); setMenu((m) => (m == null ? 0 : null)); };
-  const pressSelect = () => { if (msg || flash || menu != null) return; setTownMap((v) => !v); };
+  const pressStart = () => { if (msg || flash || shop != null) return; setTownMap(false); setMenu((m) => (m == null ? 0 : null)); };
+  const pressSelect = () => { if (msg || flash || menu != null || shop != null) return; setTownMap((v) => !v); };
   const dirPress = (dir) => {
+    if (shop != null) { const n = SHOP.length + 1; if (dir === "up") setShop((m) => (m + n - 1) % n); if (dir === "down") setShop((m) => (m + 1) % n); return true; }
     if (townMap) return true;
     if (menu != null) { if (dir === "up") setMenu((m) => (m + MENU.length - 1) % MENU.length); if (dir === "down") setMenu((m) => (m + 1) % MENU.length); return true; }
     if (msg) { const n = msg.actions.length; if (n > 1 && (dir === "left" || dir === "up")) setSel((s) => (s + n - 1) % n); if (n > 1 && (dir === "right" || dir === "down")) setSel((s) => (s + 1) % n); return true; }
@@ -2392,12 +2464,13 @@ function WorldScreen({ db, D, act, nav, now }) {
             <div className="absolute inset-0 pointer-events-none transition-colors duration-1000" style={{ background: tint }} />
             <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse at 50% 45%, transparent 58%, rgba(0,20,10,.26))" }} />
 
-            <div className="absolute left-2 right-2 top-2 flex items-center gap-1.5 pointer-events-none z-20">
+            <div className="absolute left-2 right-2 top-2 flex items-center gap-1 pointer-events-none z-20">
               {comp && <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] pl-1 pr-2.5 h-8 flex items-center gap-1.5" aria-label={`${comp.name} energy ${w.hp} of 100`}>
                 <CreatureArt c={comp} size={26} stage={D.stage} /><div className="w-10"><Progress value={w.hp / 100} color={hpColor} className="h-2" /></div><span className="font-retro text-[17px] leading-none tabular-nums text-fg">{w.hp}</span>
               </div>}
               <div className="flex-1" />
               <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-2.5 h-8 flex items-center gap-1 font-retro text-[19px] leading-none tabular-nums text-fg" aria-label={`${D.steps} steps`}>👣 {D.steps}</div>
+              <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-2 h-8 flex items-center gap-1 font-retro text-[19px] leading-none tabular-nums text-fg" aria-label={`${D.balls} Poké Balls`}><PokeBall size={15} />{D.balls}</div>
               <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-2.5 h-8 flex items-center gap-1 font-retro text-[19px] leading-none tabular-nums text-fg" aria-label={`${w.badges.length} of 3 crests`}>🏅 {w.badges.length}/3</div>
             </div>
             {!banner.hide && <div key={banner.id} className="absolute top-[48px] left-1/2 -translate-x-1/2 z-20 anim-drop pointer-events-none flex flex-col items-center gap-1">
@@ -2430,6 +2503,24 @@ function WorldScreen({ db, D, act, nav, now }) {
             {menu != null && (
               <div className="absolute right-2 top-12 z-30 retro-box py-2 pl-2 pr-5 w-[172px]" role="menu" onClick={(e) => e.stopPropagation()}>
                 {MENU.map((m, i) => <button key={m} type="button" role="menuitem" onPointerEnter={() => setMenu(i)} onClick={() => chooseMenu(i)} className="w-full text-left font-retro text-[22px] leading-[27px] uppercase flex items-center gap-1"><span className={menu === i ? "" : "invisible"}>▶</span>{m}</button>)}
+              </div>
+            )}
+            {shop != null && (
+              <div className="absolute inset-0 z-40 bg-black/35 flex items-end p-2" onClick={(e) => { e.stopPropagation(); setShop(null); }}>
+                <div className="retro-box w-full px-3 pt-2.5 pb-2" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-between"><span className="font-retro text-[23px] leading-6">POKÉ MART</span><span className="font-retro text-[20px] leading-6 tabular-nums">🪙 {D.coins}</span></div>
+                  <div className="font-retro text-[17px] leading-5 text-[#5A606C] flex items-center gap-1">IN YOUR BAG: <PokeBall size={14} /> {D.balls}</div>
+                  <div className="mt-1.5 pt-1 border-t-2 border-[#2A2A33]/20">
+                    {SHOP.map(([n, units], i) => { const cost = units * WCFG.ballPrice; return (
+                      <button key={n} type="button" onPointerEnter={() => setShop(i)} onClick={() => buy(i)} className="w-full flex items-center gap-2 py-0.5 font-retro text-[21px] leading-7 text-left">
+                        <span className={shop === i ? "" : "invisible"}>▶</span><PokeBall size={18} />
+                        <span className="flex-1">{n === 1 ? "POKÉ BALL" : `${n} POKÉ BALLS`}{n === 10 && <span className="text-[16px] text-[#0F7A60]"> · 1 FREE</span>}</span>
+                        <span className={cx("tabular-nums", D.coins < cost && "text-[#B3362C]")}>🪙 {cost}</span>
+                      </button>); })}
+                    <button type="button" onPointerEnter={() => setShop(SHOP.length)} onClick={() => setShop(null)} className="w-full flex items-center gap-2 py-0.5 font-retro text-[21px] leading-7 text-left"><span className={shop === SHOP.length ? "" : "invisible"}>▶</span>LEAVE</button>
+                  </div>
+                  <div className="font-retro text-[18px] leading-5 min-h-[20px] mt-0.5 text-[#0F7A60]">{shopMsg || "Every habit you finish adds a free ball."}</div>
+                </div>
               </div>
             )}
             {townMap && (
@@ -2693,7 +2784,7 @@ function GuideScreen({ nav }) {
     ["📍", "Track a habit at a place", "Add the gym as a place. Stay 5 minutes and you're asked if you're doing it.", ["Places", () => nav.push("zones")]],
     ["🪙", "Coins, eggs and creatures", "Every point is a coin. Coins grow your egg, and you can spend them on rewards you choose."],
     ["📓", "Write in your journal", "Score each day from 1 to 5 and note what made you happy. Journal shows a month tracker, and Insights shows your consistency and every day to edit.", ["Journal", () => nav.tab("journal")]],
-    ["🗺️", "Explore the world", `Every habit gives ${WCFG.perHabit} steps. Walk the map with your companion, befriend wild creatures in tall grass, battle trainers, and open dojos by keeping your Mind, Body or Soul habits at ${Math.round(WCFG.dojoNeeds * 100)}% for a week.`, ["World", () => nav.tab("world")]],
+    ["🗺️", "Explore the world", `Every habit gives ${WCFG.perHabit} steps. Walk the map with your companion, catch wild creatures in tall grass with Poké Balls, battle trainers, and open dojos by keeping your Mind, Body or Soul habits at ${Math.round(WCFG.dojoNeeds * 100)}% for a week.`, ["World", () => nav.tab("world")]],
   ];
   return (
     <div className="h-full flex flex-col">
@@ -2845,7 +2936,7 @@ function App() {
 
   const D = useMemo(() => deriveToday(db, now), [db, now.day]);
   const prevD = useRef(null);
-  useEffect(() => { const c = celebrationFor(prevD.current, D); if (c) { const g = D.steps - prevD.current.steps; if (g > 0) c.steps = g; setCelebration(c); if (c.points > 0 || c.big) setHop(Date.now()); } prevD.current = D; }, [D]);
+  useEffect(() => { const c = celebrationFor(prevD.current, D); if (c) { const g = D.steps - prevD.current.steps; if (g > 0) c.steps = g; const gb = D.balls - prevD.current.balls; if (gb > 0) c.balls = gb; setCelebration(c); if (c.points > 0 || c.big) setHop(Date.now()); } prevD.current = D; }, [D]);
   // Hatch: an egg filled up (EggRules) → starter choice for the first egg, else a new creature.
   useEffect(() => {
     if (D.egg.hatched > db.eggsResolved && !db.starterPending) {
@@ -2909,6 +3000,8 @@ function App() {
     startSpar: (cid) => upd((x) => ({ ...x, spars: [...x.spars, { day: now.day, result: "PLAYING", creature: cid }] })),
     celebrate: (c) => setCelebration({ id: Date.now(), ...c }),
     saveWorld: (p) => upd((x) => ({ ...x, world: { ...x.world, ...p } })),
+    throwBall: () => upd((x) => ({ ...x, world: { ...x.world, ballsThrown: (x.world.ballsThrown || 0) + 1 } })),
+    buyBalls: (n, cost) => upd((x) => ({ ...x, world: { ...x.world, ballsBought: (x.world.ballsBought || 0) + n, martSpent: (x.world.martSpent || 0) + cost } })),
     spendStep: () => upd((x) => ({ ...x, world: { ...x.world, spent: x.world.spent + 1 } })),
     heal: () => upd((x) => ({ ...x, world: { ...x.world, hp: 100 } })),
     saveJournal: (d, j, earns) => { upd((x) => ({ ...x, journal: { ...x.journal, [d]: j } })); if (earns) toast(`Saved. +${WCFG.perReflection} 👣 for reflecting`); },
