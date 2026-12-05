@@ -1,7 +1,10 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Habit Quest Simulator</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Caveat:wght@500;600;700&family=Roboto+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Caveat:wght@500;600;700&family=Roboto+Mono:wght@400;500&family=VT323&display=swap">
 <style>
 /* Layout: page stage with the 360×800 phone centred; the device-controls panel sits beside it (stacks under it on narrow screens). */
 /* Calm palette: one brand teal for progress, amber only for streaks and coins, soft sage-white ground, white cards without shadows. */
@@ -86,6 +89,41 @@ body { font-family: "Figtree", "Roboto", system-ui, sans-serif; }
 .anim-walk { animation: hq-walk .34s ease-in-out infinite; }
 .anim-leg-a { animation: hq-leg .34s ease-in-out infinite; }
 .anim-leg-b { animation: hq-leg .34s ease-in-out .17s infinite; }
+/* Retro handheld look: pixel font, classic dialog boxes, cursor and caret. */
+.font-retro { font-family: "VT323", "Roboto Mono", ui-monospace, monospace; letter-spacing: .02em; }
+.retro-box { background: #FBFBF4; color: #22222A; border: 3px solid #2A2A33; border-radius: 10px; box-shadow: inset 0 0 0 2px #FBFBF4, inset 0 0 0 4px #9AA0AE, 0 8px 22px rgba(0,0,0,.3); }
+@keyframes hq-caret { 0%,100% { transform: translateY(0) } 50% { transform: translateY(3px) } }
+@keyframes hq-cursor-blink { 50% { opacity: 0 } }
+/* Battle effects: projectiles fly from the attacker to the target's body, then burst on impact. */
+@keyframes hq-fly { 0% { transform: translate(-50%,-50%) scale(.4); opacity: 0 } 15% { opacity: 1 } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.05); opacity: 1 } }
+@keyframes hq-arc { 0% { transform: translate(-50%,-50%) rotate(0) scale(.4); opacity: 0 } 15% { opacity: 1 } 50% { transform: translate(calc(-50% + var(--dx) * .5 + var(--ax)), calc(-50% + var(--dy) * .5 + var(--ay))) rotate(300deg) scale(1) } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(620deg) scale(.9); opacity: 1 } }
+@keyframes hq-miss { 0% { transform: translate(-50%,-50%) scale(.4); opacity: 0 } 15% { opacity: 1 } 100% { transform: translate(calc(-50% + var(--dx) * 1.3 + 46px), calc(-50% + var(--dy) * 1.3 - 34px)) scale(.8); opacity: 0 } }
+@keyframes hq-beam { 0% { transform: rotate(var(--ang)) scaleX(0); opacity: .9 } 50% { transform: rotate(var(--ang)) scaleX(1); opacity: 1 } 80% { opacity: 1 } 100% { transform: rotate(var(--ang)) scaleX(1); opacity: 0 } }
+@keyframes hq-burst { 0% { transform: translate(-50%,-50%) scale(.2) rotate(0); opacity: 1 } 70% { opacity: 1 } 100% { transform: translate(-50%,-50%) scale(1.5) rotate(25deg); opacity: 0 } }
+@keyframes hq-ringx { 0% { transform: translate(-50%,-50%) scale(.2); opacity: .9 } 100% { transform: translate(-50%,-50%) scale(2.2); opacity: 0 } }
+@keyframes hq-spark { 0% { transform: translate(-50%,-50%) scale(1); opacity: 1 } 100% { transform: translate(calc(-50% + var(--px)), calc(-50% + var(--py))) scale(.3); opacity: 0 } }
+@keyframes hq-dmg { 0% { transform: translate(-50%,0) scale(.6); opacity: 0 } 15% { transform: translate(-50%,-14px) scale(1.3); opacity: 1 } 30% { transform: translate(-50%,-18px) scale(1) } 100% { transform: translate(-50%,-58px) scale(1); opacity: 0 } }
+@keyframes hq-eff { 0% { transform: translate(-50%,-50%) scale(.3) rotate(-8deg); opacity: 0 } 20% { transform: translate(-50%,-50%) scale(1.15) rotate(-6deg); opacity: 1 } 80% { opacity: 1 } 100% { transform: translate(-50%,-50%) scale(1) rotate(-6deg); opacity: 0 } }
+@keyframes hq-tackle { 0%,100% { transform: translate(0,0) } 15% { transform: translate(calc(var(--dx) * -.08), calc(var(--dy) * -.08)) } 50% { transform: translate(calc(var(--dx) * .78), calc(var(--dy) * .78)) } 65% { transform: translate(calc(var(--dx) * .7), calc(var(--dy) * .7)) } }
+@keyframes hq-charge { 0%,100% { filter: none; transform: scale(1) } 45% { filter: brightness(1.35) drop-shadow(0 0 12px var(--glow)); transform: scale(1.08) } }
+@keyframes hq-knock { 0%,100% { transform: translate(0,0) } 20% { transform: translate(var(--kx), var(--ky)) rotate(var(--kr)) } 45% { transform: translate(calc(var(--kx) * -.3), calc(var(--ky) * -.3)) } }
+@keyframes hq-rest-up { 0% { transform: translate(-50%,0) scale(.4); opacity: 0 } 25% { opacity: 1 } 100% { transform: translate(calc(-50% + var(--px)), -70px) scale(1); opacity: 0 } }
+@keyframes hq-aura { 0% { transform: translate(-50%,-50%) scale(.5); opacity: 0 } 40% { opacity: .85 } 100% { transform: translate(-50%,-50%) scale(1.5); opacity: 0 } }
+@keyframes hq-enter-r { from { transform: translateX(130%); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes hq-enter-l { from { transform: translateX(-130%); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes hq-flashw { 0% { opacity: 0 } 40% { opacity: .8 } 100% { opacity: 0 } }
+/* World: swaying grass, shimmering water, drifting cloud shadows, butterflies, grass rustle, battle wipe. */
+@keyframes hq-sway { 0%,100% { transform: skewX(0) } 50% { transform: skewX(-6deg) } }
+.hq-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: hq-sway 3.2s ease-in-out infinite; }
+@keyframes hq-shimmer { 0%,100% { opacity: .15; transform: translateX(0) } 50% { opacity: .8; transform: translateX(3px) } }
+.hq-shimmer { animation: hq-shimmer 2.8s ease-in-out infinite; }
+@keyframes hq-cloud { from { transform: translateX(-360px) } to { transform: translateX(1000px) } }
+@keyframes hq-flutter { 0% { transform: translate(0,0) } 25% { transform: translate(44px,-22px) } 50% { transform: translate(84px,8px) } 75% { transform: translate(30px,30px) } 100% { transform: translate(0,0) } }
+@keyframes hq-wing { 0%,100% { transform: scaleX(1) } 50% { transform: scaleX(.25) } }
+@keyframes hq-rustle { 0% { transform: scale(.7); opacity: 1 } 100% { transform: scale(1.35) translateY(-6px); opacity: 0 } }
+@keyframes hq-bars { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+@keyframes hq-glow { 0%,100% { opacity: .55 } 50% { opacity: .95 } }
+.hq-glow { animation: hq-glow 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition: none !important; } }
 :focus-visible { outline: 2px solid rgb(var(--primary)); outline-offset: 2px; }
 input[type="range"] { accent-color: rgb(var(--primary)); }
@@ -1696,8 +1734,71 @@ function CompanionScreen({ db, D, act, nav, asTab }) {
   );
 }
 
-/* ---------- game/SparRules.kt + ui/SparScreen.kt (own modern layout) ---------- */
 /* ---------- game/SparRules.kt + world battles: spar, wild, trainer, dojo leader ---------- */
+/* Show-style effects: the attacker charges or dashes, the move flies from its body to the target's body,
+   bursts there with sparks, the target is knocked back and flashes, and the damage pops up over it. */
+const FX_COL = { MIND: ["#E8FBFF", "#5CC8F0", "#1E88C8"], BODY: ["#FFF6C2", "#FFB347", "#FF5A1F"], SOUL: ["#F4FFE0", "#8FD36A", "#3E9B45"] };
+function TypeLine({ text, speed = 16 }) {
+  const [n, setN] = useState(0);
+  useEffect(() => { setN(0); const id = setInterval(() => setN((k) => { if (k >= text.length) { clearInterval(id); return k; } return k + 1; }), speed); return () => clearInterval(id); }, [text]);
+  return <>{text.slice(0, n)}</>;
+}
+function Projectile({ fx, from, to }) {
+  const dx = to.x - from.x, dy = to.y - from.y, [c0, c1, c2] = FX_COL[fx.dim];
+  const base = { position: "absolute", display: "block", left: from.x, top: from.y, "--dx": dx + "px", "--dy": dy + "px", pointerEvents: "none" };
+  const anim = fx.miss ? "hq-miss" : "hq-fly";
+  if (fx.dim === "MIND" && fx.slot === 1 && !fx.miss) { // Tide Swirl: a water beam with rings riding along it
+    const len = Math.hypot(dx, dy), ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    return <>
+      <div style={{ position: "absolute", left: from.x, top: from.y - 11, width: len, height: 22, transformOrigin: "0 50%", "--ang": ang + "deg", borderRadius: 999, background: `linear-gradient(90deg, ${c1}00, ${c1} 25%, ${c0} 75%, #fff)`, boxShadow: `0 0 18px ${c1}`, animation: "hq-beam .6s ease-out forwards", pointerEvents: "none" }} />
+      {[0, 1, 2].map((i) => <span key={i} style={{ ...base, width: 16, height: 16, borderRadius: 99, border: `3px solid ${c0}`, animation: `${anim} .5s ${i * 0.08}s ease-in both` }} />)}
+    </>;
+  }
+  if (fx.dim === "SOUL") { // Leaf Tap: three spinning leaves. Petal Gust: a spiralling gust of petals.
+    const n = fx.slot === 1 ? 9 : 3, r = fx.slot === 1 ? 46 : 34;
+    return <>{Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2;
+      return <span key={i} style={{ ...base, "--ax": Math.cos(a) * r + "px", "--ay": Math.sin(a) * r - 20 + "px", width: 18, height: 11, animation: `${fx.miss ? "hq-miss" : "hq-arc"} .62s ${i * (fx.slot === 1 ? 0.035 : 0.07)}s ease-in both` }}>
+        <svg viewBox="0 0 16 10" width="18" height="11" aria-hidden="true" style={{ display: "block" }}><path d="M1 5 Q8 -3 15 5 Q8 13 1 5 Z" fill={fx.slot === 1 ? (i % 2 ? "#F7A8C8" : "#FFD1E2") : (i % 2 ? c1 : c2)} /><path d="M2 5 H14" stroke="rgba(0,0,0,.22)" strokeWidth=".8" /></svg>
+      </span>; })}</>;
+  }
+  // Ripple: a water orb. Ember Dash: a fireball. Both leave a fading trail. (Nudge is a body tackle, animated on the creature.)
+  const fire = fx.dim === "BODY", sz = fire ? 32 : 24;
+  return <>
+    {[3, 2, 1].map((i) => <span key={"t" + i} style={{ ...base, width: sz * (1 - i * 0.2), height: sz * (1 - i * 0.2), borderRadius: 99, background: fire ? c1 : c0, opacity: 0.55, filter: "blur(1px)", animation: `${anim} .55s ${i * 0.05}s ease-in both` }} />)}
+    <span style={{ ...base, width: sz, height: sz, borderRadius: 99, background: `radial-gradient(circle at 40% 35%, ${c0}, ${c1} 45%, ${c2} 78%)`, boxShadow: `0 0 18px 5px ${c1}`, animation: `${anim} .55s ease-in both` }} />
+  </>;
+}
+function Impact({ fx, at }) {
+  const [c0, c1, c2] = FX_COL[fx.dim];
+  const parts = useMemo(() => Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2 + Math.random() * 0.4, d = 34 + Math.random() * 30; return { px: Math.cos(a) * d + "px", py: Math.sin(a) * d + "px", s: 4 + Math.random() * 5, c: [c0, c1, c2][i % 3] }; }), []);
+  const spikes = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, r = i % 2 ? 16 : 40; spikes.push(`${40 + Math.cos(a) * r},${40 + Math.sin(a) * r}`); }
+  const big = fx.slot === 1 || fx.eff === 1, pos = { position: "absolute", display: "block", left: at.x, top: at.y, pointerEvents: "none" };
+  return <>
+    <svg viewBox="0 0 80 80" width={big ? 112 : 84} height={big ? 112 : 84} aria-hidden="true" style={{ ...pos, animation: "hq-burst .42s ease-out forwards" }}><polygon points={spikes.join(" ")} fill="#FFFDE8" stroke={c1} strokeWidth="3" strokeLinejoin="round" /></svg>
+    <span style={{ ...pos, width: 70, height: 70, borderRadius: 99, border: `4px solid ${c1}`, animation: "hq-ringx .5s ease-out forwards" }} />
+    {parts.map((p, i) => <span key={i} style={{ ...pos, width: p.s, height: p.s, borderRadius: fx.dim === "SOUL" ? "60% 0" : 99, background: p.c, "--px": p.px, "--py": p.py, animation: "hq-spark .6s ease-out forwards" }} />)}
+    <span className="font-retro" style={{ ...pos, top: at.y - 50, fontSize: 32, lineHeight: "32px", color: "#fff", WebkitTextStroke: "1.5px #2A2A33", textShadow: "0 3px 0 #2A2A33", whiteSpace: "nowrap", animation: "hq-dmg 1s ease-out forwards" }}>−{fx.amount}</span>
+    {fx.eff !== 0 && <span className="font-retro" style={{ ...pos, top: at.y + 46, fontSize: 22, color: fx.eff === 1 ? "#FFD23F" : "#EEF2F5", WebkitTextStroke: "1px #2A2A33", textShadow: "0 2px 0 #2A2A33", whiteSpace: "nowrap", animation: "hq-eff 1s ease-out forwards" }}>{fx.eff === 1 ? "SUPER EFFECTIVE!" : "not very effective…"}</span>}
+  </>;
+}
+function RestFx({ at }) {
+  const ps = useMemo(() => Array.from({ length: 10 }, (_, i) => ({ px: (Math.random() - 0.5) * 70 + "px", d: Math.random() * 0.5, s: 7 + Math.random() * 6, c: i % 2 ? "#9BFFB8" : "#FFF3A6" })), []);
+  const pos = { position: "absolute", display: "block", left: at.x, top: at.y, pointerEvents: "none" };
+  return <>
+    <span style={{ ...pos, width: 124, height: 124, borderRadius: 99, background: "radial-gradient(circle, rgba(150,255,190,.6), rgba(150,255,190,0) 65%)", animation: "hq-aura .9s ease-out forwards" }} />
+    {ps.map((p, i) => <span key={i} style={{ ...pos, top: at.y + 20, "--px": p.px, width: p.s, height: p.s, background: p.c, clipPath: "polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%)", animation: `hq-rest-up 1s ${p.d}s ease-out both` }} />)}
+  </>;
+}
+function Hearts({ at }) {
+  return <>{Array.from({ length: 7 }, (_, i) => <span key={i} style={{ position: "absolute", display: "block", left: at.x, top: at.y, "--px": (i - 3) * 14 + "px", fontSize: 18, color: "#FF6FA0", pointerEvents: "none", animation: `hq-rest-up 1.2s ${i * 0.08}s ease-out both` }}>❤</span>)}</>;
+}
+const MoveBtn = ({ label, sub, onClick, disabled, wide }) => (
+  <button type="button" disabled={disabled} onClick={onClick} className={cx("group text-left rounded-lg px-1.5 py-1 hover:bg-[#E6EAEE] focus-visible:bg-[#E6EAEE] disabled:opacity-35 disabled:hover:bg-transparent", wide && "col-span-2")}>
+    <div className="font-retro text-[22px] leading-[22px] text-[#22222A] flex items-center gap-1"><span className="w-3 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">▶</span>{label.toUpperCase()}</div>
+    <div className="font-retro text-[15px] leading-4 text-[#5A606C] pl-4">{sub}</div>
+  </button>
+);
+
 function BattleScreen({ db, D, act, nav, params = {} }) {
   const mode = params.mode || "SPAR";
   const me0 = D.companion;
@@ -1713,38 +1814,53 @@ function BattleScreen({ db, D, act, nav, params = {} }) {
   });
   useEffect(() => { if (mode === "SPAR") act.startSpar(me0.id); }, []);
   const world = mode !== "SPAR";
+  const arena = useRef(null), meEl = useRef(null), themEl = useRef(null);
+  const [geo, setGeo] = useState(null);
+  React.useLayoutEffect(() => {
+    const m = () => {
+      const a = arena.current, me = meEl.current, th = themEl.current; if (!a || !me || !th) return;
+      const ar = a.getBoundingClientRect(), mr = me.getBoundingClientRect(), tr = th.getBoundingClientRect();
+      setGeo({ me: { x: mr.left - ar.left + mr.width / 2, y: mr.top - ar.top + mr.height * 0.56 }, them: { x: tr.left - ar.left + tr.width / 2, y: tr.top - ar.top + tr.height * 0.56 } });
+    };
+    m(); const ro = new ResizeObserver(m); if (arena.current) ro.observe(arena.current); return () => ro.disconnect();
+  }, []);
+
+  // Each line has its own length: a cast is short (the move is in the air), the hit stays up while the impact plays.
   const say = (lines, done) => {
     let i = 0;
     const step = () => {
       if (i >= lines.length) { setSt((s) => ({ ...s, busy: false, fx: null })); done && done(); return; }
-      const [text, p] = lines[i++];
+      const [text, p, ms] = lines[i++];
       setSt((s) => ({ ...s, lines: [...s.lines.slice(-3), text], ...(p ? p(s) : {}) }));
-      setTimeout(step, 850);
+      setTimeout(step, ms || 1000);
     };
     setSt((s) => ({ ...s, busy: true })); step();
   };
   const move = (me, them, steps, byMe, sl) => {
-    const a = byMe ? me : them, b = byMe ? them : me, mv = SPAR.moves[sl], name = MOVES[a.c.dim][sl];
+    const a = byMe ? me : them, b = byMe ? them : me, mv = SPAR.moves[sl], name = MOVES[a.c.dim][sl], by = byMe ? "me" : "them", target = byMe ? "them" : "me";
     if (mv.kind === "REST") {
       if (a.rests <= 0) { steps.push([`${a.c.name} tries ${name}… no rests left.`]); return; }
       const gain = Math.min(mv.power, a.max - a.energy); a.energy += gain; a.rests--;
       const snap = { me: { ...me }, them: { ...them } };
-      steps.push([`${a.c.name} used ${name} and got ${gain} energy back.`, () => ({ ...snap, fx: { by: byMe ? "me" : "them", rest: true } })]); return;
+      steps.push([`${a.c.name} used ${name}! It got ${gain} energy back.`, () => ({ ...snap, fx: { phase: "rest", by, dim: a.c.dim, id: Math.random() } }), 1200]); return;
     }
-    if (Math.random() * 100 >= mv.acc) { steps.push([`${a.c.name} used ${name}… it went wide.`, () => ({ fx: { by: byMe ? "me" : "them", miss: true } })]); return; }
+    if (Math.random() * 100 >= mv.acc) {
+      steps.push([`${a.c.name} used ${name}!`, () => ({ fx: { phase: "cast", by, target, slot: sl, dim: a.c.dim, miss: true, id: Math.random() } }), 650]);
+      steps.push(["It went wide and missed!", () => ({ fx: null }), 900]); return;
+    }
     const m = matchup(a.c.dim, b.c.dim);
     const amount = Math.max(1, Math.round(mv.power * a.power / SPAR.scale * (m === 1 ? SPAR.adv : m === -1 ? SPAR.disadv : 1) * (0.9 + Math.random() * 0.2)));
     b.energy = Math.max(0, b.energy - amount);
     const snap = { me: { ...me }, them: { ...them } };
-    steps.push([`${a.c.name} used ${name}!`, () => ({ fx: { by: byMe ? "me" : "them" } })]);
-    steps.push([m === 1 ? "That landed well!" : m === -1 ? "Only a light touch…" : `${b.c.name} lost ${amount} energy.`, () => ({ ...snap, fx: { hit: byMe ? "them" : "me" } })]);
+    steps.push([`${a.c.name} used ${name}!`, () => ({ fx: { phase: "cast", by, target, slot: sl, dim: a.c.dim, id: Math.random() } }), 620]);
+    steps.push([m === 1 ? "It's super effective!" : m === -1 ? "It's not very effective…" : `${b.c.name} lost ${amount} energy.`, () => ({ ...snap, fx: { phase: "hit", by, target, slot: sl, dim: a.c.dim, amount, eff: m, id: Math.random() } }), 1100]);
   };
   const theirSlot = (them) => (them.rests > 0 && them.energy <= them.max * SPAR.restBelow / 100 ? 2 : Math.random() * 100 < SPAR.bigChance ? 1 : 0);
   const end = (me, them, turn, steps) => {
     const outcome = them.energy <= 0 ? "WON" : me.energy <= 0 ? "LOST" : turn >= SPAR.maxTurns ? "DRAW" : "PLAYING";
-    if (outcome === "WON") steps.push([mode === "WILD" ? `${them.c.name} is tired out. Offer it a snack?` : `${them.c.name} is tired out and bows. You won!`]);
-    if (outcome === "LOST") steps.push([`${me.c.name} needs a breather. Good match!`]);
-    if (outcome === "DRAW") steps.push(["Both are tired out. It's a draw!"]);
+    if (outcome === "WON") steps.push([mode === "WILD" ? `${them.c.name} is tired out. Offer it a snack?` : `${them.c.name} is tired out and bows. You won!`, null, 1200]);
+    if (outcome === "LOST") steps.push([`${me.c.name} needs a breather. Good match!`, null, 1200]);
+    if (outcome === "DRAW") steps.push(["Both are tired out. It's a draw!", null, 1200]);
     return outcome;
   };
   const finish = (outcome, me, them) => {
@@ -1777,9 +1893,9 @@ function BattleScreen({ db, D, act, nav, params = {} }) {
     if (st.busy || st.outcome !== "PLAYING") return;
     const me = { ...st.me }, them = { ...st.them }, steps = [];
     const chance = them.energy <= 0 ? 1 : Math.min(0.92, Math.max(0.08, 1.05 - them.energy / them.max));
-    steps.push([`You offer ${them.c.name} a berry snack…`]);
-    if (Math.random() < chance) { steps.push([`${them.c.name} wants to come with you! 🎉`]); say(steps, () => finish("FRIEND", me, them)); return; }
-    steps.push([`${them.c.name} sniffs it… not yet. Tire it out a bit more.`]);
+    steps.push([`You toss ${them.c.name} a berry snack…`, () => ({ fx: { phase: "snack", id: Math.random() } }), 900]);
+    if (Math.random() < chance) { steps.push([`${them.c.name} wants to come with you! 🎉`, () => ({ fx: { phase: "friend", id: Math.random() } }), 1300]); say(steps, () => finish("FRIEND", me, them)); return; }
+    steps.push([`${them.c.name} sniffs it… not yet. Tire it out a bit more.`, () => ({ fx: null }), 1100]);
     move(me, them, steps, false, theirSlot(them));
     const turn = st.turn + 1, outcome = end(me, them, turn, steps);
     say(steps, () => { setSt((s) => ({ ...s, me, them, turn })); if (outcome !== "PLAYING") finish(outcome, me, them); });
@@ -1794,53 +1910,86 @@ function BattleScreen({ db, D, act, nav, params = {} }) {
   };
   useEffect(() => { act.registerBack(() => { leave(); return true; }); return () => act.registerBack(null); });
 
-  const fighter = (f, mine) => (
-    <div className={cx("flex items-end gap-3", mine ? "flex-row-reverse text-right" : "")}>
-      <div className="flex-1 min-w-0 rounded-2xl bg-card/90 px-3 py-2 shadow-[0_2px_10px_rgba(0,0,0,.08)]">
-        <div className="flex items-baseline gap-1.5 justify-between"><span className="text-[15px] font-bold text-fg truncate">{f.c.name}</span><span className="text-[11px] text-onsv shrink-0">{dimOf(f.c.dim).emoji} power {f.power}</span></div>
-        <div className="flex items-center gap-2 mt-1"><Progress value={f.energy / f.max} color={f.energy > f.max / 2 ? "rgb(var(--primary))" : f.energy > f.max / 5 ? "rgb(var(--amber))" : "rgb(var(--coral))"} className="h-2.5 flex-1" /><span className="text-[11px] tabular-nums text-fg w-12 text-right">{f.energy}/{f.max}</span></div>
-      </div>
-      <div className="relative shrink-0 flex flex-col items-center">
-        <div style={{ animation: st.fx?.by === (mine ? "me" : "them") && !st.fx.rest ? `${mine ? "hq-lunge-up" : "hq-lunge-down"} .5s ease` : st.fx?.hit === (mine ? "me" : "them") ? "hq-blink .5s" : undefined }}>
-          <CreatureArt c={f.c} size={mine ? 104 : 92} stage={f.stage} mood={f.energy === 0 ? "resting" : "happy"} />
+  const fx = st.fx;
+  const tackle = !!fx && fx.phase === "cast" && fx.dim === "BODY" && fx.slot === 0;
+  // Heavy hits shake the whole arena.
+  useEffect(() => {
+    if (!fx || fx.phase !== "hit" || !arena.current || !arena.current.animate) return;
+    if (fx.slot === 1 || fx.eff === 1 || fx.dim === "BODY") arena.current.animate([{ transform: "translate(0,0)" }, { transform: "translate(-7px,3px)" }, { transform: "translate(6px,-4px)" }, { transform: "translate(-3px,2px)" }, { transform: "translate(0,0)" }], { duration: 360, easing: "ease-out" });
+  }, [fx && fx.id]);
+  const spriteAnim = (who) => {
+    if (!fx || !geo) return {};
+    if (fx.phase === "cast" && fx.by === who) {
+      if (tackle) { const from = geo[who], to = geo[fx.target]; return { "--dx": to.x - from.x + "px", "--dy": to.y - from.y + "px", animation: "hq-tackle .6s cubic-bezier(.3,.7,.4,1)" }; }
+      return { "--glow": FX_COL[fx.dim][1], animation: "hq-charge .5s ease-out" };
+    }
+    if (fx.phase === "hit" && fx.target === who) {
+      const from = geo[fx.by], to = geo[who], L = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+      return { "--kx": ((to.x - from.x) / L) * 14 + "px", "--ky": ((to.y - from.y) / L) * 14 + "px", "--kr": who === "them" ? "6deg" : "-6deg", animation: "hq-knock .45s ease-out, hq-blink .6s .05s" };
+    }
+    return {};
+  };
+  const fighter = (f, mine) => {
+    const who = mine ? "me" : "them", sz = mine ? 108 : 96, active = fx && (fx.by === who || fx.target === who);
+    return (
+      <div className={cx("flex items-end gap-2 relative z-[1]", mine ? "flex-row-reverse" : "")}>
+        <div className={cx("flex-1 min-w-0 rounded-2xl bg-card/95 px-3 py-2 shadow-[0_2px_10px_rgba(0,0,0,.12)]", mine ? "text-right" : "")}>
+          <div className={cx("flex items-baseline gap-1.5 justify-between", mine && "flex-row-reverse")}><span className="font-retro text-[21px] leading-5 text-fg truncate uppercase">{f.c.name}</span><span className="text-[11px] text-onsv shrink-0">{dimOf(f.c.dim).emoji} power {f.power}</span></div>
+          <div className="flex items-center gap-2 mt-1"><span className="font-retro text-[14px] leading-none text-amber">HP</span><div className="flex-1 h-2.5 rounded-full bg-sv overflow-hidden border border-black/10"><div className="h-full rounded-full" style={{ width: `${(f.energy / f.max) * 100}%`, background: f.energy > f.max / 2 ? "#38B048" : f.energy > f.max / 5 ? "#E8B820" : "#E04030", transition: "width .7s ease-out, background .3s" }} /></div><span className="font-retro text-[16px] leading-none tabular-nums text-fg w-12 text-right">{f.energy}/{f.max}</span></div>
         </div>
-        <div className="w-[96px] h-4 -mt-4 rounded-[50%] bg-black/10" />
-        {st.fx?.by === (mine ? "me" : "them") && !st.fx.rest && <span className="absolute left-1/2 top-1/2 w-5 h-5 rounded-full" style={{ background: dimOf(f.c.dim).color, boxShadow: `0 0 16px ${dimOf(f.c.dim).color}`, animation: `${mine ? "hq-shot-up" : "hq-shot-down"} .55s ease-out forwards` }} />}
-        {st.fx?.by === (mine ? "me" : "them") && st.fx.rest && <span className="absolute left-1/2 top-2 text-[22px] font-bold text-primary" style={{ animation: "hq-rise .8s ease-out forwards" }}>+</span>}
+        <div ref={mine ? meEl : themEl} className="relative shrink-0" style={{ width: sz + 10, height: sz + 6 }}>
+          <div className="absolute left-1/2 -translate-x-1/2 bottom-0 rounded-[50%]" style={{ width: sz + 18, height: 26, background: "radial-gradient(ellipse, rgba(50,80,35,.42), rgba(50,80,35,0) 70%)" }} />
+          <div className="absolute inset-0 flex items-end justify-center" style={{ animation: `${mine ? "hq-enter-l" : "hq-enter-r"} .6s cubic-bezier(.2,.8,.2,1) both` }}>
+            <div style={{ transition: "filter .4s, transform .4s", filter: f.energy === 0 ? "grayscale(.7) brightness(.92)" : "none", transform: f.energy === 0 ? "translateY(8px) scale(.94)" : "none" }}>
+              <div key={active ? fx.id : "idle"} style={spriteAnim(who)}><CreatureArt c={f.c} size={sz} stage={f.stage} mood={f.energy === 0 ? "resting" : "happy"} /></div>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
-  );
-  const bg = mode === "WILD" ? "linear-gradient(180deg, #CFEFD0, #9BD58F 55%, #7CC673)" : mode === "TRAINER" ? "linear-gradient(180deg, #DDF1F7, #F3E6C2 60%, #E7D5A4)"
+    );
+  };
+  const bg = mode === "WILD" ? "linear-gradient(180deg, #CFEFD0, #A6DA98 52%, #7CC673)" : mode === "TRAINER" ? "linear-gradient(180deg, #DDF1F7, #F3E6C2 60%, #E7D5A4)"
     : mode === "LEADER" ? `linear-gradient(180deg, ${st.who.roof}33, #F6EEDF 55%, #E9DCC3)` : `linear-gradient(180deg, rgb(var(--${st.them.c.dim.toLowerCase()}) / .16), rgb(var(--card) / .5) 50%, rgb(var(--${me0.dim.toLowerCase()}) / .16))`;
   const title = mode === "WILD" ? "Wild creature" : mode === "TRAINER" ? st.who.name : mode === "LEADER" ? st.who.name : "Spar";
+  const playing = st.outcome === "PLAYING";
+  const lines = st.busy || !playing ? st.lines.slice(-2) : [st.lines[st.lines.length - 1], `What will ${st.me.c.name} do?`];
   return (
     <div className="h-full flex flex-col">
       <TopBar title={title} onBack={leave} />
-      <div className="flex-1 flex flex-col px-4 pb-4 gap-3 min-h-0">
-        <div className="flex-1 rounded-[24px] p-3 flex flex-col justify-between relative overflow-hidden" style={{ background: bg }}>
-          {st.who && <div className="absolute left-5 top-[100px]"><Person look={st.who.look} size={34} /></div>}
+      <div className="flex-1 flex flex-col px-3 pb-3 gap-2 min-h-0">
+        <div ref={arena} className="flex-1 min-h-0 rounded-[20px] p-3 flex flex-col justify-between relative overflow-hidden border-[3px] border-[#2A2A33]" style={{ background: bg }}>
+          {mode === "WILD" && <div className="absolute inset-x-0 bottom-0 h-10 pointer-events-none" style={{ background: "repeating-linear-gradient(100deg, rgba(60,140,70,.35) 0 6px, transparent 6px 14px)" }} />}
+          {st.who && <div className="absolute left-4 top-[92px] opacity-90"><Person look={st.who.look} size={30} /></div>}
           {fighter(st.them, false)}
-          <div className="text-center text-[11px] text-black/45 font-medium">Body beats Mind · Mind beats Soul · Soul beats Body</div>
           {fighter(st.me, true)}
+          {geo && fx && fx.phase === "cast" && !tackle && <Projectile key={fx.id} fx={fx} from={geo[fx.by]} to={geo[fx.target]} />}
+          {geo && fx && fx.phase === "hit" && <Impact key={fx.id} fx={fx} at={geo[fx.target]} />}
+          {geo && fx && fx.phase === "hit" && fx.slot === 1 && <div key={"w" + fx.id} className="absolute inset-0 bg-white pointer-events-none" style={{ animation: "hq-flashw .32s ease-out forwards" }} />}
+          {geo && fx && fx.phase === "rest" && <RestFx key={fx.id} at={geo[fx.by]} />}
+          {geo && fx && fx.phase === "snack" && <span key={fx.id} style={{ position: "absolute", display: "block", left: geo.me.x, top: geo.me.y, fontSize: 26, "--dx": geo.them.x - geo.me.x + "px", "--dy": geo.them.y - geo.me.y + "px", "--ax": "0px", "--ay": "-80px", animation: "hq-arc .75s ease-in both", pointerEvents: "none" }}>🍓</span>}
+          {geo && fx && fx.phase === "friend" && <Hearts key={fx.id} at={geo.them} />}
         </div>
-        <Card className="p-3 min-h-[68px]" aria-live="polite">{st.lines.slice(-2).map((l, i, a) => <div key={i + l} className={cx("text-[14px] leading-5", i === a.length - 1 ? "text-fg font-medium" : "text-onsv")}>{l}</div>)}</Card>
-        {st.outcome === "PLAYING" ? (
-          <div className="flex flex-col gap-2">
-            {!st.tired && <div className="grid grid-cols-3 gap-2">{MOVES[me0.dim].map((m, i) => (
-              <button key={m} type="button" disabled={st.busy || (i === 2 && st.me.rests <= 0)} onClick={() => play(i)} className="rounded-2xl bg-pc text-onpc py-2.5 px-1 disabled:opacity-40 hover:brightness-95">
-                <div className="text-[13.5px] font-semibold">{m}</div><div className="text-[10.5px] opacity-80">{i === 0 ? "steady · 15" : i === 1 ? "big · 24 · 75%" : `rest +18 · ${st.me.rests} left`}</div>
-              </button>))}</div>}
-            {mode === "WILD" && <div className="grid grid-cols-2 gap-2">
-              <Btn kind="tonal" className="h-11" disabled={st.busy} onClick={befriend}>🍓 Offer a snack{!st.tired && st.them.energy > st.them.max * 0.6 ? " (hard now)" : ""}</Btn>
-              <Btn kind="outlined" className="h-11" disabled={st.busy} onClick={leave}>{st.tired ? "Let it rest" : "Run"}</Btn>
-            </div>}
+        <div className="retro-box px-4 py-2 min-h-[74px] relative" aria-live="polite">
+          {lines.map((l, i, a) => i === a.length - 1
+            ? <div key={"last" + l} className="font-retro text-[22px] leading-[24px]"><TypeLine text={l} /></div>
+            : <div key={"prev" + i + l} className="font-retro text-[18px] leading-5 text-[#6A6F7A]">{l}</div>)}
+          {st.busy && <span className="absolute right-3 bottom-1 font-retro text-[18px]" style={{ animation: "hq-caret .7s ease-in-out infinite" }}>▼</span>}
+        </div>
+        {playing ? (
+          <div className="retro-box p-1.5 grid grid-cols-2 gap-0.5">
+            {!st.tired && MOVES[me0.dim].map((m, i) => <MoveBtn key={m} label={m} sub={i === 0 ? (me0.dim === "BODY" ? "TACKLE · 15" : "STEADY · 15") : i === 1 ? "BIG · 24 · 75%" : `REST +18 · ${st.me.rests}/2`} disabled={st.busy || (i === 2 && st.me.rests <= 0)} onClick={() => play(i)} />)}
+            {mode === "WILD" ? <>
+              <MoveBtn label="🍓 Snack" sub={!st.tired && st.them.energy > st.them.max * 0.6 ? "BEFRIEND · HARD NOW" : "BEFRIEND"} disabled={st.busy} onClick={befriend} />
+              <MoveBtn label={st.tired ? "Let it rest" : "Run"} sub={st.tired ? "BOND +1" : "GET AWAY"} disabled={st.busy} onClick={leave} wide={!st.tired} />
+            </> : <MoveBtn label="Run" sub="LEAVE" disabled={st.busy} onClick={leave} />}
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            {st.result && <div className="rounded-2xl bg-hero px-4 py-3 text-[14px] font-semibold text-fg text-center" style={{ textWrap: "balance" }}>{st.result}</div>}
+            {st.result && <div className="retro-box px-4 py-2.5 font-retro text-[21px] leading-6 text-center" style={{ textWrap: "balance" }}>{st.result}</div>}
             <Btn full className="h-12" onClick={() => nav.back()}>{world ? "Back to the map" : st.outcome === "WON" ? "Collect and go back" : "Back"}</Btn>
           </div>
         )}
+        {playing && <div className="text-center text-[11px] text-onsv leading-4">💪 Body beats 🧠 Mind · 🧠 Mind beats ✨ Soul · ✨ Soul beats 💪 Body</div>}
       </div>
     </div>
   );
@@ -1898,91 +2047,170 @@ function Person({ look, dir = "down", walking, size = 32 }) {
   );
 }
 
-const MapArt = React.memo(function MapArt({ gateOpen, badges }) {
+/* The world, drawn tile by tile with light from the top left: textured grass, swaying tall grass, dirt paths with grass fringes,
+   a shimmering pond with a sandy shore and lily pads, layered trees with cast shadows, detailed houses and lanterns that glow at night. */
+const GRASS = ["#8ACB7C", "#8FCF80", "#86C677", "#92D184", "#8CCC7E", "#89C97A", "#94D386"];
+const LANTERNS = [[7, 12], [11, 15], [8, 17], [11, 19], [2, 27], [17, 27]];
+const MapArt = React.memo(function MapArt({ gateOpen, badges, night }) {
   const T = WCFG.tile, out = [], trees = [];
+  const isPath = (x, y) => { const u = wtile(x, y); return u === "=" || (u === "G" && gateOpen); };
   for (let y = 0; y < WH; y++) for (let x = 0; x < WW; x++) {
-    const t = wtile(x, y), X = x * T, Y = y * T, h = thash(x, y);
-    const k = `${x},${y}`;
-    out.push(<rect key={"g" + k} x={X} y={Y} width={T} height={T} fill={(x + y) % 2 ? "#93D387" : "#8CCF80"} />);
-    if (t === "." && h % 5 === 0) out.push(<path key={"d" + k} d={`M${X + 9} ${Y + 20} l2 -5 l2 5 M${X + 20} ${Y + 12} l2 -4 l2 4`} stroke="#6DB866" strokeWidth="1.6" fill="none" strokeLinecap="round" />);
-    if (t === ",") out.push(<g key={"t" + k}>
-      <rect x={X} y={Y} width={T} height={T} fill="#6FBF6A" />
-      {[[4, 14], [16, 14], [10, 28], [22, 28]].map(([a, b], i) => <path key={i} d={`M${X + a} ${Y + b} l3 -9 l3 9 l3 -9 l3 9 z`} fill={i % 2 ? "#4C9F52" : "#58AD5C"} />)}
-    </g>);
-    if (t === "*") out.push(<g key={"f" + k}>{[[8, 10, "#FFFFFF"], [22, 14, "#F49AC1"], [13, 23, "#FFD166"], [25, 26, "#FFFFFF"]].map(([a, b, col], i) => <g key={i}><circle cx={X + a} cy={Y + b} r="3" fill={col} /><circle cx={X + a} cy={Y + b} r="1.2" fill="#F0A202" /></g>)}</g>);
-    if (t === "=" || (t === "G" && gateOpen)) {
-      const n = (dx, dy) => { const u = wtile(x + dx, y + dy); return u === "=" || u === "G" || buildingAt(x + dx, y + dy); };
-      out.push(<rect key={"p" + k} x={X} y={Y} width={T} height={T} fill="#EAD9A8" />);
-      if (!n(0, -1)) out.push(<rect key={"pt" + k} x={X} y={Y} width={T} height="2.5" fill="#D6C08A" />);
-      if (!n(0, 1)) out.push(<rect key={"pb" + k} x={X} y={Y + T - 2.5} width={T} height="2.5" fill="#D6C08A" />);
-      if (!n(-1, 0)) out.push(<rect key={"pl" + k} x={X} y={Y} width="2.5" height={T} fill="#D6C08A" />);
-      if (!n(1, 0)) out.push(<rect key={"pr" + k} x={X + T - 2.5} y={Y} width="2.5" height={T} fill="#D6C08A" />);
-      if (h % 4 === 0) out.push(<circle key={"pp" + k} cx={X + 8 + (h % 16)} cy={Y + 10 + (h % 13)} r="1.4" fill="#CDB57C" />);
+    const t = wtile(x, y), X = x * T, Y = y * T, h = thash(x, y), k = `${x},${y}`;
+    out.push(<rect key={"g" + k} x={X} y={Y} width={T} height={T} fill={GRASS[h % 7]} />);
+    if (t === "." || t === "T" || t === "*" || t === "s") {
+      if (h % 3 === 0) out.push(<path key={"bl" + k} d={`M${X + 6 + (h % 9)} ${Y + 22} l1.5 -6 l1.5 6 M${X + 18 + (h % 7)} ${Y + 13} l1.2 -5 l1.2 5`} stroke="#6FB866" strokeWidth="1.3" fill="none" strokeLinecap="round" />);
+      if (h % 13 === 0) out.push(<ellipse key={"lp" + k} cx={X + 16} cy={Y + 16} rx="11" ry="7" fill="#A6DC96" opacity=".55" />);
+      if (h % 17 === 0 && t === ".") out.push(<g key={"st" + k}><ellipse cx={X + 12 + (h % 10)} cy={Y + 12 + (h % 12)} rx="3" ry="2.2" fill="#B8B2A8" /><ellipse cx={X + 11.3 + (h % 10)} cy={Y + 11.3 + (h % 12)} rx="1.3" ry=".8" fill="#E2DED6" /></g>);
+    }
+    if (t === ",") {
+      out.push(<rect key={"tg" + k} x={X} y={Y} width={T} height={T} fill="#6CBB66" />);
+      out.push(<g key={"tt" + k} className="hq-sway" style={{ animationDelay: `${(h % 10) / 4}s` }}>
+        {[[3, 15], [15, 13], [9, 27], [21, 29], [26, 19]].map(([a, b], i) => <path key={i} d={`M${X + a} ${Y + b} l2 -10 l2 7 l2 -11 l2 11 l2 -7 l2 10 z`} fill={i % 2 ? "#3F8F48" : "#4FA556"} />)}
+      </g>);
+    }
+    if (t === "*") out.push(<g key={"f" + k} className="hq-sway" style={{ animationDelay: `${(h % 8) / 3}s` }}>{[[8, 12, "#FFFFFF"], [22, 15, "#F49AC1"], [13, 24, "#FFD166"], [25, 27, "#FFFFFF"]].map(([a, b, col], i) => (
+      <g key={i}><path d={`M${X + a} ${Y + b + 2} v5`} stroke="#4F9C4F" strokeWidth="1.2" /><circle cx={X + a - 2.1} cy={Y + b} r="2" fill={col} /><circle cx={X + a + 2.1} cy={Y + b} r="2" fill={col} /><circle cx={X + a} cy={Y + b - 2.1} r="2" fill={col} /><circle cx={X + a} cy={Y + b + 2} r="2" fill={col} /><circle cx={X + a} cy={Y + b} r="1.4" fill="#F0A202" /></g>))}</g>);
+    if (isPath(x, y)) {
+      out.push(<rect key={"p" + k} x={X} y={Y} width={T} height={T} fill="#E2CC94" />);
+      out.push(<rect key={"pn" + k} x={X} y={Y} width={T} height={T} fill="url(#hq-dirt)" />);
+      [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([dx, dy], i) => {
+        if (isPath(x + dx, y + dy) || buildingAt(x + dx, y + dy)) return;
+        const pts = [];
+        for (let j = 0; j < 6; j++) {
+          const o = j * 5.5 + 0.5, d = 3 + ((h >> j) & 3);
+          pts.push(dy ? `${X + o},${dy < 0 ? Y : Y + T} ${X + o + 2.5},${dy < 0 ? Y + d : Y + T - d} ${X + o + 5},${dy < 0 ? Y : Y + T}`
+            : `${dx < 0 ? X : X + T},${Y + o} ${dx < 0 ? X + d : X + T - d},${Y + o + 2.5} ${dx < 0 ? X : X + T},${Y + o + 5}`);
+        }
+        out.push(<g key={"pf" + i + k} fill={GRASS[(h + i) % 7]}>{pts.map((p, j) => <polygon key={j} points={p} />)}</g>);
+      });
+      if (h % 3 === 0) out.push(<ellipse key={"pp" + k} cx={X + 7 + (h % 17)} cy={Y + 8 + (h % 15)} rx="2.2" ry="1.6" fill="#C7AE73" />);
+      if (h % 5 === 1) out.push(<ellipse key={"pq" + k} cx={X + 20 - (h % 9)} cy={Y + 22 - (h % 7)} rx="1.4" ry="1.1" fill="#B89E66" />);
     }
     if (t === "~") {
-      out.push(<rect key={"w" + k} x={X} y={Y} width={T} height={T} fill="#73C6E8" />);
-      if (h % 3 === 0) out.push(<path key={"wv" + k} d={`M${X + 6} ${Y + 14} q4 -3 8 0 q4 3 8 0`} stroke="#B8E6F7" strokeWidth="1.8" fill="none" strokeLinecap="round" />);
-      [[0, -1, X, Y, T, 3], [0, 1, X, Y + T - 3, T, 3], [-1, 0, X, Y, 3, T], [1, 0, X + T - 3, Y, 3, T]].forEach(([dx, dy, a, b, w, hh], i) => { if (wtile(x + dx, y + dy) !== "~") out.push(<rect key={"ws" + i + k} x={a} y={b} width={w} height={hh} fill="#A9DDF0" />); });
+      out.push(<rect key={"w" + k} x={X} y={Y} width={T} height={T} fill="url(#hq-water)" />);
+      [[0, -1, X, Y, T, 4], [0, 1, X, Y + T - 4, T, 4], [-1, 0, X, Y, 4, T], [1, 0, X + T - 4, Y, 4, T]].forEach(([dx, dy, a, b, ww, hh], i) => {
+        if (wtile(x + dx, y + dy) === "~") return;
+        out.push(<rect key={"ws" + i + k} x={a} y={b} width={ww} height={hh} fill="#DCCB9A" />);
+        out.push(<rect key={"wf" + i + k} x={dx === 1 ? a - 2 : dx === -1 ? a + ww : a} y={dy === 1 ? b - 2 : dy === -1 ? b + hh : b} width={dx ? 2 : ww} height={dy ? 2 : hh} fill="#F0FAFD" opacity=".9" />);
+      });
+      if (h % 3 === 0) out.push(<path key={"wv" + k} className="hq-shimmer" style={{ animationDelay: `${(h % 9) / 3}s` }} d={`M${X + 6} ${Y + 14} q4 -3 8 0 q4 3 8 0`} stroke="#E6F7FD" strokeWidth="1.6" fill="none" strokeLinecap="round" />);
+      if (h % 7 === 0) out.push(<g key={"ly" + k}><ellipse cx={X + 16} cy={Y + 19} rx="7" ry="5" fill="#5DAA5E" /><path d={`M${X + 16} ${Y + 19} l7 -2.5 l-.5 4 z`} fill="#62B8DE" />{h % 2 === 0 && <circle cx={X + 13} cy={Y + 17} r="2.2" fill="#F7B6D2" />}</g>);
     }
-    if (t === "#") out.push(<g key={"fe" + k}><rect x={X} y={Y + 12} width={T} height="4" rx="1.5" fill="#C29767" /><rect x={X} y={Y + 21} width={T} height="4" rx="1.5" fill="#C29767" /><rect x={X + 13} y={Y + 7} width="6" height="22" rx="2" fill="#A97C50" /></g>);
-    if (t === "G" && !gateOpen) out.push(<g key={"gt" + k}><rect x={X} y={Y} width={T} height={T} fill="#EAD9A8" /><rect x={X + 1} y={Y + 6} width={T - 2} height="22" rx="3" fill="#B8875A" /><path d={`M${X + 6} ${Y + 8} v18 M${X + 13} ${Y + 8} v18 M${X + 20} ${Y + 8} v18 M${X + 27} ${Y + 8} v18`} stroke="#9A6E45" strokeWidth="2" /></g>);
-    if (t === "s") out.push(<g key={"s" + k}><rect x={X + 14} y={Y + 14} width="4" height="15" fill="#8E6A47" /><rect x={X + 5} y={Y + 5} width="22" height="13" rx="3" fill="#C9A273" stroke="#8E6A47" strokeWidth="1.5" /><path d={`M${X + 9} ${Y + 10} h14 M${X + 9} ${Y + 13.5} h10`} stroke="#8E6A47" strokeWidth="1.3" /></g>);
+    if (t === "#") out.push(<g key={"fe" + k}><rect x={X} y={Y + 26} width={T} height="3" fill="rgba(0,30,10,.14)" /><rect x={X} y={Y + 11} width={T} height="4" rx="1.5" fill="#C9A06F" /><rect x={X} y={Y + 20} width={T} height="4" rx="1.5" fill="#B88D5C" /><rect x={X + 13} y={Y + 6} width="6" height="22" rx="1.5" fill="#A97C50" /><rect x={X + 13} y={Y + 6} width="2" height="22" fill="#C99A6A" /></g>);
+    if (t === "G" && !gateOpen) out.push(<g key={"gt" + k}><rect x={X} y={Y} width={T} height={T} fill="#E2CC94" /><rect x={X + 1} y={Y + 6} width={T - 2} height="22" rx="3" fill="#B8875A" /><path d={`M${X + 6} ${Y + 8} v18 M${X + 13} ${Y + 8} v18 M${X + 20} ${Y + 8} v18 M${X + 27} ${Y + 8} v18`} stroke="#9A6E45" strokeWidth="2" /></g>);
+    if (t === "s") out.push(<g key={"s" + k}><ellipse cx={X + 18} cy={Y + 29} rx="8" ry="2.5" fill="rgba(0,30,10,.2)" /><rect x={X + 14} y={Y + 14} width="4" height="15" fill="#7E5C3D" /><rect x={X + 4} y={Y + 4} width="24" height="14" rx="3" fill="#C9A273" stroke="#7E5C3D" strokeWidth="1.6" /><path d={`M${X + 8} ${Y + 9} h16 M${X + 8} ${Y + 13} h11`} stroke="#7E5C3D" strokeWidth="1.4" /></g>);
     if (t === "T") trees.push([x, y]);
   }
   if (!gateOpen) out.push(<g key="lock"><rect x={9 * T + 24} y={11 * T + 10} width="16" height="13" rx="3" fill="#F0C14B" stroke="#9A6E45" strokeWidth="1.5" /><path d={`M${9 * T + 28} ${11 * T + 10} v-3 a4 4 0 0 1 8 0 v3`} stroke="#9A6E45" strokeWidth="2" fill="none" /></g>);
   for (const [x, y] of trees) {
-    const X = x * T, Y = y * T, h = thash(x, y), s = 0.9 + (h % 3) * 0.06;
+    const X = x * T, Y = y * T, h = thash(x, y), s = 0.92 + (h % 4) * 0.05;
     out.push(<g key={"tr" + x + "," + y}>
-      <ellipse cx={X + 16} cy={Y + 29} rx="10" ry="3" fill="rgba(0,0,0,.15)" />
-      <rect x={X + 13.5} y={Y + 18} width="5" height="11" rx="2" fill="#8A6142" />
-      <circle cx={X + 16} cy={Y + 13} r={13 * s} fill={h % 2 ? "#3F9150" : "#468F4F"} />
-      <circle cx={X + 11} cy={Y + 9} r={6 * s} fill="#5DAE63" opacity=".9" />
+      <ellipse cx={X + 20} cy={Y + 29} rx={13 * s} ry="4.5" fill="rgba(0,30,10,.24)" />
+      <path d={`M${X + 13} ${Y + 29} q3 -4 3 -12 h1 q0 8 3 12 z`} fill="#7A5236" />
+      <circle cx={X + 16} cy={Y + 14} r={14 * s} fill={h % 2 ? "#2F7D42" : "#357F45"} />
+      <circle cx={X + 11} cy={Y + 11} r={9 * s} fill="#43964F" />
+      <circle cx={X + 20} cy={Y + 9} r={8 * s} fill="#4FA45A" />
+      <circle cx={X + 12} cy={Y + 6} r={5 * s} fill="#6CBD6C" opacity=".9" />
+      <circle cx={X + 22} cy={Y + 19} r={4 * s} fill="#256535" opacity=".7" />
     </g>);
   }
   for (const b of BUILDINGS) {
-    const X = b.x * T, Y = b.y * T, W = b.w * T, H = b.h * T, roofH = Math.round(H * 0.5), cxm = X + W / 2;
+    const X = b.x * T, Y = b.y * T, W = b.w * T, H = b.h * T, roofH = Math.round(H * 0.52), cxm = X + W / 2, wallY = Y + roofH - 6;
+    const win = (wx) => (
+      <g key={wx}>
+        {night && <circle cx={wx + 7} cy={Y + H - 20} r="18" fill="#FFD98A" opacity=".28" className="hq-glow" />}
+        <rect x={wx} y={Y + H - 26} width="14" height="12" rx="2" fill={night ? "#FFD98A" : "#BFE3F2"} stroke="#8C6B4A" strokeWidth="1.5" />
+        <path d={`M${wx + 7} ${Y + H - 26} v12 M${wx} ${Y + H - 20} h14`} stroke="#8C6B4A" strokeWidth="1" />
+        {!night && <path d={`M${wx + 2} ${Y + H - 24} h4 l-4 4 z`} fill="#fff" opacity=".75" />}
+        <rect x={wx - 1} y={Y + H - 13} width="16" height="3" rx="1" fill="#9C7A55" />
+        <circle cx={wx + 3} cy={Y + H - 13} r="1.6" fill="#F49AC1" /><circle cx={wx + 7.5} cy={Y + H - 13.6} r="1.6" fill="#FFD166" /><circle cx={wx + 12} cy={Y + H - 13} r="1.6" fill="#F49AC1" />
+      </g>);
     out.push(<g key={"b" + b.id}>
-      <rect x={X + 2} y={Y + H - 6} width={W - 4} height="8" rx="4" fill="rgba(0,0,0,.14)" />
-      <rect x={X + 3} y={Y + roofH - 6} width={W - 6} height={H - roofH + 4} rx="4" fill="#FBF4E6" stroke="#D9CBB1" strokeWidth="1.5" />
-      <path d={`M${X - 2} ${Y + roofH} L${X + 8} ${Y + 4} Q${cxm} ${Y - 4} ${X + W - 8} ${Y + 4} L${X + W + 2} ${Y + roofH} Z`} fill={b.roof} />
-      <path d={`M${X - 2} ${Y + roofH} L${X + W + 2} ${Y + roofH}`} stroke="rgba(0,0,0,.15)" strokeWidth="3" />
-      <rect x={cxm - 10} y={Y + H - 26} width="20" height="24" rx="8" fill="#7A5638" />
-      <circle cx={cxm + 5} cy={Y + H - 14} r="1.6" fill="#F3D27A" />
-      {b.kind !== "HOME" && <g><rect x={X + 10} y={Y + H - 24} width="14" height="12" rx="3" fill="#BFE3F2" stroke="#D9CBB1" /><rect x={X + W - 24} y={Y + H - 24} width="14" height="12" rx="3" fill="#BFE3F2" stroke="#D9CBB1" /></g>}
-      {b.kind === "HOME" && <rect x={X + W - 16} y={Y - 2} width="7" height="12" fill="#8E6A47" />}
+      <path d={`M${X + W - 3} ${Y + roofH} h9 v${H - roofH + 6} h-${W - 2} v-6 z`} fill="rgba(0,30,10,.18)" />
+      <rect x={X + 3} y={wallY} width={W - 6} height={H - roofH + 4} rx="3" fill="#F6EBD6" stroke="#CDB894" strokeWidth="1.5" />
+      {[0, 1, 2].map((r) => <path key={r} d={`M${X + 4} ${wallY + 8 + r * 7} H${X + W - 4}`} stroke="#E6D6B6" strokeWidth="1" />)}
+      <path d={`M${X - 3} ${Y + roofH} L${X + 7} ${Y + 3} Q${cxm} ${Y - 5} ${X + W - 7} ${Y + 3} L${X + W + 3} ${Y + roofH} Z`} fill={b.roof} />
+      {[0, 1, 2, 3].map((r) => <path key={"sh" + r} d={`M${X + 1 + r * 1.5} ${Y + 9 + r * ((roofH - 11) / 4)} H${X + W - 1 - r * 1.5}`} stroke="rgba(0,0,0,.14)" strokeWidth="1.2" />)}
+      <path d={`M${X - 3} ${Y + roofH} L${X + 7} ${Y + 3} Q${cxm} ${Y - 5} ${X + W - 7} ${Y + 3}`} fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="2" />
+      <rect x={X - 3} y={Y + roofH - 2} width={W + 6} height="4" rx="2" fill="rgba(0,0,0,.2)" />
+      <rect x={cxm - 10} y={Y + H - 27} width="20" height="25" rx="9" fill="#6E4A2E" />
+      <rect x={cxm - 8} y={Y + H - 25} width="16" height="23" rx="7" fill={night ? "#A97A4E" : "#82593A"} />
+      <circle cx={cxm + 4.5} cy={Y + H - 13} r="1.6" fill="#F3D27A" />
+      <rect x={cxm - 12} y={Y + H - 2} width="24" height="4" rx="1.5" fill="#BBA987" />
+      {b.kind !== "HOME" && <>{win(X + 9)}{win(X + W - 23)}</>}
+      {b.kind === "HOME" && <><rect x={X + W - 16} y={Y - 4} width="7" height="13" fill="#8E6A47" /><circle cx={X + W - 12.5} cy={Y - 10} r="3.5" fill="#EEEEEE" opacity=".75" className="anim-float" /></>}
       {b.kind === "REST" && <g><circle cx={cxm} cy={Y + roofH / 2 + 2} r="12" fill="#FFFFFF" /><path d={`M${cxm} ${Y + roofH / 2 + 9} c-9 -6 -9 -14 -4 -15 c2 -0.5 3.5 0.6 4 2 c0.5 -1.4 2 -2.5 4 -2 c5 1 5 9 -4 15 z`} fill="#EF6F6C" /></g>}
       {b.kind === "DOJO" && <g><circle cx={cxm} cy={Y + roofH / 2 + 2} r="12" fill="#FFFFFF" /><text x={cxm} y={Y + roofH / 2 + 8} textAnchor="middle" fontSize="15">{dimOf(b.id).emoji}</text></g>}
       {b.kind === "DOJO" && badges.includes(b.id) && <g><rect x={X + W - 10} y={Y - 14} width="2" height="18" fill="#6B5540" /><path d={`M${X + W - 8} ${Y - 14} l12 4 l-12 4 z`} fill="#FFD166" /></g>}
     </g>);
   }
-  return <svg width={WW * T} height={WH * T} className="absolute left-0 top-0" aria-hidden="true">{out}</svg>;
+  for (const [x, y] of LANTERNS) {
+    const X = x * T, Y = y * T;
+    out.push(<g key={"lm" + x + "," + y}>
+      {night && <circle cx={X + 16} cy={Y + 4} r="30" fill="#FFD98A" opacity=".3" className="hq-glow" />}
+      <ellipse cx={X + 19} cy={Y + 30} rx="5" ry="2" fill="rgba(0,0,0,.22)" />
+      <rect x={X + 15} y={Y + 6} width="3" height="24" fill="#4A4A55" />
+      <rect x={X + 11} y={Y - 4} width="11" height="12" rx="2" fill={night ? "#FFE7A3" : "#F3E2B0"} stroke="#4A4A55" strokeWidth="2" />
+      <path d={`M${X + 10} ${Y - 4} h13 l-2.5 -4 h-8 z`} fill="#4A4A55" />
+    </g>);
+  }
+  return (
+    <svg width={WW * T} height={WH * T} className="absolute left-0 top-0" aria-hidden="true">
+      <defs>
+        <linearGradient id="hq-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#80CFEF" /><stop offset="1" stopColor="#4DAAD8" /></linearGradient>
+        <pattern id="hq-dirt" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="3" cy="4" r=".9" fill="#B8995E" /><circle cx="9" cy="9" r=".7" fill="#C9AE72" /><circle cx="8" cy="2" r=".6" fill="#F4E6BE" /></pattern>
+      </defs>
+      {out}
+    </svg>
+  );
 });
 
+/* Grass in front of the player's legs while standing in tall grass, and the rustle when stepping in. */
+function GrassFront() {
+  return <svg viewBox="0 0 32 16" width="32" height="16" aria-hidden="true" style={{ display: "block" }}><path d="M0 16 L3 4 L6 16 L9 2 L12 16 L15 5 L18 16 L21 1 L24 16 L27 4 L30 16 L32 7 L32 16Z" fill="#3F8F48" /><path d="M2 16 L5 8 L8 16 L13 6 L16 16 L20 7 L23 16 L28 8 L31 16Z" fill="#55AC5A" /></svg>;
+}
+const Butterfly = ({ x, y, color, delay }) => (
+  <div className="absolute pointer-events-none" style={{ left: x, top: y, zIndex: 90, animation: `hq-flutter 11s ${delay}s ease-in-out infinite` }}>
+    <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><g style={{ transformOrigin: "7px 6px", animation: "hq-wing .28s ease-in-out infinite" }}><path d="M7 6 C2 0 0 3 1 6 C0 9 3 11 7 6 Z" fill={color} /><path d="M7 6 C12 0 14 3 13 6 C14 9 11 11 7 6 Z" fill={color} /></g><rect x="6.4" y="3" width="1.2" height="6" rx=".6" fill="#3B2F2A" /></svg>
+  </div>
+);
+
+/* ---------- ui/WorldScreen.kt: a pocket-console view. D-pad walks, A talks/opens, B runs/cancels, START menu, SELECT town map ---------- */
+const MENU = ["Companion", "Journal", "Town map", "How it works", "Save", "Close"];
 function WorldScreen({ db, D, act, nav, now }) {
   const w = db.world, T = WCFG.tile, gateOpen = D.level.number >= WCFG.gateLevel;
   const startTrail = () => { for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) if (canWalk(wtile(w.x + dx, w.y + dy), gateOpen) && !npcAt(w.x + dx, w.y + dy)) return { x: w.x + dx, y: w.y + dy }; return { x: w.x, y: w.y }; };
   const [pos, setPos] = useState({ x: w.x, y: w.y, dir: w.dir || "up" });
   const [trail, setTrail] = useState(startTrail);
   const [moving, setMoving] = useState(false);
+  const [running, setRunning] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [shown, setShown] = useState(0);
+  const [sel, setSel] = useState(0);
+  const [menu, setMenu] = useState(null);
+  const [townMap, setTownMap] = useState(false);
   const [flash, setFlash] = useState(false);
+  const [rustle, setRustle] = useState(null);
   const [banner, setBanner] = useState({ name: areaAt(w.y).name, id: 1 });
-  const [size, setSize] = useState({ w: 360, h: 600 });
-  const posRef = useRef(pos), stepsRef = useRef(D.steps), drive = useRef({ hold: null, path: [] }), blocked = useRef(false), vp = useRef(null), mapEl = useRef(null), stepRef = useRef(null);
+  const [size, setSize] = useState({ w: 320, h: 420 });
+  const posRef = useRef(pos), stepsRef = useRef(D.steps), drive = useRef({ hold: null, path: [] }), blocked = useRef(false), vp = useRef(null), mapEl = useRef(null), stepRef = useRef(null), runRef = useRef(false), tickRef = useRef(0), ui = useRef({});
   stepsRef.current = Math.min(stepsRef.current, D.steps);
   useEffect(() => { stepsRef.current = D.steps; }, [D.steps]);
-  useEffect(() => { blocked.current = !!msg || flash; }, [msg, flash]);
-  useEffect(() => { act.registerBack(msg ? () => { setMsg(null); return true; } : null); }, [msg]);
+  useEffect(() => { blocked.current = !!msg || flash || menu != null || townMap; }, [msg, flash, menu, townMap]);
+  useEffect(() => { act.registerBack(msg || menu != null || townMap ? () => { setMsg(null); setMenu(null); setTownMap(false); return true; } : null); }, [msg, menu, townMap]);
   useEffect(() => { const el = vp.current; if (!el) return; const f = () => setSize({ w: el.clientWidth, h: el.clientHeight }); f(); const ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect(); }, []);
   useEffect(() => { if (document.activeElement && document.activeElement.closest && document.activeElement.closest("nav")) document.activeElement.blur(); return () => act.saveWorld({ x: posRef.current.x, y: posRef.current.y, dir: posRef.current.dir }); }, []);
-  useEffect(() => { const t = setTimeout(() => setBanner((b) => ({ ...b, hide: true })), 2200); return () => clearTimeout(t); }, [banner.id]);
+  useEffect(() => { const t = setTimeout(() => setBanner((b) => ({ ...b, hide: true })), banner.id === 1 ? 3600 : 2200); return () => clearTimeout(t); }, [banner.id]);
+  useEffect(() => { if (!rustle) return; const t = setTimeout(() => setRustle(null), 450); return () => clearTimeout(t); }, [rustle && rustle.id]);
+  useEffect(() => { if (!msg) return; setShown(0); const id = setInterval(() => setShown((n) => { if (n >= msg.text.length) { clearInterval(id); return n; } return n + 2; }), 22); return () => clearInterval(id); }, [msg]);
 
   const comp = D.companion;
   const stop = () => { drive.current = { hold: null, path: [] }; };
-  const say = (m) => { stop(); setMsg(m); };
+  const say = (m) => { stop(); const actions = m.actions || [{ label: "OK", primary: true }]; setSel(Math.max(0, actions.findIndex((a) => a.primary))); setMsg({ ...m, actions }); };
   const outOfSteps = () => ({ who: "Out of steps", icon: "👣", text: `Tall grass needs steps. Finish a habit (+${WCFG.perHabit} 👣), a task (+${WCFG.perTask}) or write today's journal (+${WCFG.perReflection}) to explore more. Paths are always free.`,
-    actions: [{ label: "OK" }, { label: "Today's habits", primary: true, run: () => nav.tab("today") }] });
-  const go = (params) => { stop(); setFlash(true); setTimeout(() => nav.push("battle", params), 650); };
+    actions: [{ label: "OK" }, { label: "Habits", primary: true, run: () => nav.tab("today") }] });
+  const go = (params) => { stop(); setFlash(true); setTimeout(() => nav.push("battle", params), 900); };
+  const help = () => say({ who: "How it works", icon: "🗺️", text: `D-pad walks. Hold B to run. A talks, reads signs and opens doors. START opens the menu, SELECT the town map. Tall grass costs 1 👣 and hides wild creatures: tire one out, then offer a snack. ${worldHint(db, D)}.` });
 
   const talk = (n) => {
     if (n.kind === "HELPER") {
@@ -2000,13 +2228,13 @@ function WorldScreen({ db, D, act, nav, now }) {
   };
   const enter = (b) => {
     if (b.kind === "REST") { const tired = w.hp < 100; if (tired) act.heal(); return say({ who: "Rest House", icon: "💚", text: !comp ? "A warm fire and a cup of tea. Come back with a companion!" : tired ? `${comp.name} had a nap by the fire and is full of energy again.` : `${comp.name} is already full of energy. Come back any time.` }); }
-    if (b.kind === "HOME") return say({ who: "Your home", icon: "🏡", text: "Home sweet home. Your journal is on the desk.", actions: [{ label: "Close" }, { label: "Open journal", primary: true, run: () => nav.tab("journal") }] });
+    if (b.kind === "HOME") return say({ who: "Your home", icon: "🏡", text: "Home sweet home. Your journal is on the desk.", actions: [{ label: "Close" }, { label: "Journal", primary: true, run: () => nav.tab("journal") }] });
     const dim = dimOf(b.id), r = D.dimWeek.find((x) => x.dim.key === b.id)?.rate, has = w.badges.includes(b.id);
     if (r == null && !has) return say({ who: b.name, icon: dim.emoji, text: `This dojo is for ${dim.label} habits. Add one (Good for: ${dim.label}) and keep it up to open the door.` });
     if (!has && r < WCFG.dojoNeeds) {
-      const help = D.habits.find((h) => !h.done && h.sched && (h.habit.mask & dim.bit));
-      return say({ who: b.name, icon: "🔒", text: `The door opens when your ${dim.label} habits reach ${Math.round(WCFG.dojoNeeds * 100)}% over the last 7 days. You're at ${Math.round(r * 100)}%.${help ? ` ${help.habit.name} today would help.` : ""}`,
-        progress: r / WCFG.dojoNeeds, actions: [{ label: "OK" }, { label: "Today's habits", primary: true, run: () => nav.tab("today") }] });
+      const helpH = D.habits.find((h) => !h.done && h.sched && (h.habit.mask & dim.bit));
+      return say({ who: b.name, icon: "🔒", text: `The door opens when your ${dim.label} habits reach ${Math.round(WCFG.dojoNeeds * 100)}% over the last 7 days. You're at ${Math.round(r * 100)}%.${helpH ? ` ${helpH.habit.name} today would help.` : ""}`,
+        progress: r / WCFG.dojoNeeds, actions: [{ label: "OK" }, { label: "Habits", primary: true, run: () => nav.tab("today") }] });
     }
     if (!comp) return say({ who: b.leader, look: b.look, text: "Come back with a companion!" });
     if (w.beaten["dojo:" + b.id] === D.today) return say({ who: b.leader, look: b.look, text: `${b.win} One match a day is plenty.` });
@@ -2023,7 +2251,7 @@ function WorldScreen({ db, D, act, nav, now }) {
     if (t === "s") { const s = SIGNS[`${nx},${ny}`]; say({ who: s[0], icon: "🪧", text: s[1] }); return false; }
     if (t === "G" && !gateOpen) { say({ who: "Hilltop gate", icon: "🔒", text: `Opens at Level ${WCFG.gateLevel}. You're Level ${D.level.number}: ${D.level.toNext} more points. Finishing today's habits gets you there.`, progress: D.level.progress }); return false; }
     if (!canWalk(t, gateOpen)) return false;
-    if (t === ",") { if (stepsRef.current <= 0) { say(outOfSteps()); return false; } stepsRef.current--; act.spendStep(); }
+    if (t === ",") { if (stepsRef.current <= 0) { say(outOfSteps()); return false; } stepsRef.current--; act.spendStep(); setRustle({ x: nx, y: ny, id: Date.now() }); }
     setTrail({ x: p.x, y: p.y });
     posRef.current = { x: nx, y: ny, dir }; setPos(posRef.current);
     const a = areaAt(ny); if (a !== areaAt(p.y)) setBanner({ name: a.name, id: Date.now() });
@@ -2036,25 +2264,77 @@ function WorldScreen({ db, D, act, nav, now }) {
   };
   stepRef.current = tryStep;
 
+  // A: talk to whoever or whatever you are facing.
+  const interact = () => {
+    const p = posRef.current, [dx, dy] = DIRS[p.dir], nx = p.x + dx, ny = p.y + dy, t = wtile(nx, ny);
+    const n = npcAt(nx, ny); if (n) return talk(n);
+    const b = buildingAt(nx, ny); if (b) return ny === b.y + b.h - 1 ? enter(b) : say({ who: b.name, icon: b.kind === "DOJO" ? dimOf(b.id).emoji : "🏠", text: "The door is round the front." });
+    if (t === "s") { const s = SIGNS[`${nx},${ny}`]; return say({ who: s[0], icon: "🪧", text: s[1] }); }
+    if (t === "G" && !gateOpen) return tryStep(p.dir);
+    if (t === "~") return say({ who: "Pond", icon: "💧", text: "The water is calm and clear. A frog hops off a lily pad." });
+    if (t === "T") return say({ who: "Old tree", icon: "🌳", text: "A tall, old tree. Its leaves rustle in the breeze." });
+    if (t === "#") return say({ who: "Fence", icon: "🪵", text: "A sturdy wooden fence. The meadow lies beyond the hilltop gate." });
+  };
+  const chooseMenu = (i) => {
+    setMenu(null);
+    const item = MENU[i];
+    if (item === "Companion") nav.tab("companion");
+    else if (item === "Journal") nav.tab("journal");
+    else if (item === "Town map") setTownMap(true);
+    else if (item === "How it works") help();
+    else if (item === "Save") { act.saveWorld({ x: posRef.current.x, y: posRef.current.y, dir: posRef.current.dir }); say({ who: "Saved", icon: "💾", text: `Your journey is saved at ${areaAt(posRef.current.y).name}. Steps, coins and crests always come from your real habits.` }); }
+  };
+  const msgDone = !!msg && shown >= msg.text.length;
+  const pressA = () => {
+    if (townMap) { setTownMap(false); return; }
+    if (menu != null) { chooseMenu(menu); return; }
+    if (msg) { if (!msgDone) { setShown(msg.text.length); return; } const a = msg.actions[sel] || msg.actions[0]; setMsg(null); if (a.run) a.run(); return; }
+    if (!flash) interact();
+  };
+  const pressB = (down) => {
+    if (!down) { runRef.current = false; setRunning(false); return; }
+    if (townMap) { setTownMap(false); return; }
+    if (menu != null) { setMenu(null); return; }
+    if (msg) { if (!msgDone) { setShown(msg.text.length); return; } const cancel = msg.actions.find((a) => !a.primary); setMsg(null); if (cancel && cancel.run) cancel.run(); return; }
+    runRef.current = true; setRunning(true);
+  };
+  const pressStart = () => { if (msg || flash) return; setTownMap(false); setMenu((m) => (m == null ? 0 : null)); };
+  const pressSelect = () => { if (msg || flash || menu != null) return; setTownMap((v) => !v); };
+  const dirPress = (dir) => {
+    if (townMap) return true;
+    if (menu != null) { if (dir === "up") setMenu((m) => (m + MENU.length - 1) % MENU.length); if (dir === "down") setMenu((m) => (m + 1) % MENU.length); return true; }
+    if (msg) { const n = msg.actions.length; if (n > 1 && (dir === "left" || dir === "up")) setSel((s) => (s + n - 1) % n); if (n > 1 && (dir === "right" || dir === "down")) setSel((s) => (s + 1) % n); return true; }
+    return false;
+  };
+  ui.current = { pressA, pressB, pressStart, pressSelect, dirPress };
+
+  // One tick every 90 ms: walking takes a step every other tick, running (B held) every tick.
   useEffect(() => {
     const id = setInterval(() => {
+      tickRef.current++;
       if (blocked.current) return;
+      if (!runRef.current && tickRef.current % 2) return;
       const d = drive.current, dir = d.hold || d.path.shift();
       if (!dir) { setMoving(false); return; }
       setMoving(true);
-      if (!stepRef.current(dir)) { d.path = []; }
-    }, 170);
+      if (!stepRef.current(dir)) d.path = [];
+    }, 90);
     return () => clearInterval(id);
   }, []);
+  // Keyboard: arrows walk, Z or Space = A, X = B (hold to run), Enter = START, Shift = SELECT.
   useEffect(() => {
     const keys = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
     const down = (e) => {
       if (e.target.closest && e.target.closest("input,textarea,select")) return;
-      const k = keys[e.key]; if (!k) return; e.preventDefault();
-      if (blocked.current || drive.current.hold === k) return;
-      drive.current = { hold: k, path: [] }; stepRef.current(k);
+      const k = keys[e.key];
+      if (k) { e.preventDefault(); if (e.repeat) return; if (ui.current.dirPress(k)) return; if (blocked.current || drive.current.hold === k) return; drive.current = { hold: k, path: [] }; stepRef.current(k); return; }
+      if (e.repeat) return;
+      if (e.key === "z" || e.key === "Z" || e.key === " ") { e.preventDefault(); ui.current.pressA(); }
+      else if (e.key === "x" || e.key === "X") { e.preventDefault(); ui.current.pressB(true); }
+      else if (e.key === "Enter") { e.preventDefault(); ui.current.pressStart(); }
+      else if (e.key === "Shift") ui.current.pressSelect();
     };
-    const up = (e) => { if (keys[e.key] && keys[e.key] === drive.current.hold) drive.current.hold = null; };
+    const up = (e) => { const k = keys[e.key]; if (k && k === drive.current.hold) drive.current.hold = null; if (e.key === "x" || e.key === "X") ui.current.pressB(false); };
     window.addEventListener("keydown", down); window.addEventListener("keyup", up);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, []);
@@ -2069,67 +2349,141 @@ function WorldScreen({ db, D, act, nav, now }) {
     if (path) drive.current = { hold: null, path };
   };
   const pad = (dir) => ({
-    onPointerDown: (e) => { e.preventDefault(); e.stopPropagation(); if (blocked.current) return; drive.current = { hold: dir, path: [] }; stepRef.current(dir); },
+    onPointerDown: (e) => { e.preventDefault(); if (ui.current.dirPress(dir)) return; if (blocked.current) return; drive.current = { hold: dir, path: [] }; stepRef.current(dir); },
     onPointerUp: () => { if (drive.current.hold === dir) drive.current.hold = null; },
     onPointerLeave: () => { if (drive.current.hold === dir) drive.current.hold = null; },
     onPointerCancel: () => { drive.current.hold = null; },
-    onClick: (e) => e.stopPropagation(),
+    onContextMenu: (e) => e.preventDefault(),
   });
 
   const mapW = WW * T, mapH = WH * T;
   const camX = Math.round(Math.min(0, Math.max(size.w - mapW, size.w / 2 - (pos.x + 0.5) * T)));
   const camY = Math.round(Math.min(0, Math.max(size.h - mapH, size.h / 2 - (pos.y + 0.5) * T)));
-  const hr = now.min / 60;
-  const tint = hr >= 20 || hr < 5.5 ? "rgba(24,32,90,.34)" : hr >= 17.5 ? "rgba(255,140,60,.13)" : hr < 7 ? "rgba(255,190,140,.12)" : "transparent";
-  const ent = (x, y, z) => ({ position: "absolute", left: x * T, top: y * T - 10, width: T, zIndex: 10 + y * 2 + (z || 0), transition: "left .17s linear, top .17s linear" });
+  const hr = now.min / 60, night = hr >= 20 || hr < 5.5;
+  const tint = night ? "rgba(24,32,90,.36)" : hr >= 17.5 ? "rgba(255,140,60,.14)" : hr < 7 ? "rgba(255,190,140,.12)" : "transparent";
+  const dur = running ? 0.09 : 0.18;
+  const ent = (x, y, z) => ({ position: "absolute", left: x * T, top: y * T - 10, width: T, zIndex: 10 + y * 2 + (z || 0), transition: `left ${dur}s linear, top ${dur}s linear` });
+  const inGrass = wtile(pos.x, pos.y) === ",";
   const hpColor = w.hp > 50 ? "rgb(var(--primary))" : w.hp > 20 ? "rgb(var(--amber))" : "rgb(var(--coral))";
+  const tm = Math.min((size.w - 28) / mapW, (size.h - 76) / mapH);
+  const arrow = (r) => <svg width="12" height="12" viewBox="0 0 12 12" style={{ transform: `rotate(${r}deg)` }} aria-hidden="true"><path d="M6 2 L10.5 9 H1.5 Z" fill="#4D4C57" /></svg>;
+  const dpadBtn = "absolute grid place-items-center rounded-[4px] active:bg-white/15 touch-none";
 
   return (
-    <div className="h-full relative overflow-hidden bg-[#8CCF80] select-none">
-      <div ref={vp} className="absolute inset-0 overflow-hidden touch-none" onClick={onMapClick}>
-        <div ref={mapEl} className="absolute left-0 top-0" style={{ width: mapW, height: mapH, transform: `translate(${camX}px, ${camY}px)`, transition: "transform .17s linear" }}>
-          <MapArt gateOpen={gateOpen} badges={w.badges} />
-          {NPCS.map((n) => <div key={n.id} style={ent(n.x, n.y)}><Person look={n.look} dir={n.dir} />{n.kind === "TRAINER" && w.beaten[n.id] !== D.today && <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[11px] font-extrabold text-white bg-coral rounded-full w-4 h-4 grid place-items-center shadow anim-float">!</span>}</div>)}
-          {comp && <div style={{ ...ent(trail.x, trail.y, -1), top: trail.y * T - 4 }}><CreatureArt c={comp} size={T} stage={D.stage} mood={w.hp < 25 ? "resting" : "happy"} className={moving ? "anim-walk" : ""} /></div>}
-          <div style={ent(pos.x, pos.y, 1)}><Person look={PLAYER_LOOK} dir={pos.dir} walking={moving} /></div>
-        </div>
-        <div className="absolute inset-0 pointer-events-none transition-colors duration-1000" style={{ background: tint }} />
-      </div>
-
-      <div className="absolute left-3 right-3 top-3 flex items-center gap-2 pointer-events-none z-20">
-        {comp && <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] pl-1 pr-3 h-9 flex items-center gap-1.5" aria-label={`${comp.name} energy ${w.hp} of 100`}>
-          <CreatureArt c={comp} size={28} stage={D.stage} /><div className="w-12"><Progress value={w.hp / 100} color={hpColor} className="h-2" /></div><span className="text-[12px] font-bold tabular-nums text-fg">{w.hp}</span>
-        </div>}
-        <div className="flex-1" />
-        <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-3 h-9 flex items-center gap-1 text-[14px] font-extrabold tabular-nums text-fg" aria-label={`${D.steps} steps`}>👣 {D.steps}</div>
-        <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-3 h-9 flex items-center gap-1 text-[13px] font-bold tabular-nums text-fg" aria-label={`${w.badges.length} of 3 crests`}>🏅 {w.badges.length}/3</div>
-      </div>
-      {!banner.hide && <div key={banner.id} className="absolute top-[60px] left-1/2 -translate-x-1/2 z-20 rounded-full bg-fg/80 text-bg px-4 py-1.5 text-[13px] font-bold tracking-wide whitespace-nowrap anim-drop pointer-events-none">{banner.name}</div>}
-
-      {!msg && <div className="absolute left-3 bottom-3 z-20 grid grid-cols-3 gap-0.5 p-1 rounded-full bg-black/10" onClick={(e) => e.stopPropagation()}>
-        {[[null], ["up", I.ChevronUp], [null], ["left", I.ChevronLeft], [null], ["right", I.ChevronRight], [null], ["down", I.ChevronDown], [null]].map(([dir, Icon], i) => dir
-          ? <button key={i} type="button" aria-label={`Walk ${dir}`} {...pad(dir)} className="w-11 h-11 rounded-full bg-card/90 shadow-[0_2px_6px_rgba(0,0,0,.15)] grid place-items-center text-fg active:bg-pc active:scale-95 touch-none"><Icon size={22} strokeWidth={2.6} /></button>
-          : <span key={i} className="w-11 h-11" />)}
-      </div>}
-      {!msg && <button type="button" onClick={(e) => { e.stopPropagation(); say({ who: "How the world works", icon: "🗺️", text: `Walk with the arrows or tap where to go. Tall grass costs 1 👣 and hides wild creatures: tire one out, then offer a snack to befriend it. Trainers (!) give coins the first time. Dojos open when your Mind, Body or Soul habits reach ${Math.round(WCFG.dojoNeeds * 100)}% for a week. ${worldHint(db, D)}.` }); }}
-        className="absolute right-3 bottom-3 z-20 h-11 px-4 rounded-full bg-card/95 shadow-[0_4px_16px_rgba(0,0,0,.15)] text-[13.5px] font-semibold text-fg flex items-center gap-1.5"><I.Compass size={17} />How it works</button>}
-
-      {msg && (
-        <div className="absolute left-3 right-3 bottom-3 z-30 anim-drop" style={{ animationName: "hq-fade" }} onClick={(e) => e.stopPropagation()}>
-          <div className="rounded-[24px] bg-card shadow-[0_10px_40px_rgba(0,0,0,.3)] p-4">
-            <div className="flex items-center gap-2 mb-1.5">
-              {msg.look ? <div className="w-9 h-9 rounded-full bg-bg grid place-items-center overflow-hidden"><Person look={msg.look} size={26} /></div> : <div className="w-9 h-9 rounded-full bg-bg grid place-items-center text-[18px]">{msg.icon}</div>}
-              <div className="text-[14px] font-bold text-fg">{msg.who}</div>
+    <div className="h-full flex flex-col select-none" style={{ background: "linear-gradient(180deg, #D6D2DC, #C3BECB)" }}>
+      {/* Screen with its bezel */}
+      <div className="flex-1 min-h-0 px-3 pt-3">
+        <div className="h-full flex flex-col rounded-[10px] rounded-br-[38px] px-2.5 pt-2 pb-5" style={{ background: "#5C5867", boxShadow: "inset 0 2px 6px rgba(0,0,0,.4)" }}>
+          <div className="flex items-center gap-1.5 px-1 pb-1.5 text-[8.5px] font-bold tracking-[.18em] text-[#BDB8C8]">
+            <span className="w-2 h-2 rounded-full" style={{ background: D.steps > 0 ? "#FF4B4B" : "#5A2A2A", boxShadow: D.steps > 0 ? "0 0 6px #FF4B4B" : "none" }} />STEPS
+            <span className="flex-1 h-[2px] bg-[#7E7A8A] mx-1 rounded" /><span className="font-retro text-[14px] leading-none tracking-[.14em] text-[#DCD7E5]">HABIT QUEST</span><span className="w-6 h-[2px] bg-[#7E7A8A] ml-1 rounded" />
+          </div>
+          <div ref={vp} className="relative flex-1 min-h-0 overflow-hidden rounded-[3px] bg-[#8CCF80] touch-none" onClick={onMapClick}>
+            <div ref={mapEl} className="absolute left-0 top-0" style={{ width: mapW, height: mapH, transform: `translate(${camX}px, ${camY}px)`, transition: `transform ${dur}s linear` }}>
+              <MapArt gateOpen={gateOpen} badges={w.badges} night={night} />
+              {!night && <><Butterfly x={4 * T} y={3 * T} color="#FFF3B0" delay={0} /><Butterfly x={14 * T} y={8 * T} color="#F9B4D0" delay={-4} /><Butterfly x={14 * T} y={27 * T} color="#BFE3FF" delay={-7} /></>}
+              {NPCS.map((n) => <div key={n.id} style={ent(n.x, n.y)}><Person look={n.look} dir={n.dir} />{n.kind === "TRAINER" && w.beaten[n.id] !== D.today && <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[11px] font-extrabold text-white bg-coral rounded-full w-4 h-4 grid place-items-center shadow anim-float">!</span>}</div>)}
+              {comp && <div style={{ ...ent(trail.x, trail.y, -1), top: trail.y * T - 4 }}><CreatureArt c={comp} size={T} stage={D.stage} mood={w.hp < 25 ? "resting" : "happy"} className={moving ? "anim-walk" : ""} /></div>}
+              <div style={ent(pos.x, pos.y, 1)}><Person look={PLAYER_LOOK} dir={pos.dir} walking={moving} /></div>
+              {inGrass && <div style={{ ...ent(pos.x, pos.y, 2), top: pos.y * T + 16, height: 16, pointerEvents: "none" }}><GrassFront /></div>}
+              {rustle && <div key={rustle.id} style={{ position: "absolute", left: rustle.x * T, top: rustle.y * T + 8, width: T, zIndex: 10 + rustle.y * 2 + 3, pointerEvents: "none", animation: "hq-rustle .45s ease-out forwards" }}><GrassFront /></div>}
+              {!night && [0, 1].map((i) => <div key={"cl" + i} className="absolute pointer-events-none" style={{ top: i ? 600 : 170, left: 0, width: 250, height: 110, borderRadius: "50%", background: "rgba(20,50,25,.13)", filter: "blur(16px)", zIndex: 95, animation: `hq-cloud ${70 + i * 25}s ${-i * 35}s linear infinite` }} />)}
             </div>
-            <div className="text-[15px] leading-[22px] text-fg">{msg.text}</div>
-            {msg.progress != null && <Progress value={msg.progress} className="h-2 mt-3" />}
-            {msg.sub && <div className="text-[12.5px] font-semibold text-primary mt-2">{msg.sub}</div>}
-            <div className="flex justify-end gap-2 mt-3">{(msg.actions || [{ label: "OK", primary: true }]).map((a) => (
-              <Btn key={a.label} kind={a.primary ? "filled" : "text"} className="h-10 px-5" onClick={() => { setMsg(null); a.run && a.run(); }}>{a.label}</Btn>))}</div>
+            <div className="absolute inset-0 pointer-events-none transition-colors duration-1000" style={{ background: tint }} />
+            <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse at 50% 45%, transparent 58%, rgba(0,20,10,.26))" }} />
+
+            <div className="absolute left-2 right-2 top-2 flex items-center gap-1.5 pointer-events-none z-20">
+              {comp && <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] pl-1 pr-2.5 h-8 flex items-center gap-1.5" aria-label={`${comp.name} energy ${w.hp} of 100`}>
+                <CreatureArt c={comp} size={26} stage={D.stage} /><div className="w-10"><Progress value={w.hp / 100} color={hpColor} className="h-2" /></div><span className="font-retro text-[17px] leading-none tabular-nums text-fg">{w.hp}</span>
+              </div>}
+              <div className="flex-1" />
+              <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-2.5 h-8 flex items-center gap-1 font-retro text-[19px] leading-none tabular-nums text-fg" aria-label={`${D.steps} steps`}>👣 {D.steps}</div>
+              <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-2.5 h-8 flex items-center gap-1 font-retro text-[19px] leading-none tabular-nums text-fg" aria-label={`${w.badges.length} of 3 crests`}>🏅 {w.badges.length}/3</div>
+            </div>
+            {!banner.hide && <div key={banner.id} className="absolute top-[48px] left-1/2 -translate-x-1/2 z-20 anim-drop pointer-events-none flex flex-col items-center gap-1">
+              <div className="retro-box font-retro text-[22px] leading-6 px-4 py-0.5 whitespace-nowrap">{banner.name.toUpperCase()}</div>
+              {banner.id === 1 && <div className="font-retro text-[16px] leading-5 text-white px-2 rounded bg-black/50 whitespace-nowrap">A talk · B run · START menu</div>}
+            </div>}
+            {running && !msg && <div className="absolute left-2 bottom-2 z-20 font-retro text-[16px] text-white bg-black/40 rounded px-1.5 pointer-events-none">RUN »</div>}
+
+            {msg && (
+              <div className="absolute left-2 right-2 bottom-2 z-30" onClick={(e) => e.stopPropagation()}>
+                <div className="retro-box px-3.5 pt-2.5 pb-2 overflow-y-auto thin-scroll" style={{ maxHeight: Math.max(150, size.h * 0.7) }}>
+                  <div className="flex items-center gap-2 mb-1">
+                    {msg.look ? <div className="w-8 h-8 rounded-md bg-[#E9EEF2] grid place-items-center overflow-hidden border-2 border-[#2A2A33]"><Person look={msg.look} size={22} /></div>
+                      : <div className="w-8 h-8 rounded-md bg-[#E9EEF2] grid place-items-center text-[17px] border-2 border-[#2A2A33]">{msg.icon}</div>}
+                    <div className="font-retro text-[20px] leading-5 uppercase tracking-wide">{msg.who}</div>
+                  </div>
+                  <div className="font-retro text-[21px] leading-[22px] min-h-[44px] cursor-pointer" onClick={pressA}>{msg.text.slice(0, shown)}</div>
+                  {msgDone && msg.progress != null && <div className="mt-2 h-3 border-2 border-[#2A2A33] rounded-sm bg-white overflow-hidden"><div className="h-full bg-[#38B048]" style={{ width: `${Math.min(1, msg.progress) * 100}%` }} /></div>}
+                  {msgDone && msg.sub && <div className="font-retro text-[18px] leading-5 text-[#0F7A60] mt-1.5">{msg.sub}</div>}
+                  <div className="flex justify-end items-center gap-4 mt-1 min-h-[26px]">
+                    {msgDone && (msg.actions.length > 1 ? msg.actions.map((a, i) => (
+                      <button key={a.label} type="button" onPointerEnter={() => setSel(i)} onClick={() => { setMsg(null); if (a.run) a.run(); }} className="font-retro text-[22px] leading-6 uppercase flex items-center gap-1">
+                        <span className={sel === i ? "" : "invisible"} style={sel === i ? { animation: "hq-cursor-blink 1s steps(2) infinite" } : undefined}>▶</span>{a.label}
+                      </button>))
+                      : <button type="button" aria-label="Continue" onClick={pressA} className="font-retro text-[20px] leading-5" style={{ animation: "hq-caret .7s ease-in-out infinite" }}>▼</button>)}
+                  </div>
+                </div>
+              </div>
+            )}
+            {menu != null && (
+              <div className="absolute right-2 top-12 z-30 retro-box py-2 pl-2 pr-5 w-[172px]" role="menu" onClick={(e) => e.stopPropagation()}>
+                {MENU.map((m, i) => <button key={m} type="button" role="menuitem" onPointerEnter={() => setMenu(i)} onClick={() => chooseMenu(i)} className="w-full text-left font-retro text-[22px] leading-[27px] uppercase flex items-center gap-1"><span className={menu === i ? "" : "invisible"}>▶</span>{m}</button>)}
+              </div>
+            )}
+            {townMap && (
+              <div className="absolute inset-0 z-40 bg-[#17241C]/85 flex flex-col items-center justify-center gap-2" onClick={(e) => { e.stopPropagation(); setTownMap(false); }}>
+                <div className="retro-box font-retro text-[20px] leading-6 px-3 py-0.5">TOWN MAP · {areaAt(pos.y).name.toUpperCase()}</div>
+                <div className="relative overflow-hidden rounded-[4px]" style={{ width: mapW * tm, height: mapH * tm, boxShadow: "0 0 0 3px #2A2A33, 0 0 0 6px #FBFBF4" }}>
+                  <div style={{ position: "relative", width: mapW, height: mapH, transform: `scale(${tm})`, transformOrigin: "0 0" }}>
+                    <MapArt gateOpen={gateOpen} badges={w.badges} night={false} />
+                    <span className="absolute rounded-full" style={{ left: pos.x * T + 4, top: pos.y * T + 4, width: 24, height: 24, background: "#FF3B3B", boxShadow: "0 0 0 5px #fff", animation: "hq-cursor-blink .8s steps(2) infinite" }} />
+                  </div>
+                </div>
+                <div className="font-retro text-[18px] text-white/85">A or B to close</div>
+              </div>
+            )}
+            {flash && <div className="absolute inset-0 z-50 pointer-events-none">
+              <div className="absolute inset-0 bg-white" style={{ animation: "hq-flash .45s ease-in-out forwards" }} />
+              {Array.from({ length: 8 }, (_, i) => <div key={i} className="absolute left-0 right-0 bg-[#121214]" style={{ top: `${i * 12.5}%`, height: "12.7%", transformOrigin: i % 2 ? "right" : "left", transform: "scaleX(0)", animation: "hq-bars .35s .45s ease-in forwards" }} />)}
+            </div>}
           </div>
         </div>
-      )}
-      {flash && <div className="absolute inset-0 z-40 bg-white pointer-events-none" style={{ animation: "hq-flash .65s ease-in-out forwards" }} />}
+      </div>
+
+      {/* Control deck: D-pad, A and B, SELECT and START, speaker grille */}
+      <div className="relative shrink-0 h-[196px]" onClick={(e) => e.stopPropagation()}>
+        <div className="absolute left-[18px] top-[30px] w-[118px] h-[118px] rounded-full" style={{ background: "radial-gradient(circle, rgba(0,0,0,.13), rgba(0,0,0,0) 70%)" }} />
+        <div className="absolute" style={{ left: 22, top: 34, width: 110, height: 110 }}>
+          <div className="absolute left-[37px] top-0 w-[36px] h-full rounded-[6px] bg-[#2E2D35]" style={{ boxShadow: "0 3px 0 #17161B" }} />
+          <div className="absolute top-[37px] left-0 h-[36px] w-full rounded-[6px] bg-[#2E2D35]" style={{ boxShadow: "0 3px 0 #17161B" }} />
+          <div className="absolute left-[43px] top-[43px] w-[24px] h-[24px] rounded-full bg-[#25242B]" style={{ boxShadow: "inset 0 2px 3px rgba(0,0,0,.6)" }} />
+          <button type="button" aria-label="Up" className={dpadBtn} style={{ left: 37, top: 0, width: 36, height: 37 }} {...pad("up")}>{arrow(0)}</button>
+          <button type="button" aria-label="Down" className={dpadBtn} style={{ left: 37, top: 73, width: 36, height: 37 }} {...pad("down")}>{arrow(180)}</button>
+          <button type="button" aria-label="Left" className={dpadBtn} style={{ left: 0, top: 37, width: 37, height: 36 }} {...pad("left")}>{arrow(-90)}</button>
+          <button type="button" aria-label="Right" className={dpadBtn} style={{ left: 73, top: 37, width: 37, height: 36 }} {...pad("right")}>{arrow(90)}</button>
+        </div>
+        <div className="absolute right-[14px] top-[44px] flex items-start gap-4 rounded-full px-2.5 pt-2 pb-1" style={{ transform: "rotate(-25deg)", background: "rgba(0,0,0,.08)" }}>
+          {[["B", (e) => { e.preventDefault(); ui.current.pressB(true); }, () => ui.current.pressB(false)], ["A", (e) => { e.preventDefault(); ui.current.pressA(); }, null]].map(([l, down, upFn]) => (
+            <div key={l} className="flex flex-col items-center" style={{ marginTop: l === "B" ? 0 : 0 }}>
+              <button type="button" aria-label={l === "A" ? "A: talk, open, confirm" : "B: hold to run, cancel"} onPointerDown={down} onPointerUp={upFn || undefined} onPointerLeave={upFn || undefined} onContextMenu={(e) => e.preventDefault()}
+                className="w-[50px] h-[50px] rounded-full bg-[#A3195B] active:translate-y-[3px] touch-none"
+                style={{ boxShadow: "0 4px 0 #6B0F3B, inset 0 -3px 6px rgba(0,0,0,.25), inset 0 3px 4px rgba(255,255,255,.28)" }} />
+              <span className="mt-1.5 font-extrabold italic text-[15px] text-[#363A78] tracking-wide">{l}</span>
+            </div>))}
+        </div>
+        <div className="absolute left-1/2 -translate-x-1/2 bottom-[16px] flex gap-5">
+          {[["SELECT", "MAP", () => ui.current.pressSelect()], ["START", "MENU", () => ui.current.pressStart()]].map(([l, sub, fn]) => (
+            <div key={l} className="flex flex-col items-center">
+              <button type="button" aria-label={`${l}: ${sub.toLowerCase()}`} onClick={fn} className="w-[46px] h-[13px] rounded-full bg-[#8B8796] active:translate-y-[2px]" style={{ transform: "rotate(-25deg)", boxShadow: "0 2px 0 #5F5B69, inset 0 1px 2px rgba(255,255,255,.35)" }} />
+              <span className="mt-2 text-[9px] font-extrabold tracking-[.14em] text-[#363A78] leading-3 text-center">{l}<br /><span className="font-semibold text-[#6A6780]">{sub}</span></span>
+            </div>))}
+        </div>
+        <div className="absolute right-[22px] bottom-[14px] flex gap-[5px]" style={{ transform: "rotate(-25deg)" }} aria-hidden="true">
+          {Array.from({ length: 6 }, (_, i) => <span key={i} className="w-[5px] h-[34px] rounded-full bg-[#A9A4B3]" style={{ boxShadow: "inset 0 1px 2px rgba(0,0,0,.35)" }} />)}
+        </div>
+      </div>
     </div>
   );
 }
