@@ -101,7 +101,7 @@ h3{margin:0;font-size:18px;font-weight:800;line-height:1.25}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
 <script type="text/babel" data-presets="react">
 const CFG = { stage2: 30, stage3: 100 };
-const { useState } = React;
+const { useState, useRef, useEffect } = React;
 const DIMS = [];
 const TYPE_LIST = [
   { key: "FIRE", label: "Fire", emoji: "🔥", color: "#F0803C" }, { key: "WATER", label: "Water", emoji: "💧", color: "#3D8FE0" },
@@ -381,6 +381,14 @@ function CreatureArt({ c, size = 64, stage = 1, grey = false, mood = "happy", cl
 
 function Person({ look, dir = "down", walking, size = 32, shade, cycle = 0.5, idle, delay = 0 }) {
   const L = { pants: "#3C4A5E", shoes: "#2A2A30", style: "short", ...look };
+  // Every time the stride starts or changes view, start it from the right pose: legs passing (side) or both feet down
+  // (front/back). Steps are half a cycle long, so every tile boundary lands on that pose and stopping never snaps.
+  const svgRef = useRef(null);
+  React.useLayoutEffect(() => {
+    if (!walking || !svgRef.current || !svgRef.current.getAnimations) return;
+    const t = dir === "left" || dir === "right" ? cycle * 250 : 0;
+    svgRef.current.getAnimations({ subtree: true }).forEach((a) => { a.currentTime = t; });
+  }, [walking, dir, cycle]);
   const side = dir === "left" || dir === "right", back = dir === "up", front = !side && !back;
   const ink = "#2B2622", sleeve = L.coat || L.shirt, hx = side ? 16.6 : 16;
   const hairBehind = () => {
@@ -409,10 +417,10 @@ function Person({ look, dir = "down", walking, size = 32, shade, cycle = 0.5, id
     </g>;
   };
   return (
-    <svg viewBox="0 0 32 40" width={size} height={size * 1.25} aria-hidden="true" className={walking ? "hq-walking" : idle ? "hq-idle" : ""} style={{ overflow: "visible", "--cyc": `${cycle}s`, "--d": `${delay}s` }}>
+    <svg ref={svgRef} viewBox="0 0 32 40" width={size} height={size * 1.25} aria-hidden="true" className={walking ? "hq-walking" : idle ? "hq-idle" : ""} style={{ overflow: "visible", "--cyc": `${cycle}s`, "--d": `${delay}s` }}>
       <g transform={dir === "left" ? "translate(32 0) scale(-1 1)" : undefined}>
       <ellipse className="hq-shadow" cx="16" cy="38.6" rx="8" ry="2.1" fill="rgba(0,0,0,.2)" />
-      <g filter={shade ? "url(#hq-shade-sm)" : undefined}>
+      <g filter={shade ? "url(#hq-shade-sm)" : undefined} className={side ? "" : "hq-sway"}>
       <g className="hq-bob">
         {hairBehind()}
         {side ? <>

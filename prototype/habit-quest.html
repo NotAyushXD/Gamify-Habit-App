@@ -101,19 +101,24 @@ body { font-family: "Figtree", "Roboto", system-ui, sans-serif; }
 .hq-walking .hq-fl-b, .hq-walking .hq-fa-a { animation: hq-plift var(--cyc) ease-in-out calc(var(--cyc) / -2) infinite; }
 .hq-walking .hq-fa-a, .hq-walking .hq-fa-b { animation-name: hq-pfarm; }
 .hq-idle .hq-bob { animation: hq-pbreath 3.6s ease-in-out var(--d, 0s) infinite; }
+.hq-sway { transform-box: view-box; transform-origin: 16px 38px; }
+.hq-walking .hq-sway { animation: hq-psway var(--cyc) ease-in-out infinite; }
+@keyframes hq-psway { 0%,50%,100% { transform: translateX(0) rotate(0) } 25% { transform: translateX(.5px) rotate(1.2deg) } 75% { transform: translateX(-.5px) rotate(-1.2deg) } }
 @keyframes hq-pbob { 0%,100% { transform: translateY(.8px) } 50% { transform: translateY(-.5px) } }
 @keyframes hq-pshadow { 0%,100% { transform: scale(1) } 50% { transform: scale(.92) } }
 @keyframes hq-pswing { 0%,100% { transform: rotate(26deg) } 50% { transform: rotate(-26deg) } }
 @keyframes hq-parm { 0%,100% { transform: rotate(-30deg) } 50% { transform: rotate(30deg) } }
-@keyframes hq-plift { 0%,50%,100% { transform: translateY(0) scaleY(1) } 25% { transform: translateY(-1.6px) scaleY(.9) } }
-@keyframes hq-pfarm { 0%,50%,100% { transform: translateY(0) scaleY(1) } 25% { transform: translateY(-.8px) scaleY(.86) } }
+@keyframes hq-plift { 0%,50%,100% { transform: translateY(0) scaleY(1) } 25% { transform: translateY(-1.7px) scaleY(.88) } 75% { transform: translateY(.45px) scaleY(1.02) } }
+@keyframes hq-pfarm { 0%,50%,100% { transform: translateY(0) scaleY(1) } 25% { transform: translateY(.7px) scaleY(1.05) } 75% { transform: translateY(-.7px) scaleY(.86) } }
 @keyframes hq-pbreath { 0%,100% { transform: scaleY(1) } 50% { transform: scaleY(1.018) } }
 .hq-chop { animation: hq-chop var(--step) cubic-bezier(.4,0,.6,1) infinite; transform-origin: 50% 90%; }
 .hq-waddle { animation: hq-waddle calc(var(--step) * 2) ease-in-out infinite; transform-origin: 50% 90%; }
 .hq-cidle { animation: hq-breathe 2.8s ease-in-out infinite; transform-origin: 50% 90%; }
-@keyframes hq-chop { 0%,100% { transform: translateY(0) scale(1.06,.94) } 20% { transform: translateY(-1px) scale(1,1) } 50% { transform: translateY(-4.5px) scale(.96,1.04) } 80% { transform: translateY(-1px) scale(1,1) } }
-@keyframes hq-waddle { 0%,100% { transform: rotate(-5deg) } 50% { transform: rotate(5deg) } }
+@keyframes hq-chop { 0%,100% { transform: translateY(0) scale(1.04,.96) } 25% { transform: translateY(-1.6px) scale(1,1) } 50% { transform: translateY(-2.8px) scale(.98,1.02) } 75% { transform: translateY(-1.2px) scale(1,1) } }
+@keyframes hq-waddle { 0%,100% { transform: rotate(-3deg) translateX(-.4px) } 50% { transform: rotate(3deg) translateX(.4px) } }
 @media (prefers-reduced-motion: reduce) { .hq-walking *, .hq-idle *, .hq-chop, .hq-waddle, .hq-cidle { animation: none !important; } }
+@keyframes hq-turn { 0% { transform: translateY(0) } 45% { transform: translateY(-1.5px) } 100% { transform: translateY(0) } }
+.hq-turn { animation: hq-turn .14s ease-out; }
 /* Retro handheld look: pixel font, classic dialog boxes, cursor and caret. */
 .font-retro { font-family: "VT323", "Roboto Mono", ui-monospace, monospace; letter-spacing: .02em; }
 .retro-box { background: #FBFBF4; color: #22222A; border: 3px solid #2A2A33; border-radius: 10px; box-shadow: inset 0 0 0 2px #FBFBF4, inset 0 0 0 4px #9AA0AE, 0 8px 22px rgba(0,0,0,.3); }
@@ -2757,6 +2762,14 @@ function findPathIn(m, from, to, gateOpen, allowGrass) {
    nose and mouth. Optional cap, hat, headband, glasses, beard, jacket or apron, and backpack. */
 function Person({ look, dir = "down", walking, size = 32, shade, cycle = 0.5, idle, delay = 0 }) {
   const L = { pants: "#3C4A5E", shoes: "#2A2A30", style: "short", ...look };
+  // Every time the stride starts or changes view, start it from the right pose: legs passing (side) or both feet down
+  // (front/back). Steps are half a cycle long, so every tile boundary lands on that pose and stopping never snaps.
+  const svgRef = useRef(null);
+  React.useLayoutEffect(() => {
+    if (!walking || !svgRef.current || !svgRef.current.getAnimations) return;
+    const t = dir === "left" || dir === "right" ? cycle * 250 : 0;
+    svgRef.current.getAnimations({ subtree: true }).forEach((a) => { a.currentTime = t; });
+  }, [walking, dir, cycle]);
   const side = dir === "left" || dir === "right", back = dir === "up", front = !side && !back;
   const ink = "#2B2622", sleeve = L.coat || L.shirt, hx = side ? 16.6 : 16;
   const hairBehind = () => {
@@ -2785,10 +2798,10 @@ function Person({ look, dir = "down", walking, size = 32, shade, cycle = 0.5, id
     </g>;
   };
   return (
-    <svg viewBox="0 0 32 40" width={size} height={size * 1.25} aria-hidden="true" className={walking ? "hq-walking" : idle ? "hq-idle" : ""} style={{ overflow: "visible", "--cyc": `${cycle}s`, "--d": `${delay}s` }}>
+    <svg ref={svgRef} viewBox="0 0 32 40" width={size} height={size * 1.25} aria-hidden="true" className={walking ? "hq-walking" : idle ? "hq-idle" : ""} style={{ overflow: "visible", "--cyc": `${cycle}s`, "--d": `${delay}s` }}>
       <g transform={dir === "left" ? "translate(32 0) scale(-1 1)" : undefined}>
       <ellipse className="hq-shadow" cx="16" cy="38.6" rx="8" ry="2.1" fill="rgba(0,0,0,.2)" />
-      <g filter={shade ? "url(#hq-shade-sm)" : undefined}>
+      <g filter={shade ? "url(#hq-shade-sm)" : undefined} className={side ? "" : "hq-sway"}>
       <g className="hq-bob">
         {hairBehind()}
         {side ? <>
@@ -3016,7 +3029,7 @@ const Butterfly = ({ x, y, color, delay }) => (
 
 /* ---------- ui/WorldScreen.kt: a pocket-console view. D-pad walks, A talks/opens, B runs/cancels, START menu, SELECT town map ---------- */
 const MENU = ["Story", "Companion", "Bag", "Battle Tower", "Journal", "Town map", "How it works", "Save", "Close"];
-const WALK_MS = 250, RUN_MS = 135; // one tile per step, like the handhelds: steady walking, brisk running
+const WALK_MS = 240, RUN_MS = 130, TURN_MS = 85; // one tile per step, like the handhelds: steady walking, brisk running
 const SHOP = [[1, 1], [5, 5], [10, 9]]; // [balls, price in units of WCFG.ballPrice]: ten for the price of nine
 function WorldScreen({ db, D, act, nav, now }) {
   const w = db.world, T = WCFG.tile;
@@ -3028,6 +3041,7 @@ function WorldScreen({ db, D, act, nav, now }) {
   const [pos, setPos] = useState({ x: w.x, y: w.y, dir: w.dir || "up" });
   const [trail, setTrail] = useState(() => startTrail(m, w.x, w.y));
   const [moving, setMoving] = useState(false);
+  const [turnId, setTurnId] = useState(0);
   const [running, setRunning] = useState(false);
   const [msg, setMsg] = useState(null);
   const [shown, setShown] = useState(0);
@@ -3242,12 +3256,17 @@ function WorldScreen({ db, D, act, nav, now }) {
   const stepMs = () => (runRef.current ? RUN_MS : WALK_MS);
   const setMov = (v) => { if (movingRef.current !== v) { movingRef.current = v; setMoving(v); } };
   const stepNow = (dir) => { const ok = stepRef.current(dir); lastStep.current = performance.now(); if (ok) setMov(true); return ok; };
-  stepNowRef.current = (dir) => { if (performance.now() - lastStep.current >= stepMs() - 16) stepNow(dir); };
+  stepNowRef.current = (dir) => {
+    const p = posRef.current, t = performance.now();
+    if (!movingRef.current && p.dir !== dir && t - lastStep.current >= stepMs() - 16) {
+      posRef.current = { ...p, dir }; setPos(posRef.current); setTurnId(t);
+      lastStep.current = t - stepMs() + TURN_MS; return;
+    }
+    if (t - lastStep.current >= stepMs() - 16) stepNow(dir);
+  };
   useEffect(() => {
-    let raf;
-    const loop = (t) => {
-      raf = requestAnimationFrame(loop);
-      const since = t - lastStep.current, d = drive.current;
+    const loop = () => {
+      const since = performance.now() - lastStep.current, d = drive.current;
       if (blocked.current) { if (since >= stepMs()) setMov(false); return; }
       if (since < stepMs() - 8) return;
       const dir = d.hold || d.path[0];
@@ -3255,8 +3274,8 @@ function WorldScreen({ db, D, act, nav, now }) {
       if (!d.hold) d.path.shift();
       if (!stepNow(dir)) { d.path = []; setMov(false); }
     };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    const id = setInterval(loop, 16); // checked against the clock every 16 ms, so steps stay exact even if frames are throttled
+    return () => clearInterval(id);
   }, []);
   // Keyboard: arrows walk, Z or Space = A, X = B (hold to run), Enter = START, Shift = SELECT.
   useEffect(() => {
@@ -3300,6 +3319,9 @@ function WorldScreen({ db, D, act, nav, now }) {
   const tint = indoor ? "transparent" : night ? "rgba(24,32,90,.36)" : hr >= 17.5 ? "rgba(255,140,60,.14)" : hr < 7 ? "rgba(255,190,140,.12)" : "transparent";
   const dur = ((running ? RUN_MS : WALK_MS) + 12) / 1000;
   const glide = fade ? "none" : `transform ${dur}s linear`;
+  // sprite sizes: feet sit 2px above the tile's bottom edge, centred on the tile
+  const PERSON_PX = 40, PERSON_DX = (T - PERSON_PX) / 2, PERSON_DY = T - 2 - PERSON_PX * 1.2;
+  const COMP_PX = 38, COMP_DX = (T - COMP_PX) / 2, COMP_DY = T - 2 - COMP_PX * 0.93;
   const ent = (x, y, z, dy = -10) => ({ position: "absolute", left: 0, top: 0, width: T, transform: `translate3d(${x * T}px, ${y * T + dy}px, 0)`, zIndex: 10 + y * 2 + (z || 0), transition: glide, willChange: "transform" });
   const inGrass = !indoor && tile(pos.x, pos.y) === ",";
   const hpColor = w.hp > 50 ? "rgb(var(--primary))" : w.hp > 20 ? "rgb(var(--amber))" : "rgb(var(--coral))";
@@ -3322,15 +3344,15 @@ function WorldScreen({ db, D, act, nav, now }) {
             <div ref={mapEl} className="absolute left-0 top-0" style={{ width: mapW, height: mapH, transform: `translate(${camX}px, ${camY}px)`, transition: glide }}>
               {indoor ? <InteriorArt map={m} /> : <MapArt map={m} gateOpen={gateOpen} badges={w.badges} night={night} />}
               {!indoor && !night && m.butterflies && <><Butterfly x={4 * T} y={3 * T} color="#FFF3B0" delay={0} /><Butterfly x={14 * T} y={8 * T} color="#F9B4D0" delay={-4} /><Butterfly x={14 * T} y={27 * T} color="#BFE3FF" delay={-7} /></>}
-              {m.npcs.map((n, k) => <div key={n.id} style={ent(n.x, n.y)}><Person look={n.look} dir={n.dir} idle delay={-(k * 0.7) % 3.6} />{marker(n) && <span className={cx("absolute -top-3 left-1/2 -translate-x-1/2 text-[11px] font-extrabold text-white rounded-full w-4 h-4 grid place-items-center shadow anim-float", n.kind === "LEADER" ? "bg-[#7A5AD6]" : "bg-coral")}>{n.kind === "LEADER" ? "★" : "!"}</span>}</div>)}
-              {comp && <div style={ent(trail.x, trail.y, -1, -4)}>
+              {m.npcs.map((n, k) => <div key={n.id} style={ent(n.x, n.y, 0, PERSON_DY)}><div style={{ marginLeft: PERSON_DX }}><Person look={n.look} dir={n.dir} size={PERSON_PX} idle delay={-(k * 0.7) % 3.6} /></div>{marker(n) && <span className={cx("absolute -top-3 left-1/2 -translate-x-1/2 text-[11px] font-extrabold text-white rounded-full w-4 h-4 grid place-items-center shadow anim-float", n.kind === "LEADER" ? "bg-[#7A5AD6]" : "bg-coral")}>{n.kind === "LEADER" ? "★" : "!"}</span>}</div>)}
+              {comp && <div style={{ ...ent(trail.x, trail.y, -1, COMP_DY), marginLeft: COMP_DX }}>
                 <div style={{ transform: `scaleX(${trail.face || 1})`, transition: "transform .12s ease-out" }}>
                   <div className={moving ? "hq-waddle" : ""} style={{ "--step": `${dur}s` }}><div className={moving ? "hq-chop" : "hq-cidle"} style={{ "--step": `${dur}s` }}>
-                    <CreatureArt c={comp} size={T} stage={D.stage} mood={w.hp < 25 ? "resting" : "happy"} />
+                    <CreatureArt c={comp} size={COMP_PX} stage={D.stage} mood={w.hp < 25 ? "resting" : "happy"} />
                   </div></div>
                 </div>
               </div>}
-              <div style={ent(pos.x, pos.y, 1)}><Person look={PLAYER_LOOK} dir={pos.dir} walking={moving} cycle={dur * 2} idle /></div>
+              <div style={ent(pos.x, pos.y, 1, PERSON_DY)}><div key={turnId} className={turnId ? "hq-turn" : ""} style={{ marginLeft: PERSON_DX }}><Person look={PLAYER_LOOK} dir={pos.dir} walking={moving} cycle={dur * 2} size={PERSON_PX} idle /></div></div>
               {inGrass && <div style={{ ...ent(pos.x, pos.y, 2, 16), height: 16, pointerEvents: "none" }}><GrassFront theme={m.theme} /></div>}
               {rustle && <div key={rustle.id} style={{ position: "absolute", left: rustle.x * T, top: rustle.y * T + 8, width: T, zIndex: 10 + rustle.y * 2 + 3, pointerEvents: "none", animation: "hq-rustle .45s ease-out forwards" }}><GrassFront theme={m.theme} /></div>}
               {!indoor && !night && [0, 1].map((i) => <div key={"cl" + i} className="absolute pointer-events-none" style={{ top: i ? Math.min(600, mapH - 140) : 170, left: 0, width: 250, height: 110, borderRadius: "50%", background: "rgba(20,50,25,.13)", filter: "blur(16px)", zIndex: 95, animation: `hq-cloud ${70 + i * 25}s ${-i * 35}s linear infinite` }} />)}
