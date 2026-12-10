@@ -22,6 +22,11 @@ const Person = (() => {
   function arm(L, far, side) {
     const x = side ? (far ? 22 : 20) : far ? 28.3 : 15.5;
     const outward = !side && far ? -1 : 1;
+    if (L.mantle && !far) return motion(side?"hq-sa-a":"hq-fa-a",x+"px 24px",
+      group({transform:"translate("+x+" 24)"},shape("M-2 0Q0-2 2 0l1 5-2 2-3-1Z",L.coat),
+        line("M-1 1l3 .5",L.stripe,.85),group({className:"warden-forearm",style:{transformOrigin:"0px 5.5px"}},
+          shape("M-1.7 5.2l3.4-.1.8 5.6-3.5.6Z",L.coat),line("M-.9 9.6l3-.4",L.stripe,.85),
+          shape("M-.8 10.5l3.2-.5.9 2.5-.9 3.3-.9-1.5-1.3.6-1-2.1Z",L.gloves))));
     return motion(side ? (far ? "hq-sa-b" : "hq-sa-a") : (far ? "hq-fa-b" : "hq-fa-a"), x+"px 24px",
       group({transform:"translate("+x+" 24) scale("+outward+" 1)"},
         shape("M-.7 3 2.2 3 .8 8.4 1.1 11 Q1 12.8 -.6 13.6 L-2 13 -2.7 11.6 -2.1 8.1Z", L.gloves || L.skin),
@@ -64,11 +69,14 @@ const Person = (() => {
     const L={shirt:"#7a9e92",skin:"#d69e78",hair:"#504041",pants:"#465469",shoes:"#393644",style:"short",...look};
     const side=dir==="left"||dir==="right", back=dir==="up";
     return h("svg", {width:size,height:portrait?size:size*1.25,viewBox:portrait?"8 1 29 29":"0 0 44 55","aria-hidden":true,
-      className:walking?"hq-walking":coaching?"hq-coach hq-coach-"+coaching:idle?"hq-idle":"",style:{overflow:portrait?"hidden":"visible","--cyc":cycle+"s","--d":delay+"s","--cue":cueSeconds+"s"}},
+      className:(L.mantle?"hq-warden ":"")+(walking?"hq-walking":coaching?"hq-coach hq-coach-"+coaching:idle?"hq-idle":""),style:{overflow:portrait?"hidden":"visible","--cyc":cycle+"s","--d":delay+"s","--cue":cueSeconds+"s"}},
       !portrait && h("ellipse",{cx:22,cy:53.6,rx:10.4,ry:2,fill:"#26373b",opacity:.22}),
       group({transform:dir==="left"?"translate(44 0) scale(-1 1)":undefined},group({className:"hq-bob"},
         leg(L,true,side),leg(L,false,side),arm(L,true,side),
         (L.style==="long"||L.style==="ponytail") && shape(L.style==="long"?"M15.6 9.4 Q22 4.4 27.6 9 L28.7 18 31 25.3 23.7 23.6 16.4 26 13.2 25.5 15.1 17Z":"M16.7 7.5 Q12 6.3 11.6 11.7 L9.7 19.5 Q14 18.1 15.8 12.6 L18 10Z",L.hair),
+        L.mantle && group(null,
+          shape(side?"M16.8 22.8l5.2 1.5-2.1 11.6 1 7.6-5.1-3-4.6 1.1 2.9-11.2Z":"M17 22.5l10.2.3 2.2 11.8 1.2 7.5-6.4-2.4-2.7 3.1-7.2-2.5 1.7-11.2Z",L.mantle),
+          line(side?"M13.5 38.5l2.8-.8 2.4 1.7":"M16.8 37.5l4.8 2.1 2.8-3 3.6 1.7",L.stripe,.75)),
         L.pack && side && shape("M13.3 23.1 16.1 23.6 15.5 34 11.6 33.3 11.1 26Z",L.pack),
         shape(side?"M18.3 21.3 23.6 20.9 26.9 23.5 27.5 27.3 26 31.8 27 36.9 16.5 37.1 17.6 30.1 16.2 24Z":"M16.1 22.3 20 20.6 24.2 20.8 28.8 22.7 30 25.3 27.4 28.1 26.9 32 28.6 37 16.4 37.5 16.7 32.5 15.2 28.4 13.7 25.2Z",L.coat||L.shirt),
         L.coat && !back && shape(side?"M24 21.6 26.4 24.2 25.2 34.6 23.8 35.1Z":"M20.1 21.3 24.6 21.9 23.5 35.3 20.8 35.6Z",L.shirt,false),
@@ -77,6 +85,9 @@ const Person = (() => {
         tone("M25.7 25.2 28.1 24.6 26.7 32.5 28.1 36.4 17.2 36.9 17.1 35.2 23.8 34.1Z"),
         !back && !side && line("M24.4 28.8 26.8 28.5",L.stripe||sun,.8),
         L.pack && back && shape("M17.3 24 Q21.4 21.8 26.4 23.4 L27.3 32.9 24.6 35.4 17.1 34.8 15.9 32.8Z",L.pack),
+        L.mantle && group(null,shape("M16.4 22l5.2-1.6 6.1 1.6 2.2 4.5-5.8-1.7-2.2 2.7-6.8-2Z",L.mantle),
+          line("M16.7 24.5l5.1 1.4 2-2.1 4.2 1.1",L.stripe,.8),
+          !back && shape("M22 22.5l1.5 1.7-1.5 2-1.4-1.9Z","#ecd28e")),
         arm(L,false,side),head(L,side,back))));
   };
 })();

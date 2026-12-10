@@ -21,6 +21,10 @@ Live version: https://claude.ai/artifact/Ho11VAppVZpYZmttx7jnQB
 
 The browser game saves your campaign in local storage. Reloading returns you to your last route checkpoint with your party, inventory, discoveries and completed challenges. The simulator’s **Reset demo data** and **Fresh install** controls start a new save.
 
+## Friendly Spar and Battle Tower
+
+Friendly Spar takes place on the wooden floor of Willowby Arena. After earning eight crests, open **Journey menu → Battle Tower** to climb one floor a day in the Meridian Observatory. Warden Vela patrols the east side of the brass dial. Watch for a short cut before a quick strike, a raised arm before a release, or crossed arms for a guard. Each cleared floor and its reward are saved. [Watch the 15-second arena comparison](previews/tower-observatory.mp4)
+
 ## Wild encounters and meadow expeditions
 
 Walk into tall grass in **World** to look for wild creatures. When one appears, the camera closes in on the patch you just entered. Paths, banks, trees, buildings and nearby trainers use the same map coordinates in both views. The two creatures circle while you choose moves, switch partners, dodge attacks or aim a Poké Ball. After a win, catch or escape, the camera returns to your route tile. The encounter uses the step you spent entering the grass.

@@ -120,6 +120,23 @@ body { font-family: "Figtree", "Roboto", system-ui, sans-serif; }
   .hq-coach * {animation:none!important}
   .hq-coach:not(.hq-coach-ready) :is(.hq-sa-a,.hq-fa-a) {transform:rotate(var(--reach))}
 }
+/* Vela signals in two beats: gather the arm, then cut across the dial. */
+.hq-warden.hq-coach-ready .hq-bob {animation:hq-warden-breath 3.8s ease-in-out infinite}
+.hq-warden.hq-coach-ready :is(.hq-sa-a,.hq-fa-a) {transform:rotate(12deg)}
+.hq-warden.hq-coach-ready .warden-forearm {transform:rotate(-27deg)}
+.hq-coach-cut {--set:-44deg;--end:-106deg;--elbow:-10deg;--brace:15deg;--lean:3deg}
+.hq-coach-release {--set:-154deg;--end:-79deg;--elbow:-14deg;--brace:-45deg;--lean:5deg}
+.hq-coach-cross {--set:-38deg;--end:-69deg;--elbow:-63deg;--brace:46deg;--lean:-2deg}
+.hq-coach-salute {--set:-52deg;--end:-118deg;--elbow:-36deg;--brace:16deg;--lean:-1deg}
+.hq-warden.hq-coach:not(.hq-coach-ready) :is(.hq-sa-a,.hq-fa-a) {animation:warden-order var(--cue) linear both}
+.hq-warden.hq-coach:not(.hq-coach-ready) .warden-forearm {animation:warden-flick var(--cue) ease-out both}
+@keyframes warden-order {0%,100% {transform:rotate(12deg)} 21%,34% {transform:rotate(var(--set))} 47%,72% {transform:rotate(var(--end))}}
+@keyframes warden-flick {0%,100% {transform:rotate(-27deg)} 24%,34% {transform:rotate(-53deg)} 47%,72% {transform:rotate(var(--elbow))}}
+@keyframes hq-warden-breath {0%,100% {transform:translateY(0)} 54% {transform:translateY(.45px)}}
+@media (prefers-reduced-motion:reduce) {
+  .hq-warden.hq-coach:not(.hq-coach-ready) :is(.hq-sa-a,.hq-fa-a) {transform:rotate(var(--end))}
+  .hq-warden.hq-coach:not(.hq-coach-ready) .warden-forearm {transform:rotate(var(--elbow))}
+}
 .hq-idle .hq-bob { animation: hq-pbreath 3.6s ease-in-out var(--d, 0s) infinite; }
 .hq-sway { transform-box: view-box; transform-origin: 16px 38px; }
 .hq-walking .hq-sway { animation: hq-psway var(--cyc) ease-in-out infinite; }
@@ -6137,6 +6154,74 @@ function LfStream({ f }) {
 
 const CAMP_GUIDE = { x: LF.spawn.x - 64, y: LF.spawn.y - 30 };
 
+// The dial, starting positions and the warden's track use the same tile coordinates.
+const TOWER_COURT = {
+  id:"tower-observatory", name:"Meridian Observatory", kind:"in", npcs:[], buildings:[],
+  rows:["WWWWWWWWWWWWW","WWWWWWWWWWWWW","WWWW.....WWWW","WWW.......WWW",
+    "WW.........WW","W...........W","W...........W","W...........W",
+    "WW.........WW","WWW.......WWW","WWWWW...WWWWW","WWWWWWWWWWWWW"],
+  ring:{x:6.5,y:6.25,radius:1.6},
+};
+const WARDEN_LOOK = {shirt:"#34455e",coat:"#374760",mantle:"#526b87",stripe:"#f1c878",band:"#546978",
+  hair:"#d8d7c7",skin:"#a96e54",pants:"#303947",shoes:"#332e39",gloves:"#ece3ca",style:"bun"};
+
+const TowerArenaArt = React.memo(function TowerArenaArt({court,floor}) {
+  const deck="M138 52 H278 L354 103 L405 159 V254 L330 321 L268 353 H148 L86 321 L11 254 V159 L62 103 Z";
+  const centerX=court.ring.x*WCFG.tile, centerY=court.ring.y*WCFG.tile;
+  const polar=(r,angle)=>{const a=angle*Math.PI/180;return [r*Math.cos(a),r*Math.sin(a)].join(" ");};
+  const flag=(x,y,mirror)=> <g key={x} transform={`translate(${x} ${y}) scale(${mirror} 1)`}>
+    <path d="M-4 0h8v43l-4 5-4-5z" fill="#424456" stroke="#273041" strokeWidth="1.5"/>
+    <path d="M0 0h29M0 -3v47" fill="none" stroke="#d4b579" strokeWidth="2.5"/>
+    <path d="M5 2h21v31l-10-6-11 6z" fill="#345b76" stroke="#233f54"/>
+    <path d="M7 3v25l9-5 8 4V3M11 14l5-7 5 7-5 6z" stroke="#e3c588" fill="none" strokeWidth="1.15"/>
+    <circle cy="-3" r="3" fill="#f4d38e" stroke="#6d644d"/>
+  </g>;
+  return <g data-court-art="observatory">
+    <defs>
+      <linearGradient id="tower-sky" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stopColor="#263657"/><stop offset=".6" stopColor="#839cae"/><stop offset="1" stopColor="#d5cdb4"/></linearGradient>
+      <linearGradient id="tower-stone" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#687985"/><stop offset=".47" stopColor="#516577"/><stop offset="1" stopColor="#34485e"/></linearGradient>
+      <linearGradient id="tower-lip" x2="0" y2="1"><stop stopColor="#6b7780"/><stop offset=".48" stopColor="#343e4e"/><stop offset="1" stopColor="#263142"/></linearGradient>
+      <pattern id="tower-pavers" width="56" height="38" patternUnits="userSpaceOnUse" patternTransform="rotate(-9)">
+        <path d="M0 0h56M0 19h56M14 0v19m27 0v19" stroke="#283d50" opacity=".5" fill="none"/>
+        <path d="M0 1h56m-56 19h56" stroke="#b4c4bb" opacity=".16"/>
+        <path d="M19 5l8 1 2 2m14 18 5-1 3 1" fill="none" stroke="#e6dfce" opacity=".13" strokeWidth=".7"/>
+      </pattern>
+    </defs>
+    <rect width="416" height="384" fill="url(#tower-sky)"/>
+    {Array.from({length:36},(_,i)=><circle key={i} cx={thash(i,5)%416} cy={thash(i,7)%83} r={i%5===0?1.05:.55} fill="#f1eed4" opacity={i%3===0?.75:.47}/>)}
+    <path d="M324 14a14 14 0 1 0 15 18 15 15 0 0 1-15-18" fill="#eedfc1"/>
+    <path d="M0 142l52-36 24 12 51-53 48 36 44-23 51 39 52-58 54 57 40-22v95H0z" fill="#516579"/>
+    <path d="M0 156l54-27 33 6 59-20 55 24 40-6 58 10 57-30 60 14v76H0z" fill="#8395a1"/>
+    <path d="M0 163q30-13 57-8t72 1q-58 13-129 18m297-29q52-17 119-8v9q-73-3-119 6" fill="#dfe0d1" opacity=".55"/>
+    <path d={deck} transform="translate(0 16)" fill="url(#tower-lip)" stroke="#1e2e40" strokeWidth="3"/>
+    <path d={deck} fill="url(#tower-stone)" stroke="#28384a" strokeWidth="3.5"/>
+    <path d={deck} fill="url(#tower-pavers)" stroke="#bcaa83" strokeWidth="1.4"/>
+    <path d="M26 155l44-48 71-47h134l75 51 41 47M25 252l70 64 58 29h110l59-31 69-61" fill="none" stroke="#dfc68c" opacity=".65" strokeWidth="2.3"/>
+    <g transform={`translate(${centerX} ${centerY}) scale(1 .71)`}>
+      <circle r="120" fill="#324c61" stroke="#303b4b" strokeWidth="3"/>
+      <circle r="117.8" fill="none" stroke="#cfb482" strokeWidth="2.4"/>
+      {Array.from({length:24},(_,i)=>{const a=i*15-90;
+        return <path key={i} d={`M${polar(115,a)} A115 115 0 0 1 ${polar(115,a+15)} L${polar(90,a+15)} A90 90 0 0 0 ${polar(90,a)} Z`}
+          fill={["#526d7d","#647b85","#567383","#4e687b"][i%4]} stroke="#344d60" strokeWidth=".9"/>;})}
+      <circle r="92" fill="#425f72" stroke="#dfc491" strokeWidth="2"/>
+      <circle r="86" fill="none" stroke="#88a2a5" strokeWidth=".9"/>
+      {Array.from({length:60},(_,i)=><path key={i} transform={`rotate(${i*6})`} d={i%5===0?"M0 -115v14":"M0 -114v5.5"} stroke={i%5===0?"#ead19b":"#b8b59f"} strokeWidth={i%5===0?2.5:1.2}/>)}
+      {Array.from({length:8},(_,i)=><g key={i} transform={`rotate(${i*45})`}>
+        <path d={i%2?"M0 -65L8 -14 0 0 -8 -14Z":"M0 -82L10 -16 0 0 -10 -16Z"} fill={i%2?"#8eaaa8":"#cdb784"} stroke="#304c5b" strokeWidth="1.6"/>
+        <path d={i%2?"M0 -64v62l7-13Z":"M0 -80v78l9-15Z"} fill={i%2?"#6d8992":"#8e896e"}/>
+      </g>)}
+      <circle r={court.ring.radius*WCFG.tile} stroke="#84a5a9" strokeWidth="1.4" fill="none"/>
+      <circle r="15" fill="#283f52" stroke="#e5c991" strokeWidth="2.8"/><circle r="8.5" fill="#7bc6cf"/><path d="M-5 -3l4-4 5 2-4 2Z" fill="#e1fff3"/>
+    </g>
+    {[[64,107],[119,66],[299,68],[352,109]].map(([x,y])=><g key={x} transform={`translate(${x} ${y})`}>
+      <path d="M-7 3l7-5 7 5-7 4z" fill="#2e4253"/><path d="M-3 1v-19l3-4 3 4V2L0 4z" fill="#718091" stroke="#344453"/>
+      <path d="M-3 -18l3-6 3 6-3 2z" fill="#f1d29a"/></g>)}
+    {flag(55,134,1)}{flag(361,134,-1)}
+    <g transform="translate(208 314)" fill="#d5c08a"><path d="M-16 0l6-6h20l6 6-6 6h-20z" fill="#354b5d" stroke="#b79764"/>
+      <text textAnchor="middle" y="2.8" fontFamily="Georgia,serif" fontSize="8">{floor}</text></g>
+  </g>;
+});
+
 function StadiumMatch({db,D,act,nav,now,params}) {
   const back = useRef(null);
   const [encounter] = useState(() => {
@@ -6145,9 +6230,12 @@ function StadiumMatch({db,D,act,nav,now,params}) {
     const opponent = tower ? pool[(floor*7+D.today)%pool.length] : pool[Math.floor(Math.random()*pool.length)];
     const line = lineOf(opponent.id), stage = tower ? Math.min(3,1+Math.floor(floor/5)) : 2;
     const id = line[Math.min(line.length-1,Math.max(line.indexOf(opponent.id),stage-1))];
-    const coach = {id:"court-coach",name:tower ? "Tower challenger" : "Sparring partner",look:LOOKS[floor%LOOKS.length],dir:"left",x:7,y:5};
+    const coach = tower
+      ? {id:"warden-vela",name:"Warden Vela",look:WARDEN_LOOK,dir:"left",x:9,y:5}
+      : {id:"court-coach",name:"Sparring partner",look:LOOKS[floor%LOOKS.length],dir:"left",x:7,y:5};
     const official = {id:tower?"tower-timekeeper":"spar-scorer",name:tower?"Timekeeper Tess":"Scorekeeper Pip",look:LOOKS[tower?4:2],dir:"up",x:3,y:8};
-    const court = {...MAPS["gym-c1"],id:"willowby-court",name:tower ? "Battle Tower" : "Willowby Arena",npcs:[coach,official]};
+    const house = tower ? TOWER_COURT : {...MAPS["gym-c1"],id:"willowby-court",name:"Willowby Arena"};
+    const court = {...house,npcs:[coach,official]};
     return {id,court,opponent:coach,area:court.name,origin:{x:4,y:7,dir:"up"},gateOpen:true,
       match:{mode:params.mode,floor,attempt:Date.now()}, power:tower ? 12+Math.round(floor*1.4) : Math.max(8,D.power-2+Math.floor(Math.random()*4)),
       energy:tower ? 90+floor*6 : 100};
@@ -6165,8 +6253,8 @@ function StadiumMatch({db,D,act,nav,now,params}) {
       tower ? "Climb complete. Return tomorrow." : "Spar complete. Your party is rested.");
     nav.back();
   };
-  return <div className="journey-world"><header className="trail-header"><div><small>{params.mode === "TOWER" ? "Tower challenge" : "Friendly spar"}</small>
-    <strong>{encounter.court.name}{params.mode === "TOWER" ? " · Floor "+params.floor : ""}</strong></div></header>
+  return <div className="journey-world"><header className="trail-header"><div><small>{params.mode === "TOWER" ? encounter.area : "Friendly spar"}</small>
+    <strong>{params.mode === "TOWER" ? "Battle Tower · Floor "+params.floor : encounter.court.name}</strong></div></header>
     <div className="story-stage"><section className="focus-field" aria-label="Stadium battle">
       <StoryField db={db} D={D} act={act} now={now} params={{area:encounter.area,encounter}} onExit={exit} backRef={back}/>
     </section></div></div>;
@@ -6231,8 +6319,10 @@ function routeArena(encounter) {
   const rival = npc && foot(npc.x,npc.y);
   const tileAt = (p) => [Math.floor((p.x-left)/unit),Math.floor((p.y-top)/unit)];
   const has = (p) => keys.has(tileAt(p).join(","));
-  let best;
-  for (const {x,y} of cells) for (const ox of [.25,.75]) for (const oy of [.25,.75]) {
+  // The observatory was built around a fixed dial. Route clearings choose their ring from open ground.
+  const fixed=map.ring;
+  let best=fixed && {cx:left+fixed.x*unit,cy:top+fixed.y*unit,radius:fixed.radius*unit};
+  if (!fixed) for (const {x,y} of cells) for (const ox of [.25,.75]) for (const oy of [.25,.75]) {
     const cx=left+(x+ox)*unit, cy=top+(y+oy)*unit;
     const fromRider=Math.hypot(cx-trainer.x,cy-trainer.y);
     if (fromRider>unit*3.2) continue;
@@ -6296,7 +6386,8 @@ const RouteBattleScenery = React.memo(function RouteBattleScenery({arena,encount
   return <>
     <svg aria-hidden="true" data-battle-map={map.id} className="absolute pointer-events-none" width={width} height={height}
       style={{left,top,maxWidth:"none"}} viewBox={`0 0 ${width*WCFG.tile/unit} ${height*WCFG.tile/unit}`}>
-      {encounter.court ? <InteriorArt map={map}/> : <use href={"#terrain-"+map.id}/>}
+      {map.id===TOWER_COURT.id ? <TowerArenaArt court={map} floor={encounter.match.floor}/> :
+       encounter.court ? <InteriorArt map={map}/> : <use href={"#terrain-"+map.id}/>}
     </svg>
     {encounter.opponent && map.kind==="out" && <svg aria-hidden="true" className="absolute pointer-events-none" width="160" height="112" viewBox="-80 -56 160 112"
       style={{left:arena.cx-80,top:arena.cy-56,opacity:.68}}>
@@ -6318,6 +6409,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
   const arena = useMemo(() => focus ? routeArena(focus) : null,[focus]);
   const duel = focus?.opponent;
   const stadium = !!focus?.court;
+  const tower = focus?.match?.mode === "TOWER";
   const spectators = useMemo(() => arena ? arena.map.npcs
     .filter(n=>n.id!==duel?.id && Math.abs(n.x-focus.origin.x)<=6 && Math.abs(n.y-focus.origin.y)<=6)
     .map(n=>({...n,...arena.foot(n.x,n.y)})) : journey ? [{...journey.guide,...CAMP_GUIDE,id:"camp-guide",kind:"GUIDE"}] : [],[arena,journey]);
@@ -6375,7 +6467,9 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       if (w.legend) w.hp = w.max = Math.max(w.max,150);
       Object.assign(s.tr,arena.trainer,{dir:focus.origin.dir});
       if (duel) s.coach={...arena.rival,dir:lfFace(w.x-arena.rival.x,w.y-arena.rival.y),offset:0};
-      s.cam = {x:s.tr.x+12,y:s.tr.y-46,z:.96};
+      s.cam = tower && !quietCamera
+        ? {x:arena.cx,y:arena.top+arena.unit*4.2,z:1}
+        : {x:s.tr.x+12,y:s.tr.y-46,z:.96};
     }
     S.current.pt.m = S.current.party[0];
     S.current.pt.hp = S.current.pt.m.hp;
@@ -6528,6 +6622,16 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       coach.signal={kind,face,at:s.t,duration};
       if (!coach.moving) coach.dir=face;
     }
+    function updateWarden(coach,B,dt) {
+      if (!B.over && !coach.signal && !quietCamera) {
+        const stations=[-.63,.64,0], goal=stations[Math.floor(s.t/2.6)%stations.length]*arena.unit;
+        const distance=goal-coach.offset;
+        coach.offset+=Math.sign(distance)*Math.min(Math.abs(distance),dt*arena.unit*.69);
+      }
+      // Follow a short diagonal along the east edge, square up, then plant both feet for the call.
+      coach.x=arena.rival.x-Math.abs(coach.offset)*.22;
+      coach.y=arena.rival.y+coach.offset;
+    }
     function updateCoaches(B,dt) {
       const active=B && !B.over && !s.black;
       tr.battleReady=!!active; tr.coachTime=s.t;
@@ -6537,15 +6641,17 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       const coach=s.coach;
       if (!coach || !B) return;
       if (coach.signal && (!active || s.t-coach.signal.at>=coach.signal.duration)) coach.signal=null;
-      const offset=coach.offset;
-      if (active && !coach.signal && !quietCamera) {
+      const prevX=coach.x, prevY=coach.y;
+      if (tower) updateWarden(coach,B,dt);
+      else if (active && !coach.signal && !quietCamera) {
         // Take two short steps inside the coach’s reserved tile, then watch the exchange.
         const side=Math.floor(s.t/3.4)%2 ? -1 : 1, goal=side*arena.unit*.18;
-        coach.offset+=Math.sign(goal-offset)*Math.min(Math.abs(goal-offset),dt*20);
+        coach.offset+=Math.sign(goal-coach.offset)*Math.min(Math.abs(goal-coach.offset),dt*20);
+        coach.x=arena.rival.x+coach.offset;
       }
-      coach.x=arena.rival.x+coach.offset;
-      coach.moving=Math.abs(coach.offset-offset)>.01;
-      coach.dir=coach.signal?.face || (coach.moving ? (coach.offset>offset?"right":"left") : lfFace(B.w.x-coach.x,B.w.y-coach.y));
+      const dx=coach.x-prevX, dy=coach.y-prevY;
+      coach.moving=Math.hypot(dx,dy)>.01;
+      coach.dir=coach.signal?.face || (coach.moving ? lfFace(dx,dy) : lfFace(B.w.x-coach.x,B.w.y-coach.y));
     }
     function updateSpectators(B) {
       const requested=input.current.chat; input.current.chat=false;
@@ -6579,12 +6685,12 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       pt.dir = lfFace(w.x-pt.x, w.y-pt.y); w.dir = lfFace(pt.x-w.x, pt.y-w.y);
       const wasAggro = w.state === "aggro"; w.state = "battle"; w.markT = 0; if (w.winding) dropTele(w.winding.id); w.winding = null; w.charging = null; abSfx.special();
       s.battle = { w, visits:{}, P: surprise ? 0 : lfDelay(pt.c), W: wasAggro ? lfDelay(w.c) * 0.4 : lfDelay(w.c), phase: "intro", log: "", turn: 0, guardP: false, guardW: false, over: false };
-      signalCoach("P","rally",pt); if(duel) signalCoach("W","rally",w);
+      signalCoach("P","rally",pt); if(duel) signalCoach("W",tower?"salute":"rally",w);
       addFx({ kind: "beam", at: { x: pt.x, y: pt.y }, col: dimOf(pt.c.dim).color }, 0.9); addFx({ kind: "burst", at: lift(pt, 30), col: dimOf(pt.c.dim).color }, 0.7); s.shake = 5; s.kick = 0.14;
       later(0.45, () => { w.flash = s.t + 0.1; w.markT = 0.7; s.shake = Math.max(s.shake, 6); addFx({ kind: "wave", at: { x: w.x, y: w.y }, col: "#FFFFFF", big: true }, 0.6); abSfx.roar(); });
       tip("styles", "Swift moves hit softer but bring your next turn sooner. Heavy hits harder but you wait.");
       shout(duel ? duel.name.toUpperCase() : surprise ? (back ? "SURPRISE · FROM BEHIND!" : "SURPRISE ATTACK!") : `${w.legend ? "LEGENDARY " : w.elder ? "ELDER " : w.rare ? "RARE " : "WILD "}${w.c.name.toUpperCase()}!`, surprise ? "#5BE37A" : w.elder ? "#E0B44A" : "#FF7A6B");
-      s.battle.log = duel ? `${duel.name} sends out ${w.c.name}!` : surprise ? `Go, ${pt.c.name}! You caught it off guard: you move first.` : `Go, ${pt.c.name}!${w.elder ? ` The elder ${w.c.name} looks mighty.` : ""}`;
+      s.battle.log = tower ? `Warden Vela · “${w.c.name}, take your mark.”` : duel ? `${duel.name} sends out ${w.c.name}!` : surprise ? `Go, ${pt.c.name}! You caught it off guard: you move first.` : `Go, ${pt.c.name}!${w.elder ? ` The elder ${w.c.name} looks mighty.` : ""}`;
       snap(); later(0.9, advance);
     };
     function advance() { const B = s.battle; if (!B || B.over) return; if (B.P <= B.W) { B.phase = "choose"; B.log = `What will ${pt.c.name} do?`; snap(); } else wildTurn(); }
@@ -6597,8 +6703,16 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       const B = s.battle; if (!B) return;
       const name = side === "P" ? pt.c.name : duel ? B.w.c.name : `${B.w.elder ? "Elder " : "Wild "}${B.w.c.name}`, tag = st === "normal" ? "" : ` · ${LF_STYLE[st].label}`;
       const caller=side==="P" ? "Comet Rider" : duel?.name;
-      const command=caller ? caller+" · “"+att.c.name+", "+mv.name+"!”" : null;
-      signalCoach(side,mv.kind==="guard"?"brace":mv.kind==="heal"?"rally":"point",att,st==="swift"?.65:st==="heavy"?1.06:.86);
+      const warden=tower && side==="W";
+      let cue=mv.kind==="guard"?"brace":mv.kind==="heal"?"rally":"point";
+      let order=att.c.name+", "+mv.name+"!";
+      if (warden) {
+        const drill=mv.kind==="guard" ? ["cross","Close ranks. "] : mv.kind==="heal" ? ["salute","Breathe. Reset. "] :
+          st==="heavy" ? ["release","Hold… release! "] : st==="swift" ? ["cut","Inside line. "] : ["cut","On my mark. "];
+        cue=drill[0]; order=drill[1]+mv.name+"!";
+      }
+      const command=caller ? caller+" · “"+order+"”" : null;
+      signalCoach(side,cue,att,st==="swift"?.65:st==="heavy"?1.06:.86);
       B.phase = side === "P" ? "you" : "wild"; att.dir = lfFace(def.x - att.x, def.y - att.y);
       if (side === "W" && mv.name === moveName(att.c, 1)) res(att.c.id, "sig");
       const [c0, c1] = lfCol(att.c.dim);
@@ -6653,8 +6767,8 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       const B = s.battle, w = B.w;
       if (dist(tr, w) < 320 && tr.stun <= 0 && Math.random() < (w.temper === "bold" ? 0.34 : 0.16)) {
         // It goes for you: a rune circle where you stand.
-        signalCoach("W","point",w,1.0);
-        B.phase = "wild"; B.log = `${w.c.name} is aiming at YOU! Get out of the red!`; snap(); w.markT = 1.2; w.cast = s.t + 0.9;
+        signalCoach("W",tower?"release":"point",w,1.0);
+        B.phase = "wild"; B.log = tower ? `Vela · “Mark the rider. ${moveName(w.c,1)}!” Dodge the red circle!` : `${w.c.name} is aiming at YOU! Get out of the red!`; snap(); w.markT = 1.2; w.cast = s.t + 0.9;
         const spot = { x: tr.x, y: tr.y }, id = uid(), wind = w.elder ? 0.85 : 1.0; addTele({ id, kind: "rune", x: spot.x, y: spot.y, r: 58, wind });
         abSfx.warn(); shout("WATCH OUT!", "#FF5A4D");
         const reach = WildMoves.approach(moveName(w.c,1),bodyCenter(w),lift(spot,6));
@@ -7086,7 +7200,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       let fyp = fighting ? (pt.y+B.w.y)/2 - 28 - (topH-24)/(2*s.cam.z) : tr.y-40;
       if (focus && B) {
         // Frame the trainer's dodge lane as well as both fighters, between the HP and turn strips.
-        const coach = arena.rival || tr;
+        const coach = s.coach || tr;
         const left = Math.min(pt.x-23,B.w.x-23,tr.x-20,coach.x-24), right = Math.max(pt.x+23,B.w.x+23,tr.x+20,coach.x+24);
         // Flying partners hover above their ground position even at rest.
         const crest = e => e.y-lfBodyHeight(e)-((e.gait || lfGait(e.c))==="fly" ? 25 : 0);
@@ -7095,6 +7209,14 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
         const hudTop=68, hudBottom=48;
         zT = Math.max(.54,Math.min(1.55,(cw-32)/(right-left+12),(ch-hudTop-hudBottom)/(bottom-top+16)));
         fxp = (left+right)/2; fyp = (top+bottom)/2-(hudTop-hudBottom)/(2*zT);
+      }
+      // Show the open gallery on entry, then use the same combat framing for every turn.
+      if (tower && !quietCamera && s.t<1.65) {
+        const t=Math.min(1,Math.max(0,(s.t-.28)/1.37)), wide=1-t*t*(3-2*t);
+        const openingZoom=Math.max(cw/arena.width,Math.min(1,zT*.72));
+        fxp+=(arena.cx-fxp)*wide;
+        fyp+=(arena.top+arena.unit*4.2-fyp)*wide;
+        zT+=(openingZoom-zT)*wide;
       }
       s.kick = (s.kick || 0)*Math.exp(-4*rdt);
       s.cam.z = quietCamera ? zT : s.cam.z+(zT+s.kick-s.cam.z)*Math.min(1,rdt*3);
@@ -7214,7 +7336,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
             style={{transform:`translate(${s.coach.x}px,${s.coach.y}px)`,zIndex:100+Math.round(s.coach.y)}}>
             <div style={{position:"absolute",width:ROUTE_RIDER_SIZE*arena.unit/WCFG.tile,transform:"translate(-50%,-96%)"}}>
               <Person key={view.coach?.[4]} look={duel.look} size={ROUTE_RIDER_SIZE*arena.unit/WCFG.tile}
-                dir={view.coach?.[0] || s.coach.dir} walking={view.coach?.[1]} coaching={view.coach?.[2] || "ready"} cueSeconds={view.coach?.[3]} cycle={.62}/>
+                dir={view.coach?.[0] || s.coach.dir} walking={view.coach?.[1]} coaching={view.coach?.[2] || "ready"} cueSeconds={view.coach?.[3]} cycle={tower?.74:.62}/>
             </div></div>}
           {journey && !focus && bat && <div className="camp-guide pointer-events-none" style={{left:CAMP_GUIDE.x,top:CAMP_GUIDE.y,zIndex:100+CAMP_GUIDE.y}}><Person look={journey.guide.look} dir={view.spectator?.[3] || "right"} size={45} coaching={view.spectator?.[2] ? "aside" : undefined} idle /></div>}
           {journey && !focus && !bat && <button className="camp-guide" type="button" style={{ left:CAMP_GUIDE.x, top:CAMP_GUIDE.y, zIndex:100 + CAMP_GUIDE.y }}
