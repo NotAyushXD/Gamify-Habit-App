@@ -296,6 +296,17 @@ input[type="range"] { accent-color: rgb(var(--primary)); }
 .camp-dialog {position:absolute;z-index:95;left:9px;right:9px;bottom:9px;max-height:85%;overflow:auto;background:#fff8e8;color:#293b30;padding:12px;border:2px solid #526e50;border-radius:15px;box-shadow:0 4px 20px #13312555}
 .camp-dialog > div,.camp-dialog footer {display:flex;align-items:center;gap:8px}.camp-dialog p {font-size:14px;line-height:1.4;margin:6px 0}
 .camp-dialog footer {justify-content:flex-end;flex-wrap:wrap;margin-top:8px}.camp-dialog button {font-size:12px;font-weight:750;padding:8px;border-radius:9px;background:#e6e6d4}.camp-dialog button:last-child {background:#264c3c;color:#fff8df}
+.game-sound {position:relative;flex:none;color:#f6f4e8}
+.game-sound .sound-toggle {width:38px;height:38px;display:grid;place-items:center;border-radius:12px;border:1px solid #6a8778;background:#28473e;color:#fff}
+.game-sound .sound-panel {position:absolute;z-index:150;right:0;top:calc(100% + 5px);width:200px;padding:13px 14px 10px;border:1px solid #688778;border-radius:14px;background:#18352e;box-shadow:0 7px 20px #101d2080;text-align:left}
+.sound-title,.sound-panel label span {display:flex;align-items:center;justify-content:space-between}
+.sound-title {font-size:14px;gap:8px;margin-bottom:6px}
+.sound-panel .sound-title button {background:#34594a;color:#fff;border:1px solid #779785;border-radius:8px;padding:3px 9px;font-size:12px;min-height:28px}
+.sound-panel label {display:block;font-size:12px;font-weight:600;margin-top:6px}
+.sound-panel output {font-variant-numeric:tabular-nums;color:#c4d6c7}
+.sound-panel input {width:100%;height:22px;accent-color:#c8df9f;vertical-align:middle}
+.trail-header .game-sound {margin-left:auto}
+.trail-header:has(.sound-panel) {position:relative;z-index:151}
 .trail-header small,.trail-header strong {display:block}
 .trail-header small {font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#d7dcae}
 .trail-header strong {font-size:20px;line-height:1.1;letter-spacing:-.035em;margin-top:3px}
@@ -396,6 +407,7 @@ button.sideline-bubble {pointer-events:auto;min-height:30px;cursor:pointer}
 <script src="art/field-actors.js"></script>
 <script src="art/vale-people.js"></script>
 <script src="art/wild-moves.js"></script>
+<script src="art/vale-audio.js"></script>
 <script type="text/babel" data-presets="react">
 /* =============================================================================================
  * Habit Quest — web simulator of the Kotlin / Jetpack Compose app (com.ayushpant.habitquest).
@@ -3453,7 +3465,7 @@ function BattleScreen({ db, D, act, nav, params = {} }) {
     const ball = (phase, extra) => () => ({ fx: { phase, by: "me", target: "them", id: Math.random(), ...extra } });
     steps.push(["You threw a Poké Ball!", ball("throw"), 760]);
     steps.push([`${them.c.name} was pulled inside…`, ball("absorb"), 700]);
-    for (let i = 0; i < shakes; i++) steps.push([["Wobble…", "Wobble… wobble…", "Wobble… wobble… wobble…"][i], ball("wobble", { first: i === 0 }), 850]);
+    for (let i = 0; i < shakes; i++) steps.push([["Wobble…", "Wobble… wobble…", "Wobble… wobble… wobble…"][i], ball("wobble", { first: i === 0, shake: i }), 850]);
     if (caught) { steps.push([`Gotcha! ${them.c.name} was caught!`, ball("click"), 1500]); say(steps, () => finish("FRIEND", me, them)); return; }
     steps.push([[`${them.c.name} broke free straight away!`, `${them.c.name} broke free! Tire it out a bit more.`, `Argh, so close! ${them.c.name} broke free!`][shakes], ball("break"), 1100]);
     move(me, them, steps, false, theirSlot(them));
@@ -3503,6 +3515,24 @@ function BattleScreen({ db, D, act, nav, params = {} }) {
     return {};
   };
   const stadium = !(mode === "WILD" || (mode === "TRAINER" && !(st.who && st.who.gym)));
+  const locationSound = mode === "TOWER" ? "tower" : stadium ? "spar" : "meadow";
+  useSoundScene(locationSound, stadium ? locationSound : "wild");
+  useEffect(() => {
+    if (!fx) return;
+    switch (fx.phase) {
+      case "cast": abSfx.cast(fx.dim, "normal", tackle, fx.move); break;
+      case "hit": abSfx.impact(fx.dim, fx.slot === 1); break;
+      case "rest": abSfx.heal(); break;
+      case "throw": abSfx.swing(); break;
+      case "wobble": abSfx.shake(fx.shake); break;
+      case "click": abSfx.caught(); break;
+      case "break": abSfx.stagger(); break;
+    }
+  }, [fx]);
+  useEffect(() => {
+    if (st.outcome === "WON") abSfx.win(mode === "TOWER");
+    if (st.outcome === "LOST") abSfx.ko();
+  }, [st.outcome, mode]);
   const gymFor = mode === "LEADER" ? st.who : mode === "TRAINER" && st.who && st.who.gym ? gymOf(st.who.gym) : null;
   const accent = gymFor ? gymFor.roof : "#0F8B6F";
   const screen = mode === "TOWER" ? ["BATTLE TOWER", `FLOOR ${params.floor}`] : mode === "LEADER" ? [`CHAPTER ${st.who.n} · ${st.who.name.toUpperCase()}`, `${st.who.leader.toUpperCase()} vs YOU`] : gymFor ? [gymFor.name.toUpperCase(), "GYM TRAINER BATTLE"] : ["WILLOWBY ARENA", "PRACTICE SPAR"];
@@ -3535,7 +3565,7 @@ function BattleScreen({ db, D, act, nav, params = {} }) {
   const moveColor = dimOf(me0.dim).color;
   return (
     <div className="h-full flex flex-col">
-      <TopBar title={title} onBack={leave} />
+      <TopBar title={title} onBack={leave} actions={<SoundControls/>} />
       <div className="flex-1 flex flex-col px-3 pb-3 gap-2 min-h-0">
         <div ref={arena} className="flex-1 min-h-0 rounded-[20px] relative overflow-hidden" style={{ background: "#121620", boxShadow: "0 10px 30px rgba(0,0,0,.25)" }}>
           {stadium ? <StadiumBackdrop accent={accent} screen={screen} cheer={cheer} /> : <FieldBackdrop theme={theme} />}
@@ -3913,6 +3943,7 @@ function WorldScreen({ db, D, act, nav, now }) {
   useEffect(() => () => clearTimeout(exitTimer.current), []);
   const [mapId, setMapId] = useState(MAPS[w.map] ? w.map : "willowby");
   const m = MAPS[mapId], indoor = m.kind === "in";
+  useSoundScene(encounter ? null : indoor ? "room" : "meadow");
   const gateOpen = !m.gateNeed || w.badges.includes(m.gateNeed);
   const tile = (x, y) => tileIn(m, x, y);
   const openForCompanion = (map,x,y) => {
@@ -4149,6 +4180,7 @@ function WorldScreen({ db, D, act, nav, now }) {
       }
       return {x:p.x,y:p.y,face:p.x>tr.x ? -1 : p.x<tr.x ? 1 : tr.face || 1,side,up,lane};
     });
+    abSfx.step(indoor ? "wood" : t === "," ? "grass" : "path", runRef.current || drive.current.runPath);
     posRef.current = { x: nx, y: ny, dir }; setPos(posRef.current);
     const a = areaIn(m, ny), entered = !indoor && a !== areaIn(m, p.y);
     const chapter = entered && a.chapter && !seen.includes("ch" + a.chapter) ? a.chapter : null;
@@ -4350,6 +4382,7 @@ function WorldScreen({ db, D, act, nav, now }) {
     <div className="journey-world">
       <header className="trail-header"><div><small>{nextGym ? `Chapter ${nextGym.n} · ${nextGym.lesson}` : "Keeper’s Hall"}</small>
         <strong>{areaIn(m, pos.y).name}</strong></div>
+        <SoundControls/>
         <button type="button" disabled={!!encounter || !!msg || !!starter || flash || !!fade} onClick={() => ui.current.pressStart()} aria-label="Journey menu"><I.Menu size={18} /> Menu</button>
       </header>
       <div className="story-stage" style={{"--grass-x":(camX+(pos.x+.5)*T)+"px","--grass-y":(camY+(pos.y+.5)*T)+"px"}}>
@@ -5279,40 +5312,43 @@ const abDmg = (base, att, def) => {
 };
 const abSig = (c) => (speciesOf(c.id).sig || [moveName(c, 1)])[0];
 
-// Tiny synthesized sound effects (no files). They start after the first tap, as browsers require.
-const abSfx = (() => {
-  let ctx = null, on = true;
-  const ensure = () => { if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } } if (ctx && ctx.state === "suspended") ctx.resume(); return ctx; };
-  const tone = (f0, f1, dur, type = "square", vol = 0.07, delay = 0) => {
-    const c = ensure(); if (!c || !on) return;
-    const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
-    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
-  };
-  const noise = (dur, vol = 0.12, freq = 1200, delay = 0) => {
-    const c = ensure(); if (!c || !on) return;
-    const t = c.currentTime + delay, n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-    const src = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
-    src.buffer = b; fl.type = "bandpass"; fl.frequency.value = freq; g.gain.value = vol; src.connect(fl); fl.connect(g); g.connect(c.destination); src.start(t);
-  };
-  return {
-    unlock: ensure, setOn: (v) => { on = v; },
-    hit: (big) => { noise(big ? 0.2 : 0.09, big ? 0.32 : 0.18, big ? 650 : 1500); tone(big ? 170 : 260, 55, big ? 0.24 : 0.1, "square", 0.08); },
-    block: () => { tone(1400, 900, 0.09, "square", 0.06); tone(2100, 1500, 0.07, "triangle", 0.05, 0.02); },
-    swing: () => noise(0.07, 0.07, 2800),
-    charge: () => tone(200, 700, 0.45, "sawtooth", 0.035),
-    heavy: () => { noise(0.14, 0.2, 900); tone(140, 60, 0.2, "square", 0.08); },
-    dodge: () => noise(0.16, 0.09, 3400),
-    warn: () => { tone(900, 900, 0.06, "square", 0.045); tone(900, 900, 0.06, "square", 0.045, 0.11); },
-    special: () => { tone(280, 1250, 0.32, "sawtooth", 0.05); noise(0.3, 0.1, 900, 0.06); },
-    perfect: () => { tone(988, 988, 0.08, "triangle", 0.1); tone(1319, 1319, 0.16, "triangle", 0.1, 0.08); },
-    stagger: () => tone(520, 160, 0.3, "triangle", 0.08),
-    roar: () => { tone(120, 90, 0.6, "sawtooth", 0.07); noise(0.5, 0.12, 300); },
-    ko: () => { tone(420, 50, 0.8, "square", 0.07); noise(0.5, 0.2, 380); },
-    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.15, "square", 0.05, i * 0.12)),
-  };
-})();
+const abSfx = window.ValeAudio;
+
+function useSoundScene(place, score = place, weather = "sun") {
+  useEffect(() => {
+    if (place) return abSfx.enter(place, score, weather);
+  }, [place, score, weather]);
+}
+
+function SoundControls() {
+  const mix = React.useSyncExternalStore(abSfx.subscribe, abSfx.read);
+  const [open, setOpen] = useState(false);
+  const root = useRef(null), trigger = useRef(null);
+  const panelId = React.useId();
+  useEffect(() => {
+    if (!open) return;
+    const outside = e => { if (!root.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [open]);
+  return <div className="game-sound" ref={root}
+    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+    onKeyDown={e => { e.stopPropagation(); if (e.key === "Escape") { setOpen(false); trigger.current.focus(); } }}>
+    <button className="sound-toggle" type="button" ref={trigger} aria-label="Sound settings" title="Sound settings"
+      aria-expanded={open} aria-controls={panelId} onClick={() => { abSfx.unlock(); setOpen(v => !v); }}>
+      {mix.muted ? <I.VolumeX size={18}/> : <I.Volume2 size={18}/>}
+    </button>
+    {open && <section className="sound-panel" id={panelId} aria-label="Game sound">
+      <div className="sound-title"><b>Game sound</b>
+        <button type="button" aria-label="Mute game sound" aria-pressed={mix.muted}
+          onClick={() => abSfx.change("muted", !mix.muted)}>{mix.muted ? "Unmute" : "Mute"}</button></div>
+      {[["music","Music"], ["ambience","Ambience"], ["effects","Effects"]].map(([key, label]) =>
+        <label key={key}><span>{label}<output>{mix[key]}%</output></span>
+          <input type="range" min="0" max="100" value={mix[key]} aria-label={label}
+            onChange={e => abSfx.change(key, Number(e.target.value))}/></label>)}
+    </section>}
+  </div>;
+}
 
 // Floor projection, matching StadiumBackdrop's court (perspective 420px, rotateX 56deg, from the middle of the arena).
 function abGeo(W, H) {
@@ -5387,6 +5423,7 @@ function AbStick({ input }) {
 
 function ActionArena({ me0, opp0, myPower, oppPower, oppLabel, oppHp = AB.hp, moves = ["charge", "slam"], phase2 = false, onExit, onRematch }) {
   const box = useRef(null), stage = useRef(null), els = useRef({}), orbEls = useRef({});
+  useSoundScene("spar");
   const geoRef = useRef(abGeo(360, 460));
   const [geo, setGeo] = useState(geoRef.current);
   const [view, setView] = useState({ me: "up", meMove: false, op: "down", opMove: false, roll: false, opSt: "", charging: 0 });
@@ -5797,14 +5834,12 @@ const OLD_DEMO_FOES = [
 function OldBattleDemoPage() {
   const [pick, setPick] = useState({ me: 0, train: 0, foe: 0 });
   const [fight, setFight] = useState(null);
-  const [sound, setSound] = useState(true);
   const TRAIN = [["Fresh", 10], ["Trained", 16], ["Well trained", 22]];
   const start = () => {
     abSfx.unlock();
     const meId = STARTERS[pick.me], f = DEMO_FOES[pick.foe], foeId = f.id === "rival" ? RIVAL_PICK[meId] || "cindle" : f.id;
     setFight({ key: Date.now(), me0: creature(meId), opp0: formOf(foeId, f.stage), myPower: TRAIN[pick.train][1], oppPower: f.power, oppHp: f.hp, oppLabel: f.label, moves: f.moves, phase2: !!f.phase2 });
   };
-  const toggleSound = () => { const v = !sound; setSound(v); abSfx.setOn(v); if (v) abSfx.unlock(); };
   return (
     <div className="min-h-screen w-full flex justify-center" style={{ background: "radial-gradient(ellipse at top, #2A3350, #12151F 70%)" }}>
       <ShaderDefs />
@@ -5832,7 +5867,7 @@ function OldBattleDemoPage() {
         <div className="flex items-center justify-between px-1 pb-2 gap-2">
           <div className="font-retro text-[21px] leading-6 text-white tracking-[.05em] whitespace-nowrap">HABIT QUEST · BATTLE</div>
           <div className="flex items-center gap-3 shrink-0">
-            <button type="button" onClick={toggleSound} className="text-[12.5px] font-semibold text-white/70">{sound ? "🔊 Sound" : "🔇 Muted"}</button>
+            <SoundControls/>
             {fight && <button type="button" onClick={() => setFight(null)} className="text-[12.5px] font-semibold text-white/70">Change</button>}
           </div>
         </div>
@@ -6254,7 +6289,7 @@ function StadiumMatch({db,D,act,nav,now,params}) {
     nav.back();
   };
   return <div className="journey-world"><header className="trail-header"><div><small>{params.mode === "TOWER" ? encounter.area : "Friendly spar"}</small>
-    <strong>{params.mode === "TOWER" ? "Battle Tower · Floor "+params.floor : encounter.court.name}</strong></div></header>
+    <strong>{params.mode === "TOWER" ? "Battle Tower · Floor "+params.floor : encounter.court.name}</strong></div><SoundControls/></header>
     <div className="story-stage"><section className="focus-field" aria-label="Stadium battle">
       <StoryField db={db} D={D} act={act} now={now} params={{area:encounter.area,encounter}} onExit={exit} backRef={back}/>
     </section></div></div>;
@@ -6289,7 +6324,7 @@ function StoryField({ db, D, act, now, params, onExit, backRef }) {
   if (trip.encounter) return field;
   return <section className="journey-field camp-arrival">
     <header className="trail-header"><div><small>{trip.area ? `Expedition from ${trip.area}` : "Expedition"}</small><strong>Willowby Meadow Camp</strong></div>
-      <button type="button" onClick={onExit}>Return to route</button></header>
+      <SoundControls/><button type="button" onClick={onExit}>Return to route</button></header>
     {field}
   </section>;
 }
@@ -6424,6 +6459,9 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
   const [msg, setMsg] = useState(null);
   const [banner, setBanner] = useState(null);
   const [bat, setBat] = useState(null);
+  const soundPlace = tower ? "tower" : stadium ? "spar" : arena?.map.kind === "in" ? "room" : "meadow";
+  const soundScore = !stadium && bat && !bat.over ? "wild" : soundPlace;
+  useSoundScene(soundPlace, soundScore, view.weather);
   const [style, setStyle] = useState("normal");
   const [black, setBlack] = useState(false);
   const recoveryTimer = useRef(null);
@@ -6453,7 +6491,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
   if (!S.current) {
     const pmax = lfHp(power, partner0);
     S.current = { t: 0, freeze: 0, balls: today.balls, bait: today.bait, lure: today.lure, baits: [], research: journey ? journey.research : lfLoadRes(), resGain: 0, wins: 0, dayT: 240, dayDone: false, follow: true, today, mode: "ball", caught: [], fx: [], tele: [], pend: [], throws: [], ground: null, battle: null, shake: 0, cam: { x: LF.spawn.x, y: LF.spawn.y - 120, z: 1 }, black: false,
-      tr: { x: LF.spawn.x, y: LF.spawn.y, z: 0, vx: 0, vy: 0, jump: null, land: 0, dir: "up", moving: false, running: false, roll: 0, rx: 0, ry: 0, rollCd: 0, inv: 0, stun: 0, hits: 0, calm: 0, kx: 0, ky: 0, throwT: 0, rustle: 0 },
+      tr: { x: LF.spawn.x, y: LF.spawn.y, z: 0, vx: 0, vy: 0, jump: null, land: 0, dir: "up", moving: false, running: false, roll: 0, rx: 0, ry: 0, rollCd: 0, inv: 0, stun: 0, hits: 0, calm: 0, kx: 0, ky: 0, throwT: 0, rustle: 0, stepDistance: 0 },
       pt: { x: 0, y: 0, z: 0, dir: "up", c: partner0, power, hp: pmax, max: pmax, out: false, leap: null, cast: 0, kx: 0, ky: 0 },
       wild: focus ? [mkWild({id:"encounter",cid:focus.id,power:focus.power,temper:LF_TEMPER[focus.id] || "calm",rare:focus.kind === "rare",legend:focus.kind === "legend"})] : (journey ? LF_WILD.filter(w => !w.elder) : [...LF_WILD, ...(today.streak >= 14 ? [{ id: "w13", cid: today.favored.includes("WATER") ? "tidalune" : today.favored.includes("FIRE") ? "solmane" : "stormhowl", temper: "calm", patch: 1, power: 18, elder: true, legend: true }] : [])]).map(d => {
         const cid = d.elder ? d.cid : lfWeighted(journey?.pool || LF_POOL[d.patch], today);
@@ -6620,6 +6658,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       if (!coach) return;
       const face=lfFace(partner.x-coach.x,partner.y-coach.y);
       coach.signal={kind,face,at:s.t,duration};
+      if (side === "W" && stadium) abSfx.signal(tower);
       if (!coach.moving) coach.dir=face;
     }
     function updateWarden(coach,B,dt) {
@@ -6683,11 +6722,11 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       pt.y = arena ? arena.partner.y : w.y + (dy/l)*140 + (dx/l)*34*side;
       solid(pt,28); pt.out = true;
       pt.dir = lfFace(w.x-pt.x, w.y-pt.y); w.dir = lfFace(pt.x-w.x, pt.y-w.y);
-      const wasAggro = w.state === "aggro"; w.state = "battle"; w.markT = 0; if (w.winding) dropTele(w.winding.id); w.winding = null; w.charging = null; abSfx.special();
+      const wasAggro = w.state === "aggro"; w.state = "battle"; w.markT = 0; if (w.winding) dropTele(w.winding.id); w.winding = null; w.charging = null; abSfx.encounter();
       s.battle = { w, visits:{}, P: surprise ? 0 : lfDelay(pt.c), W: wasAggro ? lfDelay(w.c) * 0.4 : lfDelay(w.c), phase: "intro", log: "", turn: 0, guardP: false, guardW: false, over: false };
       signalCoach("P","rally",pt); if(duel) signalCoach("W",tower?"salute":"rally",w);
       addFx({ kind: "beam", at: { x: pt.x, y: pt.y }, col: dimOf(pt.c.dim).color }, 0.9); addFx({ kind: "burst", at: lift(pt, 30), col: dimOf(pt.c.dim).color }, 0.7); s.shake = 5; s.kick = 0.14;
-      later(0.45, () => { w.flash = s.t + 0.1; w.markT = 0.7; s.shake = Math.max(s.shake, 6); addFx({ kind: "wave", at: { x: w.x, y: w.y }, col: "#FFFFFF", big: true }, 0.6); abSfx.roar(); });
+      later(0.45, () => { w.flash = s.t + 0.1; w.markT = 0.7; s.shake = Math.max(s.shake, 6); addFx({ kind: "wave", at: { x: w.x, y: w.y }, col: "#FFFFFF", big: true }, 0.6); abSfx.cry(w.c, w.elder || w.legend); });
       tip("styles", "Swift moves hit softer but bring your next turn sooner. Heavy hits harder but you wait.");
       shout(duel ? duel.name.toUpperCase() : surprise ? (back ? "SURPRISE · FROM BEHIND!" : "SURPRISE ATTACK!") : `${w.legend ? "LEGENDARY " : w.elder ? "ELDER " : w.rare ? "RARE " : "WILD "}${w.c.name.toUpperCase()}!`, surprise ? "#5BE37A" : w.elder ? "#E0B44A" : "#FF7A6B");
       s.battle.log = tower ? `Warden Vela · “${w.c.name}, take your mark.”` : duel ? `${duel.name} sends out ${w.c.name}!` : surprise ? `Go, ${pt.c.name}! You caught it off guard: you move first.` : `Go, ${pt.c.name}!${w.elder ? ` The elder ${w.c.name} looks mighty.` : ""}`;
@@ -6716,7 +6755,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       B.phase = side === "P" ? "you" : "wild"; att.dir = lfFace(def.x - att.x, def.y - att.y);
       if (side === "W" && mv.name === moveName(att.c, 1)) res(att.c.id, "sig");
       const [c0, c1] = lfCol(att.c.dim);
-      if (mv.kind === "heal") { const g = Math.round(att.max * 0.3); att.hp = Math.min(att.max, att.hp + g); B.log = command ? command+" +"+g+" HP" : `${name} used ${mv.name}! +${g} HP`; addFx({ kind: "heal", at: { x: att.x, y: att.y } }, 1.2); abSfx.perfect(); snap(); later(1.0, () => finishTurn(side, st)); return; }
+      if (mv.kind === "heal") { const g = Math.round(att.max * 0.3); att.hp = Math.min(att.max, att.hp + g); B.log = command ? command+" +"+g+" HP" : `${name} used ${mv.name}! +${g} HP`; addFx({ kind: "heal", at: { x: att.x, y: att.y } }, 1.2); abSfx.heal(); snap(); later(1.0, () => finishTurn(side, st)); return; }
       if (mv.kind === "guard") { B["guard" + side] = true; B.log = command || `${name} braced itself: the next hit does less.`; addFx({ kind: "shield", at: lift(att, 34) }, 0.9); abSfx.block(); snap(); later(0.8, () => finishTurn(side, st)); return; }
       B.log = command ? command+tag : `${name} used ${mv.name}${tag}!`; snap();
       // Beat 1: wind-up. Heavy takes longer and glows hotter; Swift barely winds up at all.
@@ -6740,26 +6779,27 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
         const land = () => {
           const B3 = s.battle; if (!B3 || B3.over) return;
           if (!hits) { addFx({ kind: "text", at: lift(def, 96), text: "DODGED!", col: "#7FE3FF" }, 0.9); abSfx.dodge(); later(0.6, () => finishTurn(side, st)); return; }
-          const other = side === "P" ? "W" : "P", amount = lfDmg(mv, st, att, def, B3["guard" + other], s.weather); B3["guard" + other] = false;
-          def.hp = Math.max(0, def.hp - amount); abSfx.hit(st === "heavy" || !mv.dash);
+          const other = side === "P" ? "W" : "P", guarded = B3["guard" + other], amount = lfDmg(mv, st, att, def, guarded, s.weather); B3["guard" + other] = false;
+          def.hp = Math.max(0, def.hp - amount);
+          if (guarded) abSfx.block(); else abSfx.impact(att.c.dim, st === "heavy");
           impact(att, def, amount, matchup(att.c.dim, def.c.dim), st === "heavy" || !mv.dash);
           snap();
           if (def.hp <= 0) later(0.8, () => endBattle(side === "P" ? "won" : "lost")); else later(0.7, () => finishTurn(side, st));
         };
         // Beat 2: the move itself.
+        abSfx.cast(att.c.dim, st, !!(mv.dash || fist), mv.name);
         if (mv.dash || fist) {
           if (fist) addFx({kind:"proj", from:bodyCenter(att), to:bodyCenter(def), f:{move:mv.name, flight:.32, miss:!hits}}, .56);
           const dx = def.x - att.x, dy = def.y - att.y, l = Math.hypot(dx, dy) || 1, reach = Math.max(0, l - (fist ? 17 : 46));
           att.leap = { t: 0, dur: fist ? .32/.55 : st === "swift" ? 0.22 : st === "heavy" ? 0.42 : 0.32, x0: att.x, y0: att.y, x1: att.x + (dx / l) * reach, y1: att.y + (dy / l) * reach, h: fist ? 3 : st === "heavy" ? 46 : 26, hit: false, onHit: land, ghost: 0 };
           if (!hits) later(Math.max(0, att.leap.dur * 0.55 - 0.13), () => hopAside(def, att));
-          abSfx.swing();
         } else {
           const flight = mv.stream ? 0.56 : 0.48;
           if (mv.stream) addFx({ kind: "stream", f: { stream: mv.stream, from: bodyCenter(att), to: bodyCenter(def), col: lfCol(att.c.dim), seed: Math.random() } }, 1.1);
           else if (!signature) addFx({ kind: "proj", from: bodyCenter(att), to: bodyCenter(def), f: { id: uid(), by: side === "P" ? "me" : "them", dim: att.c.dim, move: mv.name, slot: 1 } }, 0.9);
           if (!signature) addFx({ kind: "trail", from: { x: att.x, y: att.y }, to: { x: def.x, y: def.y }, col: c1 }, 0.7);
           if (!hits) later(flight - 0.2, () => hopAside(def, att));
-          abSfx.special(); later(flight, land);
+          later(flight, land);
         }
       });
     }
@@ -6774,7 +6814,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
         const reach = WildMoves.approach(moveName(w.c,1),bodyCenter(w),lift(spot,6));
         if (FieldActors.signature(w.c.id)) B.plantedUntil = s.t + wind;
         FieldActors.cast(w, spot, wind - .42, .42, reach);
-        later(wind - 0.42, () => addFx({ kind: "proj", from: bodyCenter(w), to: lift(spot, 6), f: { id: uid(), by: "them", dim: w.c.dim, move: moveName(w.c, 1), slot: 1, flight: .42 } }, 0.9));
+        later(wind - 0.42, () => { abSfx.cast(w.c.dim, "normal", false, moveName(w.c, 1)); addFx({ kind: "proj", from: bodyCenter(w), to: lift(spot, 6), f: { id: uid(), by: "them", dim: w.c.dim, move: moveName(w.c, 1), slot: 1, flight: .42 } }, 0.9); });
         later(wind, () => {
           dropTele(id); if (!s.battle || s.battle.over) return;
           addFx({ kind: "wave", at: spot, col: lfCol(w.c.dim)[1], big: true }, 0.6); addFx({ kind: "debris", at: lift(spot, 10), dim: w.c.dim, col: lfCol(w.c.dim), n: 12, seed: Math.random() }, 0.9); s.shake = Math.max(s.shake, 7);
@@ -6801,7 +6841,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
         B.log = `${duel ? duel.name+"’s " : w.elder ? "The elder " : "The wild "}${w.c.name} needs a rest!`; w.state = "fainting"; abSfx.ko(); s.freeze = 0.15; s.shake = 10; s.wins++; res(w.c.id, "beaten");
         if (stadium) settleStadium("WON");
         else if (journey) act.finishBattle({ ...(focus?.match || {mode:"WILD"}), outcome: "WON", oppId: w.c.id, hp: 100 * pt.hp / pt.max });
-        later(1.0, () => { w.state = "gone"; w.respawn = 25; addFx({ kind: "poof", at: lift(w, 18) }, 0.8); shout("VICTORY!", "#FFD23F"); abSfx.win();
+        later(1.0, () => { w.state = "gone"; w.respawn = 25; addFx({ kind: "poof", at: lift(w, 18) }, 0.8); shout("VICTORY!", "#FFD23F"); abSfx.win(tower);
           const found = !duel && Math.random() < 0.45; if (found) changeBalls(1);
           setCard({ id: uid(), kind: "won", c: pt.c, foe: w.c, elder: !!w.elder, bond: journey ? CFG.sparWinBond : w.elder ? 3 : 1, found, hp: Math.round(pt.hp), max: pt.max }); });
       }
@@ -6850,11 +6890,11 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       w.inBall = true; s.ground = { x: w.x, y: w.y, id: uid(), shakes: 0 }; addFx({ kind: "absorb", at: lift(w, 26), col: lfCol(w.c.dim)[1] }, 0.6); addFx({ kind: "burst", at: lift(w, 20), col: "#FFFFFF" }, 0.45);
       if (th.unaware) shout(th.behind ? "SNEAKY · FROM BEHIND!" : "UNSEEN THROW!", "#5BE37A");
       const B = s.battle; if (B) { B.phase = "ball"; B.log = "You threw a Poké Ball!"; snap(); }
-      for (let i = 0; i < shakes; i++) later(0.6 + i * 0.62, () => { if (s.ground) { s.ground = { ...s.ground, shakes: i + 1 }; abSfx.block(); addFx({ kind: "sparkle", at: { x: s.ground.x, y: s.ground.y - 22 } }, 0.5); } });
+      for (let i = 0; i < shakes; i++) later(0.6 + i * 0.62, () => { if (s.ground) { s.ground = { ...s.ground, shakes: i + 1 }; abSfx.shake(i); addFx({ kind: "sparkle", at: { x: s.ground.x, y: s.ground.y - 22 } }, 0.5); } });
       later(0.65 + shakes * 0.62 + 0.25, () => {
         s.ground = null;
         if (caught) {
-          abSfx.win(); w.state = "gone"; w.respawn = 30; w.inBall = false; s.caught = [...s.caught, {id:w.c.id, shiny:!!w.shiny}];
+          abSfx.caught(); w.state = "gone"; w.respawn = 30; w.inBall = false; s.caught = [...s.caught, {id:w.c.id, shiny:!!w.shiny}];
           res(w.c.id, "caught"); if (th.sleepy) res(w.c.id, "asleep"); if (th.unaware) res(w.c.id, "unseen");
           const lvl = journey ? Math.max(6, w.power - (w.legend ? 4 : 0)) : w.elder ? w.power - 3 : w.power;
           if (journey) act.finishBattle({ mode: "WILD", outcome: "FRIEND", oppId: w.c.id, lvl, hp: 100 * pt.hp / pt.max });
@@ -6890,7 +6930,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
     function battleSwap(i) {
       const B = s.battle, m = s.party[i]; B.phase = "you"; B.log = `Come back, ${pt.c.name}! Go, ${m.c.name}!`; snap();
       addFx({ kind: "burst", at: lift(pt, 30), col: "#FFFFFF" }, 0.5); abSfx.swing();
-      later(0.4, () => { setActive(i); addFx({ kind: "beam", at: { x: pt.x, y: pt.y }, col: dimOf(pt.c.dim).color }, 0.9); addFx({ kind: "burst", at: lift(pt, 30), col: dimOf(pt.c.dim).color }, 0.6); s.shake = 4; abSfx.special(); snap(); });
+      later(0.4, () => { setActive(i); addFx({ kind: "beam", at: { x: pt.x, y: pt.y }, col: dimOf(pt.c.dim).color }, 0.9); addFx({ kind: "burst", at: lift(pt, 30), col: dimOf(pt.c.dim).color }, 0.6); s.shake = 4; abSfx.cry(pt.c); snap(); });
       later(1.1, () => finishTurn("P", "normal"));
     }
     // Attacks splash: anyone else close to where a hit lands takes some of it, and gets angry.
@@ -6939,6 +6979,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       let tvx = 0, tvy = 0;
       if (!s.black && dt > 0 && !tr.jump && tr.stun <= 0 && mag > 0 && !s.aim) { const sp = tr.running ? LF.run : LF.walk * Math.max(0.55, mag); tvx = dx * sp; tvy = dy * sp; tr.dir = lfFace(dx, dy); }
       const ease = Math.min(1, dt * (mag > 0 ? 6.5 : 9)); tr.vx += (tvx - tr.vx) * ease; tr.vy += (tvy - tr.vy) * ease;
+      const footX = tr.x, footY = tr.y;
       if (tr.jump) { const J = tr.jump; J.t += dt; const k = Math.min(1, J.t / J.dur); tr.x += J.rx * 250 * dt * (1 - k * 0.5); tr.y += J.ry * 250 * dt * (1 - k * 0.5); tr.z = Math.sin(k * Math.PI) * 34; if (k >= 1) { tr.jump = null; tr.z = 0; tr.land = s.t + 0.16; addFx({ kind: "dust", at: { x: tr.x, y: tr.y } }, 0.5); } }
       else if (dt > 0) { tr.x += tr.vx * dt; tr.y += tr.vy * dt; }
       tr.moving = !tr.jump && Math.hypot(tr.vx, tr.vy) > 16;
@@ -6967,6 +7008,14 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
 
       tr.calm += dt; if (tr.calm > 12 && tr.hits > 0) { tr.hits--; tr.calm = 0; }
       const trGrass = inGrass(tr.x, tr.y), hidden = trGrass && !tr.running;
+      if (tr.moving && mag > 0 && !s.black) {
+        tr.stepDistance += Math.hypot(tr.x - footX, tr.y - footY);
+        const stride = tr.running ? 33 : 29;
+        if (tr.stepDistance >= stride) {
+          tr.stepDistance %= stride;
+          abSfx.step(tower ? "stone" : arena?.map.kind === "in" ? "wood" : trGrass ? "grass" : "path", tr.running);
+        }
+      }
       if (trGrass) tip("grass", "walk slowly in tall grass and creatures won't notice you. Running gives you away.");
       if (tr.moving && dt > 0) { tr.rustle -= dt; if (tr.rustle <= 0) { tr.rustle = tr.running ? 0.14 : 0.3; addFx(trGrass ? { kind: "leaves", at: { x: tr.x, y: tr.y - 8 }, seed: Math.random() } : { kind: "dust", at: { x: tr.x, y: tr.y }, small: !tr.running }, 0.6); } }
       pt.m.hp = pt.hp; for (const m of s.party) if (!focus && !(pt.out && m === pt.m) && m.hp < m.max) m.hp = Math.min(m.max, m.hp + dt * 2); pt.hp = pt.m.hp;
@@ -7119,11 +7168,11 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef })
       // ---- Berry bushes: walk up to one to eat its berries (your whole team heals); they grow back
       for (let i = 0; i < s.bushes.length; i++) { const b = LF_BUSHES[i], st = s.bushes[i];
         if (!st.ripe) { st.t -= dt; if (st.t <= 0) st.ripe = true; }
-        else if (dist(tr, b) < 50 && !s.black) { st.ripe = false; st.t = 40; pt.m.hp = pt.hp; let healed = false; for (const m of s.party) { if (m.hp < m.max) healed = true; m.hp = Math.min(m.max, m.hp + m.max * 0.35); } pt.hp = pt.m.hp; addFx({ kind: "heal", at: { x: tr.x, y: tr.y } }, 1.2); abSfx.perfect();
+        else if (dist(tr, b) < 50 && !s.black) { st.ripe = false; st.t = 40; pt.m.hp = pt.hp; let healed = false; for (const m of s.party) { if (m.hp < m.max) healed = true; m.hp = Math.min(m.max, m.hp + m.max * 0.35); } pt.hp = pt.m.hp; addFx({ kind: "heal", at: { x: tr.x, y: tr.y } }, 1.2); abSfx.heal();
           if (healed) checkpoint();
           if (healed) say("You shared sweet berries with your team: everyone feels better (+35% HP).", "good"); else if (journey) say("Your team is already rested."); else { changeBalls(1); say("Your team is already healthy. You found a Poké Ball under the bush!", "good"); } } }
       // loose balls on the ground: walk over them to pick them up
-      if (s.loose.length) { const near = s.loose.find((b) => dist(b, tr) < 26); if (near) { s.loose = s.loose.filter((b) => b !== near); changeBalls(1); abSfx.swing(); addFx({ kind: "sparkle", at: { x: near.x, y: near.y - 10 } }, 0.5); } }
+      if (s.loose.length) { const near = s.loose.find((b) => dist(b, tr) < 26); if (near) { s.loose = s.loose.filter((b) => b !== near); changeBalls(1); abSfx.pickup(); addFx({ kind: "sparkle", at: { x: near.x, y: near.y - 10 } }, 0.5); } }
       // ---- Weather turns every minute or so: sun, clouds, rain
       if (!focus) s.wT -= dt; if (s.wT <= 0) { const order = ["sun", "cloud", "rain", "cloud"], i = order.indexOf(s.weather); s.weather = order[(i + 1) % order.length]; s.wT = 50 + Math.random() * 30; shout(s.weather === "rain" ? "IT STARTED TO RAIN" : s.weather === "cloud" ? "CLOUDS ROLL IN" : "THE SUN IS OUT", s.weather === "rain" ? "#8FC7F5" : "#F2E3A4"); }
       if (s.weather === "rain" && dt > 0) { s.rip = (s.rip || 0) - dt; if (s.rip <= 0) { s.rip = 0.12; addFx({ kind: "ripple", at: { x: s.cam.x + (Math.random() - 0.5) * sizeRef.current.w / s.cam.z, y: s.cam.y + (Math.random() - 0.5) * sizeRef.current.h / s.cam.z } }, 0.6); } }
@@ -7657,10 +7706,8 @@ function BattleDemoPage() {
   const [day, setDay] = useState(() => ({ done: [true, true, false, true, false, false], tasks: 2, streak: 3, evening: new Date().getHours() >= 17 }));
   const td = lfToday(day);
   const [go, setGo] = useState(null);
-  const [sound, setSound] = useState(true);
   const partner = creature(STARTERS[pick.me]);
   const TRAIN = [["Fresh", 10], ["Trained", 16], ["Well trained", 22]];
-  const toggleSound = () => { const v = !sound; setSound(v); abSfx.setOn(v); if (v) abSfx.unlock(); };
   return (
     <div className="min-h-screen w-full flex justify-center" style={{ background: "radial-gradient(ellipse at top left, #25483d, #101e20 65%)" }}>
       <ShaderDefs />
@@ -7669,7 +7716,7 @@ function BattleDemoPage() {
         <div className="flex items-center justify-between px-1 pb-2 gap-2">
           <div className="font-retro text-[21px] leading-6 text-white tracking-[.05em] whitespace-nowrap">HABIT QUEST · FIELD</div>
           <div className="flex items-center gap-3 shrink-0">
-            <button type="button" onClick={toggleSound} className="text-[12.5px] font-semibold text-white/70">{sound ? "🔊 Sound" : "🔇 Muted"}</button>
+            <SoundControls/>
             {go && <button type="button" onClick={() => setGo(null)} className="text-[12.5px] font-semibold text-white/70">Restart</button>}
           </div>
         </div>

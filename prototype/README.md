@@ -21,6 +21,10 @@ Live version: https://claude.ai/artifact/Ho11VAppVZpYZmttx7jnQB
 
 The browser game saves your campaign in local storage. Reloading returns you to your last route checkpoint with your party, inventory, discoveries and completed challenges. The simulator’s **Reset demo data** and **Fresh install** controls start a new save.
 
+## Game sound
+
+Tap or press a key in the game to start audio. The speaker button opens separate Music, Ambience and Effects sliders and a mute switch. The browser remembers the mix on reload. In the meadow, footsteps change in tall grass and birds give way to rain when the weather turns. Friendly Spar has a wooden-court rhythm. In the Tower, listen for the clock and Vela’s two-note command signal.
+
 ## Friendly Spar and Battle Tower
 
 Friendly Spar takes place on the wooden floor of Willowby Arena. After earning eight crests, open **Journey menu → Battle Tower** to climb one floor a day in the Meridian Observatory. Warden Vela patrols the east side of the brass dial. Watch for a short cut before a quick strike, a raised arm before a release, or crossed arms for a guard. Each cleared floor and its reward are saved. [Watch the 15-second arena comparison](previews/tower-observatory.mp4)
