@@ -100,6 +100,8 @@ h3{margin:0;font-size:18px;font-weight:800;line-height:1.25}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<script src="art/field-actors.js"></script>
+<script src="art/vale-people.js"></script>
 <script type="text/babel" data-presets="react">
 const CFG = { stage2: 30, stage3: 100 };
 const { useState, useRef, useEffect } = React;
@@ -259,9 +261,12 @@ const beats = (a, b) => (STRONG[a] || []).includes(b);
 const weakTo = (t) => TYPE_LIST.filter((x) => beats(x.key, t));
 const matchup = (a, b) => (beats(a, b) ? 1 : beats(b, a) ? -1 : 0);
 
-function CreatureArt({ c: c0, size = 64, stage = 1, grey = false, mood = "happy", className = "", style, shade = true, flip, back }) {
+function CreatureArt({ c: c0, size = 64, stage = 1, grey = false, mood = "happy", className = "", style, shade = true, flip, back, artHeight, attack }) {
   const B = !!back && !grey;
   const c = c0 ? formOf(c0.id, stage) : null, [aid, st] = c ? ART_ALIAS[c.id] || [c.id, 1] : [null, 1];
+  if (!grey && c && FieldActors.creature(c.id)) {
+    return <FieldActors.Sprite id={c.id} size={size} facing={back ? "up" : flip ? "left" : "right"} rest={mood === "resting"} artHeight={artHeight} attack={attack} className={className} style={style} />;
+  }
   const G = grey, T = (c && dimOf(c.dim)) || TYPE_LIST[2];
   const g = (col) => (G ? "#BDC3C0" : col), g2 = (col) => (G ? "#CDD2CF" : col);
   const m = g(c ? c.color : "#BDC3C0"), m2 = g2(c ? c.color2 : "#CDD2CF"), cream = G ? "#D5DAD7" : B ? m : "#FBE7B5", acc = G ? "#A9B0AC" : T.color, ink = G ? "#9AA19D" : "#2B2F2E";
@@ -761,108 +766,6 @@ function CreatureSide({ c, size = 38, walking, shade = true, flip }) {
 }
 
 
-function Person({ look, dir = "down", walking, size = 32, shade, cycle = 0.5, idle, delay = 0 }) {
-  const L = { pants: "#3C4A5E", shoes: "#2A2A30", style: "short", ...look };
-  // Every time the stride starts or changes view, start it from the right pose: legs passing (side) or both feet down
-  // (front/back). Steps are half a cycle long, so every tile boundary lands on that pose and stopping never snaps.
-  const svgRef = useRef(null);
-  React.useLayoutEffect(() => {
-    if (!walking || !svgRef.current || !svgRef.current.getAnimations) return;
-    const t = dir === "left" || dir === "right" ? cycle * 250 : 0;
-    svgRef.current.getAnimations({ subtree: true }).forEach((a) => { a.currentTime = t; });
-  }, [walking, dir, cycle]);
-  const side = dir === "left" || dir === "right", back = dir === "up", front = !side && !back;
-  const ink = "#2B2622", sleeve = L.coat || L.shirt, hx = side ? 16.6 : 16;
-  const hairBehind = () => {
-    if (L.style === "long") return front ? <path d="M9.6 8.6 Q8.6 19 10.8 22.4 H21.2 Q23.4 19 22.4 8.6 Z" fill={L.hair} /> : side ? <path d="M10.4 7.6 Q8.4 17 10.6 21.6 H15.6 V8 Z" fill={L.hair} /> : null;
-    if (L.style === "ponytail") return side ? <path d="M11 7.4 Q5.6 10.6 6.8 19.4 Q9.6 15.6 12 11.4 Z" fill={L.hair} /> : null;
-    return null;
-  };
-  const hairFront = () => {
-    if (back) return <g>
-      <path d={L.cap && L.style !== "long" ? "M9.9 7.6 Q9.6 11.4 10.9 12.7 L12.1 11.8 L13.1 13.3 L14.5 12 L16 13.5 L17.5 12 L18.9 13.3 L19.9 11.8 L21.1 12.7 Q22.4 11.4 22.1 7.6 Z" : "M9.9 9.8 Q9.6 2.2 16 2.2 Q22.4 2.2 22.1 9.8 Q22 13.6 16 14.2 Q10 13.6 9.9 9.8 Z"} fill={L.style === "bald" ? L.skin : L.hair} />
-      {L.style === "bald" && <path d="M10 10 Q10.4 13.4 16 14 Q21.6 13.4 22 10" stroke={L.hair} strokeWidth="1.6" fill="none" />}
-      {L.style === "long" && <path d="M10 10 Q9.4 18 11 22.4 H21 Q22.6 18 22 10 Z" fill={L.hair} />}
-      {L.style === "ponytail" && <path d="M15 8 Q16 4 17 8 L17.2 19.4 Q16 21.4 14.8 19.4 Z" fill={L.hair} />}
-      {L.style === "bun" && <circle cx="16" cy="3.2" r="2.8" fill={L.hair} />}
-    </g>;
-    if (L.style === "bald") return side ? <path d="M11 6.6 Q10.4 9 10.8 11.4 L12.6 10.6 Q12.2 8.4 12.8 6.4 Z" fill={L.hair} />
-      : <g fill={L.hair}><path d="M10.2 10.4 Q9.8 6.6 11.2 5.2 L11.8 10 Z" /><path d="M21.8 10.4 Q22.2 6.6 20.8 5.2 L20.2 10 Z" /></g>;
-    const top = side ? "M10.4 9.4 Q10 2.4 16.6 2.4 Q22.4 2.6 22.6 7 Q18.4 5.6 14.2 7.4 L13.2 11.2 Q11 11.2 10.4 9.4 Z"
-      : "M9.8 9.2 Q9.6 2.2 16 2.2 Q22.4 2.2 22.2 9.2 Q20.6 6 16 6.4 Q11.6 5.8 9.8 9.2 Z";
-    return <g fill={L.hair}>
-      <path d={top} />
-      {L.style === "spiky" && !L.cap && <path d={side ? "M11 4.6 L8.6 2 L12.4 3 L12.8 0.4 L15.4 2.4 L17.4 0.2 L18.6 2.6" : "M10.4 5.4 L8.6 1.6 L12.6 3.2 L13.6 0 L16 2.4 L18.4 0 L19.4 3.2 L23.4 1.6 L21.6 5.4"} />}
-      {L.style === "long" && front && <path d="M9.8 8.4 L9.4 15.2 Q10.6 12.4 11.2 8.8 Z M22.2 8.4 L22.6 15.2 Q21.4 12.4 20.8 8.8 Z" />}
-      {L.style === "bun" && <circle cx={side ? 11.6 : 16} cy={side ? 4 : 1.6} r="2.8" />}
-      {L.style === "ponytail" && front && <path d="M20.6 4 Q24.6 6 23.6 12.4 Q22.4 9 21 7.4 Z" />}
-    </g>;
-  };
-  return (
-    <svg ref={svgRef} viewBox="0 0 32 40" width={size} height={size * 1.25} aria-hidden="true" className={walking ? "hq-walking" : idle ? "hq-idle" : ""} style={{ overflow: "visible", "--cyc": `${cycle}s`, "--d": `${delay}s` }}>
-      <ellipse className="hq-shadow" cx="16" cy="38.6" rx="8" ry="2.1" fill="rgba(0,0,0,.2)" />
-      <g filter={shade ? "url(#hq-shade-sm)" : undefined}>
-      <g transform={dir === "left" ? "translate(32 0) scale(-1 1)" : undefined}>
-      <g className={side ? "" : "hq-sway"}>
-      <g className="hq-bob">
-        {hairBehind()}
-        {side ? <>
-          <g className="hq-sl-b" style={{ transformOrigin: "15.6px 26.4px" }}><rect x="13.8" y="25.6" width="3.6" height="10.6" rx="1.6" fill={L.pants} /><rect x="13.6" y="35.2" width="5.2" height="2.7" rx="1.2" fill={L.shoes} />{L.soles && <rect x="13.6" y="37.1" width="5.2" height=".95" rx=".45" fill={L.soles} />}<rect x="13.6" y="25.6" width="5.2" height="12.3" rx="1.6" fill="rgba(0,0,0,.22)" /></g>
-          {L.pack && <rect x="8" y="16.4" width="4.4" height="8.8" rx="1.8" fill={L.pack} />}
-          <g className="hq-sa-b" style={{ transformOrigin: "15.9px 17.4px" }}>{L.coat ? <><rect x="14.2" y="16.6" width="3.4" height="9.2" rx="1.6" fill={sleeve} stroke="rgba(0,0,0,.2)" strokeWidth=".5" />{L.stripe && <rect x="14.2" y="21.6" width="3.4" height="1.1" fill={L.stripe} />}</> : <><rect x="14.5" y="21" width="2.8" height="5" rx="1.3" fill={L.skin} /><rect x="14" y="16.4" width="3.8" height="5.6" rx="1.7" fill={sleeve} stroke="rgba(0,0,0,.2)" strokeWidth=".5" /></>}<circle cx="15.9" cy="26.4" r="1.65" fill={L.gloves || L.skin} /><rect x="13.8" y="16.2" width="4.2" height="12" rx="1.8" fill="rgba(0,0,0,.24)" /></g>
-          <g className="hq-sl-a" style={{ transformOrigin: "15.6px 26.4px" }}><rect x="13.8" y="25.6" width="3.6" height="10.6" rx="1.6" fill={L.pants} /><rect x="13.6" y="35.2" width="5.2" height="2.7" rx="1.2" fill={L.shoes} />{L.soles && <rect x="13.6" y="37.1" width="5.2" height=".95" rx=".45" fill={L.soles} />}</g>
-        </> : <>
-          <g className="hq-fl-a" style={{ transformOrigin: "13.5px 26px" }}><rect x="11.7" y="26" width="3.6" height="10.4" rx="1.6" fill={L.pants} /><rect x="11.2" y="35.2" width="4.6" height="2.7" rx="1.2" fill={L.shoes} />{L.soles && <rect x="11.2" y="37.1" width="4.6" height=".95" rx=".45" fill={L.soles} />}</g>
-          <g className="hq-fl-b" style={{ transformOrigin: "18.5px 26px" }}><rect x="16.7" y="26" width="3.6" height="10.4" rx="1.6" fill={L.pants} /><rect x="16.2" y="35.2" width="4.6" height="2.7" rx="1.2" fill={L.shoes} />{L.soles && <rect x="16.2" y="37.1" width="4.6" height=".95" rx=".45" fill={L.soles} />}</g>
-        </>}
-        {L.pack && back && <rect x="10.4" y="15.8" width="11.2" height="10" rx="3" fill={L.pack} />}
-        <path d="M10.3 16.4 Q16 14.2 21.7 16.4 L22.6 26.8 Q16 28.4 9.4 26.8 Z" fill={L.shirt} />
-        {L.coat && !back && <path d="M10.3 16.4 Q12 15.2 13.8 14.9 L14.2 27.6 Q11.6 27.4 9.4 26.8 Z M21.7 16.4 Q20 15.2 18.2 14.9 L17.8 27.6 Q20.4 27.4 22.6 26.8 Z" fill={L.coat} />}
-        {L.coat && back && <path d="M10.3 16.4 Q16 14.2 21.7 16.4 L22.8 28 Q16 29.4 9.2 28 Z" fill={L.coat} />}
-        {front && <path d="M13.8 15 L16 18.2 L18.2 15" fill="none" stroke="rgba(0,0,0,.2)" strokeWidth=".9" />}
-        {L.coat && L.stripe && front && <path d="M13.9 15.2 L14.2 27.4 M18.1 15.2 L17.8 27.4" stroke={L.stripe} strokeWidth=".6" />}
-        {L.coat && L.stripe && back && <rect x="9.8" y="20.6" width="12.4" height="1" fill={L.stripe} />}
-        <rect x="9.6" y="25.6" width="12.8" height="1.6" rx=".6" fill="rgba(0,0,0,.24)" />
-        {L.pack && front && <path d="M11.6 16.6 L12.8 25.6 M20.4 16.6 L19.2 25.6" stroke={L.pack} strokeWidth="1.5" />}
-        {side ? <g className="hq-sa-a" style={{ transformOrigin: "15.9px 17.4px" }}>{L.coat ? <><rect x="14.2" y="16.6" width="3.4" height="9.2" rx="1.6" fill={sleeve} stroke="rgba(0,0,0,.2)" strokeWidth=".5" />{L.stripe && <rect x="14.2" y="21.6" width="3.4" height="1.1" fill={L.stripe} />}</> : <><rect x="14.5" y="21" width="2.8" height="5" rx="1.3" fill={L.skin} /><rect x="14" y="16.4" width="3.8" height="5.6" rx="1.7" fill={sleeve} stroke="rgba(0,0,0,.2)" strokeWidth=".5" /></>}<circle cx="15.9" cy="26.4" r="1.65" fill={L.gloves || L.skin} /></g>
-          : <><g className="hq-fa-a" style={{ transformOrigin: "9.2px 16.8px" }}><rect x="7.6" y="16.4" width="3.2" height="9.4" rx="1.5" fill={sleeve} transform="rotate(6 9.2 16.4)" />{L.stripe && <rect x="7.6" y="21.6" width="3.2" height="1.1" fill={L.stripe} transform="rotate(6 9.2 16.4)" />}<circle cx="8.3" cy="26.2" r="1.6" fill={L.gloves || L.skin} /></g>
-            <g className="hq-fa-b" style={{ transformOrigin: "22.8px 16.8px" }}><rect x="21.2" y="16.4" width="3.2" height="9.4" rx="1.5" fill={sleeve} transform="rotate(-6 22.8 16.4)" />{L.stripe && <rect x="21.2" y="21.6" width="3.2" height="1.1" fill={L.stripe} transform="rotate(-6 22.8 16.4)" />}<circle cx="23.7" cy="26.2" r="1.6" fill={L.gloves || L.skin} /></g></>}
-        <rect x="14.6" y="13" width="2.8" height="3.2" fill={L.skin} />
-        <ellipse cx={hx} cy="8.8" rx="6" ry="6.4" fill={L.skin} />
-        {side && <path d="M22.2 8.6 L23.6 10.6 L22.2 11.2 Z" fill={L.skin} />}
-        {front && <><ellipse cx="10" cy="9.6" rx="1" ry="1.4" fill={L.skin} /><ellipse cx="22" cy="9.6" rx="1" ry="1.4" fill={L.skin} /></>}
-        {L.beard && !back && <path d={side ? "M13 11 Q14 15.6 19 15.2 Q22.4 14.6 22.6 11.4 Q19 13.2 15 12.6 Z" : "M10.6 10.6 Q11 15.8 16 16.2 Q21 15.8 21.4 10.6 Q19 13.6 16 13.4 Q13 13.6 10.6 10.6 Z"} fill={L.beard} />}
-        {hairFront()}
-        {front && <g>
-          <path d="M12.2 7.3 Q13.4 6.6 14.6 7.2 M17.4 7.2 Q18.6 6.6 19.8 7.3" stroke={L.style === "bald" ? "#B9B3AE" : L.hair} strokeWidth=".9" fill="none" strokeLinecap="round" />
-          <ellipse cx="13.4" cy="9.3" rx="1.25" ry="1.45" fill="#FFFFFF" /><ellipse cx="18.6" cy="9.3" rx="1.25" ry="1.45" fill="#FFFFFF" />
-          <circle cx="13.6" cy="9.5" r=".8" fill={ink} /><circle cx="18.8" cy="9.5" r=".8" fill={ink} />
-          <path d="M16 10.4 L15.5 11.8 L16.5 11.8" stroke="rgba(0,0,0,.25)" strokeWidth=".6" fill="none" />
-          {!L.beard && <path d="M14.6 13.1 Q16 14 17.4 13.1" stroke="#B5504A" strokeWidth=".8" fill="none" strokeLinecap="round" />}
-          <circle cx="11.6" cy="11.7" r=".9" fill="#F49AC1" opacity=".35" /><circle cx="20.4" cy="11.7" r=".9" fill="#F49AC1" opacity=".35" />
-        </g>}
-        {side && <g>
-          <path d="M18.6 7.1 Q19.8 6.6 21 7.1" stroke={L.style === "bald" ? "#B9B3AE" : L.hair} strokeWidth=".9" fill="none" strokeLinecap="round" />
-          <ellipse cx="19.9" cy="9.3" rx="1.05" ry="1.4" fill="#FFFFFF" /><circle cx="20.3" cy="9.5" r=".75" fill={ink} />
-          {!L.beard && <path d="M20.2 13 Q21.2 13.5 22 13" stroke="#B5504A" strokeWidth=".8" fill="none" strokeLinecap="round" />}
-        </g>}
-        {L.glasses && front && <g stroke="#3A3A44" strokeWidth=".6" fill="none"><circle cx="13.4" cy="9.4" r="2" /><circle cx="18.6" cy="9.4" r="2" /><path d="M15.4 9.4 H16.6" /></g>}
-        {L.glasses && side && <circle cx="20" cy="9.4" r="2" stroke="#3A3A44" strokeWidth=".6" fill="none" />}
-        {L.cap && L.style === "spiky" && (front ? <path d="M9.9 7.4 Q9.3 9.6 9.8 11.4 L10.5 10.2 L10.9 11.7 L11.7 9.8 L12 8 Z M22.1 7.4 Q22.7 9.6 22.2 11.4 L21.5 10.2 L21.1 11.7 L20.3 9.8 L20 8 Z" fill={L.hair} />
-          : side ? <path d="M11.4 6.6 Q9.6 8.4 10 11.6 L11 10.5 L11.1 12.4 L12.2 10.8 L12.9 12.1 L13.5 9.6 L14 7.2 Z" fill={L.hair} /> : null)}
-        {L.cap && <g><path d={side ? "M10.4 7.6 Q10.8 2 16.6 2 Q22 2.2 22.4 7 Z" : "M9.6 7.8 Q9.8 1.8 16 1.8 Q22.2 1.8 22.4 7.8 Z"} fill={L.cap} />{front && <path d="M9.4 7.4 H22.6 L23.8 9 H8.2 Z" fill={L.cap} />}{side && <path d="M21.6 6.6 H27 Q27.6 7.8 26.6 8.4 H21.6 Z" fill={L.cap} />}{L.capFront && front && <path d="M12.6 7 Q12.8 2.6 16 2.4 Q19.2 2.6 19.4 7 Z" fill={L.capFront} />}{L.capFront && side && <path d="M16.8 2.1 Q21.8 2.4 22.4 7 L17.2 7 Z" fill={L.capFront} />}
-          {L.logo && front && <g><circle cx="16" cy="4.9" r="1.45" fill={L.logo} /><path d="M15.2 4.9 H16.8" stroke="#fff" strokeWidth=".5" /></g>}{L.logo && side && <circle cx="19.8" cy="4.8" r="1.3" fill={L.logo} />}
-          {back && <rect x="13.8" y="6.2" width="4.4" height="1.1" rx=".5" fill="rgba(0,0,0,.3)" />}<path d={side ? "M12 6 H20" : "M11 6.2 H21"} stroke={L.capFront ? "rgba(0,0,0,.12)" : "rgba(255,255,255,.5)"} strokeWidth=".8" /></g>}
-        {L.hat && <g><ellipse cx={hx} cy="5.6" rx="10" ry="2.4" fill={L.hat} /><path d={`M${hx - 5.4} 5.6 Q${hx - 5} 0.2 ${hx} 0.2 Q${hx + 5} 0.2 ${hx + 5.4} 5.6 Z`} fill={L.hat} /><path d={`M${hx - 5.2} 4.4 H${hx + 5.2}`} stroke="rgba(0,0,0,.22)" strokeWidth="1.2" /></g>}
-        {L.band && !back && <rect x={side ? 10.6 : 9.8} y="5.4" width={side ? 12 : 12.4} height="1.9" rx=".9" fill={L.band} />}
-      </g>
-      </g>
-      </g>
-      </g>
-    </svg>
-  );
-}
-
 function ShaderDefs() {
   // A small lighting "shader": the shape's alpha becomes a height map, lit from the top left (diffuse + specular).
   const f = (id, blur, scale) => (
@@ -870,7 +773,7 @@ function ShaderDefs() {
       <feGaussianBlur in="SourceAlpha" stdDeviation={blur} result="b" />
       <feDiffuseLighting in="b" surfaceScale={scale} diffuseConstant="1.18" lightingColor="#FFFFFF" result="d"><feDistantLight azimuth="225" elevation="50" /></feDiffuseLighting>
       <feComposite in="SourceGraphic" in2="d" operator="arithmetic" k1="1.1" k2="0" k3="0" k4="0" result="lit" />
-      <feSpecularLighting in="b" surfaceScale={scale} specularConstant=".85" specularExponent="26" lightingColor="#FFFFFF" result="s"><feDistantLight azimuth="225" elevation="46" /></feSpecularLighting>
+      <feSpecularLighting in="b" surfaceScale={scale} specularConstant=".38" specularExponent="26" lightingColor="#FFFFFF" result="s"><feDistantLight azimuth="225" elevation="46" /></feSpecularLighting>
       <feComposite in="s" in2="SourceAlpha" operator="in" result="si" />
       <feComposite in="lit" in2="si" operator="arithmetic" k1="0" k2="1" k3=".55" k4="0" />
     </filter>
@@ -928,7 +831,6 @@ const STORY = {
 
 const JUNE_LOOK = { shirt: "#E0559A", hair: "#C0392B", skin: "#E9BE98", band: "#FFD166", style: "ponytail", pants: "#3A3F6B" };
 
-const PLAYER_LOOK = { shirt: "#1E1F26", coat: "#2F6FB5", stripe: "#FFFFFF", hair: "#2E2622", skin: "#E3AE86", cap: "#D8403A", capFront: "#FFFFFF", logo: "#2FA66B", pack: "#F2B33D", pants: "#34405A", shoes: "#D8403A", soles: "#FFFFFF", gloves: "#26272E", style: "spiky" };
 
 const atStage = (id, st) => { const l = lineOf(id); return creature(l[Math.min(l.length - 1, Math.max(l.indexOf(id), st - 1))]); };
 const MUM_LOOK = { shirt: "#E9A23B", hair: "#6B3E26", skin: "#E7B28C", style: "long", pants: "#5A4A6A" };
@@ -941,7 +843,7 @@ const JUNE_LINES = [
   [7, "Frostpeak Pass", "Remember when I wanted to beat you to all eight crests? Now I just want to keep going with you. One more battle?", "Whoever wins, we both made it up a frozen mountain. Not bad for two people who used to quit."],
 ];
 const HOME = [
-  { name: "You", look: PLAYER_LOOK, dir: "down", role: "The player", text: "You and Mum have just moved to Willowby for a fresh start after a hard year. You arrive with a box of things you meant to start \"someday\"." },
+  { name: "You", actor: "rider", dir: "down", role: "The player", text: "You and Mum have just moved to Willowby for a fresh start after a hard year. You arrive with a box of things you meant to start \"someday\"." },
   { name: "Mum", look: MUM_LOOK, dir: "down", role: "At home", text: "Works early shifts at the bakery. She keeps a sticky note on the fridge and adds a tally mark for every day you keep a habit. She never mentions the gaps." },
   { name: "Nana Rue", look: RUE_LOOK, dir: "down", role: "Next-door neighbour, 78", text: "On moving day she lays three Poké Balls on her kitchen table, her old team's little ones: Cindle, Shellby and Sprigby, and lets you choose. She trained with Keeper Aurelia long ago and stopped after her husband died; she has been walking the lantern path every evening to find her way back." },
   { name: "June", look: JUNE_LOOK, dir: "down", role: "Rival, then best friend", text: "Starts with ten habits on day one, burns out by chapter four, and comes back with one push-up a day. She always picks the starter that beats yours, and ends the story as your apprentice." },
@@ -999,7 +901,7 @@ function App() {
           <div className="grid people">
             {HOME.map((p) => (
               <article key={p.name} className="card person">
-                <div className="avatar"><Person look={p.look} dir={p.dir} size={64} shade /></div>
+                <div className="avatar">{p.actor ? <FieldActors.Sprite id={p.actor} size={64} height={80} facing={p.dir} /> : <Person look={p.look} dir={p.dir} size={64} shade />}</div>
                 <div><h3>{p.name}</h3><p className="role">{p.role}</p><p>{p.text}</p></div>
               </article>))}
           </div>
