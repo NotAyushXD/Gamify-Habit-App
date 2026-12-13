@@ -99,6 +99,9 @@ interface SessionDao {
 
 @Dao
 interface TaskDao {
+    @Query("SELECT * FROM task WHERE active = 1 OR done_day IS NOT NULL ORDER BY id")
+    fun observeForWorld(): Flow<List<Task>>
+
     /** Open tasks (any due date) and tasks done on [day]. */
     @Query("SELECT * FROM task WHERE active = 1 AND (done_day IS NULL OR done_day = :day) ORDER BY due_date, id")
     fun observeForDay(day: LocalDate): Flow<List<Task>>

@@ -66,6 +66,7 @@ const Person = (() => {
       L.band && group(null,shape("M15.3 9.1 Q21 8.4 28.8 8 L29 10 15.4 11Z",L.band,false),shape("M15.5 10 13.8 14 11.3 15.4 12.6 11.5Z",L.band)));
   }
   return function Person({look, dir="down", walking, size=32, cycle=.5, idle, delay=0, portrait=false, coaching, cueSeconds=.85}) {
+    if(typeof ValeIso!=="undefined")return h(ValeIso.Person,{look,dir,walking,size,cycle,coaching,cueSeconds,portrait});
     const L={shirt:"#7a9e92",skin:"#d69e78",hair:"#504041",pants:"#465469",shoes:"#393644",style:"short",...look};
     const side=dir==="left"||dir==="right", back=dir==="up";
     return h("svg", {width:size,height:portrait?size:size*1.25,viewBox:portrait?"8 1 29 29":"0 0 44 55","aria-hidden":true,

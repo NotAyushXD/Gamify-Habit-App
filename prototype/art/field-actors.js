@@ -40,8 +40,8 @@ const FieldActors = (() => {
   // The rider's 40-unit rig measures 127 inked pixels in its 3x standing cel.
   const worldHeight = (id, riderHeight) => riderHeight * (actors[id]?.ratio ?? .45) * (actors[id] ? 127/120 : 1);
   function cast(entity, target, wind, flight, reach) {
-    if (actors[entity.c?.id]?.signature) casts.set(entity, {
-      id: entity.c.id, facing: target.x < entity.x ? "left" : "right", elapsed: 0, wind, flight, reach,
+    if (actors[entity.c?.id]?.signature || fieldSprites.get(entity)?.model) casts.set(entity, {
+      id: entity.c.id, facing: Math.abs(target.x-entity.x)>Math.abs(target.y-entity.y) ? (target.x<entity.x?"left":"right") : (target.y<entity.y?"up":"down"), elapsed: 0, wind, flight, reach,
     });
   }
   function show(sprite, facing, distance, running, action = false, attackFrame = null) {
@@ -60,6 +60,7 @@ const FieldActors = (() => {
   function paintFrame(sprite, frame) {
     const cols = sprite.actor.cols || 20;
     if (frame === sprite.frame) return;
+    if (sprite.model) { sprite.frame=frame;ValeIso.paintSprite(sprite,frame);return; }
     sprite.frame = frame;
     sprite.el.style.backgroundPosition = (frame % cols) * 100 / (cols - 1) + "% " + Math.floor(frame / cols) * 100 / ((sprite.actor.rows || 17) - 1) + "%";
   }
@@ -68,7 +69,15 @@ const FieldActors = (() => {
   function move(entity, dt) {
     const sprite = fieldSprites.get(entity);
     if (!sprite) return;
-    const distance = Math.hypot(entity.x - sprite.x, entity.y - sprite.y);
+    const dx=entity.x-sprite.x,dy=entity.y-sprite.y,distance=Math.hypot(dx,dy);
+    if(sprite.model) {
+      let heading=sprite.heading;
+      if(entity.battleHeading!=null)heading=entity.battleHeading;
+      else if(entity.moving && distance>.001)heading=Math.round(Math.atan2(-dx,dy)*4/Math.PI);
+      else if(entity.battleReady || entity.leap || entity.cast || entity.dir!==sprite.lastDir || casts.has(entity))heading=null;
+      if(sprite.heading!==heading)sprite.frame=-1;
+      sprite.heading=heading;sprite.lastDir=entity.dir;
+    }
     sprite.x = entity.x;
     sprite.y = entity.y;
     if (dt <= 0) return;
@@ -83,9 +92,12 @@ const FieldActors = (() => {
           const extension = strikeTime < 0 ? -.035 * attack.elapsed / attack.wind :
             strikeTime < attack.flight ? Math.sin(strikeTime/attack.flight * Math.PI/2) : 1 - (strikeTime-attack.flight)/.17;
           const lift = attack.id === "kitewing" ? sprite.scale * (strikeTime<0 ? 4 * attack.elapsed/attack.wind : strikeTime<attack.flight ? 4*(1-strikeTime/attack.flight) + 3*Math.sin(Math.PI*strikeTime/attack.flight) : 0) : 0;
-          sprite.el.style.transform = `translate(${attack.reach.x * extension}px,${attack.reach.y * extension-lift}px)`;
+          const reach=sprite.model?ValeIso.project(attack.reach.x,attack.reach.y):attack.reach;
+          sprite.el.style.transform = `translate(${reach.x * extension}px,${reach.y * extension-lift}px)`;
         }
-        show(sprite, attack.facing, 0, false, false, frame);
+        if(sprite.model&&!reduced.matches) {
+          paintFrame(sprite,8*(sprite.actor.walkFrames||40)+8+directions.indexOf(attack.facing)*16+Math.round(frame*15));
+        } else show(sprite, attack.facing, 0, false, false, frame);
         return;
       }
       casts.delete(entity);
@@ -107,16 +119,19 @@ const FieldActors = (() => {
   function Sprite({id, size, height = size, artHeight, foot = height * .93, facing = "right", rest = false,
                    attack, entity, track, tileX, tileY, scene, duration = 0, running = false, className, style}) {
     const el = React.useRef(null), state = React.useRef(null);
+    const field=typeof ValeIso!=="undefined" && React.useContext(ValeIso.Context);
+    const iso=field || (id==="rider" && typeof ValeIso!=="undefined");
+    const model=React.useRef(null);
     const actor = actors[id];
     const scale = (artHeight ?? (id === "rider" ? size * 1.12 : size * .60)) / actor.standingHeight;
     const width = actor.width * scale, frameHeight = actor.height * scale;
     React.useLayoutEffect(() => {
-      const sprite = {el: el.current, actor, scale, frame: -1, phase: 0, x: entity?.x, y: entity?.y};
+      const sprite = {el: el.current, id, model:model.current, actor, scale, frame: -1, phase: 0, x: entity?.x, y: entity?.y};
       state.current = sprite;
       show(sprite, entity?.dir || entity?.face || facing, 0, false, rest);
       if (entity) fieldSprites.set(entity, sprite);
       return () => { if (entity && fieldSprites.get(entity) === sprite) fieldSprites.delete(entity); };
-    }, [id, scale, entity]);
+    }, [id, scale, entity, iso]);
     React.useLayoutEffect(() => {
       if (entity) return;
       const sprite = state.current;
@@ -175,8 +190,11 @@ const FieldActors = (() => {
     }}), React.createElement("span", {ref: el, style: {
       position: "absolute", pointerEvents: "none", width, height: frameHeight,
       left: (size - width) / 2, top: foot - actor.foot * scale,
-      backgroundImage: 'url("' + sheetUrl(actor.file) + '")', backgroundSize: (actor.cols || 20) * 100 + "% " + (actor.rows || 17) * 100 + "%", backgroundRepeat: "no-repeat",
-    }}));
+      backgroundImage: iso ? "none" : 'url("' + sheetUrl(actor.file) + '")', backgroundSize: (actor.cols || 20) * 100 + "% " + (actor.rows || 17) * 100 + "%", backgroundRepeat: "no-repeat",
+    }},iso && React.createElement("canvas",{ref:model,width:144,height:144,"data-model":id,style:{
+      position:"absolute",maxWidth:"none",width:actor.standingHeight*scale/.64,height:actor.standingHeight*scale/.64,
+      left:width/2-actor.standingHeight*scale/1.28,top:actor.foot*scale-actor.standingHeight*scale*.81/.64,
+    }})));
   }
   return {Sprite, move, cast, cancelCast: entity => casts.delete(entity), worldHeight,
     creature: id => !!actors[id] && id !== "rider", signature: id => actors[id]?.signature};

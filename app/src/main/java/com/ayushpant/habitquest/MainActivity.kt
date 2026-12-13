@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -16,6 +17,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -31,6 +33,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ayushpant.habitquest.detect.CatchUp
 import com.ayushpant.habitquest.data.HabitType
+import com.ayushpant.habitquest.ui.WorldScreen
 import com.ayushpant.habitquest.ui.EditorScreen
 import com.ayushpant.habitquest.ui.Welcome
 import com.ayushpant.habitquest.ui.WelcomeScreen
@@ -56,6 +59,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 
 private val TABS = listOf(
     Tab("today", "Today", Icons.Default.Home),
+    Tab("world", "World", Icons.Default.PlayArrow),
     Tab("history", "History", Icons.Default.DateRange),
     Tab("summary", "Summary", Icons.Default.Star),
     Tab("settings", "Settings", Icons.Default.Settings),
@@ -82,21 +86,26 @@ class MainActivity : ComponentActivity() {
                 val entry by nav.currentBackStackEntryAsState()
                 val route = entry?.destination?.route
 
+                val firstScreen = remember { if (Welcome.seen(this@MainActivity)) "today" else "welcome" }
+                fun openTab(destination: String) {
+                    if (route == destination) return
+                    if (destination == "today" && nav.popBackStack("today", inclusive = false)) return
+                    nav.navigate(destination) {
+                        popUpTo("today") { saveState = true }
+                        launchSingleTop = true
+                        restoreState = destination != "today"
+                    }
+                }
+
                 Scaffold(
                     bottomBar = {
-                        // Hidden in the editor, shown on the four main screens.
+                        // Hidden in the editor, shown on the main screens.
                         if (TABS.any { it.route == route }) {
                             NavigationBar {
                                 for (tab in TABS) {
                                     NavigationBarItem(
                                         selected = route == tab.route,
-                                        onClick = {
-                                            nav.navigate(tab.route) {
-                                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
-                                        },
+                                        onClick = { openTab(tab.route) },
                                         icon = { Icon(tab.icon, contentDescription = null) },
                                         label = { Text(tab.label) },
                                     )
@@ -108,7 +117,7 @@ class MainActivity : ComponentActivity() {
                     NavHost(
                         navController = nav,
                         // First open: the welcome tour, then Today.
-                        startDestination = if (Welcome.seen(this@MainActivity)) "today" else "welcome",
+                        startDestination = firstScreen,
                         modifier = Modifier.padding(inner).consumeWindowInsets(inner),
                     ) {
                         composable("today") {
@@ -118,9 +127,16 @@ class MainActivity : ComponentActivity() {
                                 onAdd = { kind -> nav.navigate(if (kind == ItemKind.TASK) "task/0" else "habit/0") },
                                 onEditHabit = { id -> nav.navigate("habit/$id") },
                                 onEditTask = { id -> nav.navigate("task/$id") },
+                                onWorld = { openTab("world") },
                                 onCollection = { nav.navigate("collection") },
                                 onRewards = { nav.navigate("rewards") },
                             )
+                        }
+                        composable("world") {
+                            WorldScreen(app.database, onNavigate = { destination ->
+                                if (TABS.any { it.route == destination }) openTab(destination)
+                                else nav.navigate(destination) { launchSingleTop = true }
+                            }, onExit = { if (!nav.popBackStack()) nav.navigate("today") })
                         }
                         composable("history") {
                             val vm: HistoryViewModel = viewModel(factory = viewModelFactory { initializer { HistoryViewModel(repo) } })

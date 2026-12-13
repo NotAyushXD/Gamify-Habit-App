@@ -1,7 +1,13 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8">
+<script>
+try {
+  const mode = localStorage.getItem("habit-quest:appearance");
+  if (mode === "light" || mode === "dark") document.documentElement.dataset.theme = mode;
+} catch {}
+</script><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Habit Quest Characters</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville&family=Figtree:wght@400;500;600;700;800&display=swap">
 <style>
 /* VOICE: warm, storybook, a trainer's field guide. IDEA: the in-game creatures and people, shown large, with their story.
    PICTURE: the three starters on light pads in the opening band. COLOUR: deep teal night ground, white cards, each type's own colour as the accent.
@@ -95,11 +101,13 @@ h3{margin:0;font-size:18px;font-weight:800;line-height:1.25}
 
 @media (max-width:720px){.hero-in{grid-template-columns:1fr}.hero-art{height:200px;max-width:380px;margin:0 auto;width:100%}.p1{left:32%;top:20px}.p2{top:74px}.p3{top:74px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-</style></head><body>
+</style><link rel="stylesheet" href="art/journey-ui.css"></head><body class="character-atlas">
 <div id="root"><p style="padding:40px 16px;text-align:center;font:16px Figtree,system-ui,sans-serif">Loading the characters…</p></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="vendor/babel.min.js"></script>
+<script src="art/vale-chapters.js"></script>
+<script src="art/isometric.js"></script>
 <script src="art/field-actors.js"></script>
 <script src="art/vale-people.js"></script>
 <script type="text/babel" data-presets="react">
@@ -782,61 +790,60 @@ function ShaderDefs() {
 }
 
 const GYMS = [
-  { id: "c1", n: 1, region: "willowby", name: "Stone Dojo", dim: "ROCK", leader: "Coach Bram", cid: "geodon", crest: "Stone Crest", roof: "#A8884E", power: 12, energy: 90,
-    look: { shirt: "#E0705A", hair: "#3A2A22", skin: "#E7B28C", band: "#FFD166", style: "short", pants: "#4A3A30" }, req: { kind: "done", n: 3 }, lesson: "Show up",
-    hello: "I unlock this gate at six every morning. My knee ended my racing days, but turning up never stopped. Let's see if you turn up too!", win: "Ha! Same time tomorrow? That's the whole secret.",
+  { id: "c1", n: 1, region: "willowby", name: "Stone Dojo", dim: "ROCK", leader: "Coach Bram", cid: "geodon", crest: "Stone Crest", roof: "#A8884E", power: 9, energy: 62,
+    look: { shirt: "#E0705A", hair: "#3A2A22", skin: "#E7B28C", band: "#FFD166", style: "short", pants: "#4A3A30" }, lesson: "Show up",
+    hello: "I unlock this gate at six every morning. My knee ended my racing days, but turning up never stopped. Let's see if you turn up too!", win: "Ha! There’s the mark your shoes made in the chalk. I’ll leave it for the next time you come by.",
     students: [["Lifter Jo", "pebbit"], ["Runner Kai", "cragg"]] },
-  { id: "c2", n: 2, region: "willowby", name: "Spark Dojo", dim: "ELECTRIC", leader: "Sage Lio", cid: "lumicoil", crest: "Spark Crest", roof: "#E0A812", power: 15, energy: 100,
-    look: { shirt: "#6F6DDF", hair: "#D9D4CC", skin: "#C98E68", style: "bald", beard: "#D9D4CC", pants: "#2E2E3A" }, req: { kind: "streak", n: 3 }, lesson: "Come back tomorrow",
+  { id: "c2", n: 2, region: "willowby", name: "Spark Dojo", dim: "ELECTRIC", leader: "Sage Lio", cid: "lumicoil", crest: "Spark Crest", roof: "#E0A812", power: 10, energy: 65,
+    look: { shirt: "#6F6DDF", hair: "#D9D4CC", skin: "#C98E68", style: "bald", beard: "#D9D4CC", pants: "#2E2E3A" }, lesson: "Find your rhythm",
     hello: "Forty years I've lit these lanterns. One night I forgot, and two children got lost. I came back the next night, and every night since. Show me you come back.", win: "The path doesn't need a perfect lamplighter. It needs one who returns. Well done.",
     students: [["Reader Pim", "zappip"], ["Chess Nell", "amperoo"]] },
-  { id: "c3", n: 3, region: "willowby", name: "Bloom Dojo", dim: "GRASS", leader: "Elder Fen", cid: "petalynx", crest: "Bloom Crest", roof: "#4FAE55", power: 18, energy: 110,
-    look: { shirt: "#D9962A", hair: "#F2F0EA", skin: "#F0C9A6", style: "bun", pants: "#5A6B3A" }, req: { kind: "perfect", n: 1, days: 7 }, lesson: "Finish the whole day",
-    hello: "I once ran the whole harvest alone and fell ill from it. Now I plan small days and finish them. Have you had one whole day this week?", win: "A small day, finished gently. That's real strength.",
+  { id: "c3", n: 3, region: "willowby", name: "Bloom Dojo", dim: "GRASS", leader: "Elder Fen", cid: "petalynx", crest: "Bloom Crest", roof: "#4FAE55", power: 12, energy: 68,
+    look: { shirt: "#D9962A", hair: "#F2F0EA", skin: "#F0C9A6", style: "bun", face: "elder", pants: "#5A6B3A" }, lesson: "Plan a small day",
+    hello: "I once ran the whole harvest alone and fell ill from it. Now I plan small days and finish them. Care for a cup before we begin?", win: "A small day, finished gently. That's real strength.",
     students: [["Gardener Lu", "mossle"], ["Singer Bo", "sprigby"]] },
-  { id: "c4", n: 4, region: "coast", name: "Harbor Gym", dim: "WATER", leader: "Captain Maris", cid: "tidefin", crest: "Wave Crest", roof: "#3D8FE0", power: 21, energy: 120,
-    look: { shirt: "#2F86C9", hair: "#1F1B18", skin: "#8D5A3B", hat: "#F3F3F3", style: "short", pants: "#F3F3F3", shoes: "#1F3A5A" }, req: { kind: "rate", r: 0.6, days: 7 }, lesson: "Most days, not just good days",
+  { id: "c4", n: 4, region: "coast", name: "Harbor Gym", dim: "WATER", leader: "Captain Maris", cid: "tidefin", crest: "Wave Crest", roof: "#3D8FE0", power: 13, energy: 72,
+    look: { shirt: "#2F86C9", hair: "#1F1B18", skin: "#8D5A3B", hat: "#F3F3F3", style: "short", pants: "#F3F3F3", shoes: "#1F3A5A" }, lesson: "Begin again",
     hello: "A storm took my ferry. I rebuilt her plank by plank, most days, not every day. The sea cares about your usual, not your best. Ready?", win: "Steady as the tide. Welcome aboard, friend.",
     students: [["Sailor Ren", "shellby"], ["Diver Ama", "puddlin"]] },
-  { id: "c5", n: 5, region: "ridge", name: "Forge Gym", dim: "FIRE", leader: "Smith Dara", cid: "kilnox", crest: "Forge Crest", roof: "#E0603A", power: 24, energy: 130,
-    look: { shirt: "#7A4A2E", hair: "#C0392B", skin: "#E3AE86", band: "#FFB347", style: "ponytail", coat: "#5A3A28", pants: "#3A2A22" }, req: { kind: "streak", n: 7 }, lesson: "A full week",
-    hello: "This was my father's hammer. His rule: seven days at the anvil before you touch a blade. Have you kept your seven?", win: "Forged true. Dad would have liked you.",
-    students: [["Miner Tor", "flarecub"], ["Climber Vee", "cindle"]] },
-  { id: "c6", n: 6, region: "woods", name: "Grove Gym", dim: "BUG", leader: "Ranger Ilo", cid: "silkwing", crest: "Grove Crest", roof: "#8FAF2A", power: 27, energy: 140,
-    look: { shirt: "#4E8F4A", hair: "#5A3A22", skin: "#C98E68", hat: "#7A5A3A", style: "short", pack: "#7A5A3A", pants: "#4A4A3A" }, req: { kind: "perfect", n: 3, days: 14 }, lesson: "Whole days, again and again",
+  { id: "c5", n: 5, region: "ridge", name: "Forge Gym", dim: "FIRE", leader: "Smith Dara", cid: "kilnox", crest: "Forge Crest", roof: "#E0603A", power: 15, energy: 76,
+    look: { shirt: "#7A4A2E", hair: "#C0392B", skin: "#E3AE86", band: "#FFB347", style: "ponytail", coat: "#5A3A28", pants: "#3A2A22" }, lesson: "One small repair",
+    hello: "This was my father's hammer. He showed me one small repair at a time. Shall we see what you and your partner have learned?", win: "Forged true. Dad would have liked you.",
+    students: [["Miner Tor", "pebbit"], ["Climber Vee", "zappip"]] },
+  { id: "c6", n: 6, region: "woods", name: "Grove Gym", dim: "BUG", leader: "Ranger Ilo", cid: "silkwing", crest: "Grove Crest", roof: "#8FAF2A", power: 16, energy: 80,
+    look: { shirt: "#4E8F4A", hair: "#5A3A22", skin: "#C98E68", hat: "#7A5A3A", style: "short", pack: "#7A5A3A", pants: "#4A4A3A" }, lesson: "Notice a little more",
     hello: "…Eleven years. One page every dawn. (Ilo shows you a worn notebook, then nods at the court.)", win: "…Good. You'd make a fine ranger.",
-    students: [["Forager Mei", "beetlebop"], ["Poet Ash", "glimmet"]] },
-  { id: "c7", n: 7, region: "frost", name: "Frost Gym", dim: "ICE", leader: "Master Rhea", cid: "glacia", crest: "Frost Crest", roof: "#4FBCD0", power: 30, energy: 150,
-    look: { shirt: "#DCEBF7", hair: "#2B2F3A", skin: "#F0C9A6", band: "#7FA9D6", style: "long", coat: "#7FA9D6", pants: "#3A4A6A" }, req: { kind: "rate", r: 0.75, days: 14 }, lesson: "Two steady weeks",
-    hello: "I quit every resolution by February for twenty years. Then I climbed this pass every day for two weeks. Show me your two weeks.", win: "Ice-clear. You didn't flinch. Neither did I, in the end.",
-    students: [["Skier Lars", "frostlet"], ["Monk Tashi", "snowdrowse"]] },
-  { id: "c8", n: 8, region: "summit", name: "Summit Gym", dim: "FLYING", leader: "Keeper Aurelia", cid: "gustfeather", crest: "Summit Crest", roof: "#8C9BE8", power: 33, energy: 160,
-    look: { shirt: "#8E6BC9", hair: "#F2F0EA", skin: "#E9BE98", band: "#FFD166", style: "long", coat: "#5E4A9A", pants: "#3A2E5A" }, req: { kind: "both", streak: 14, r: 0.8, days: 30 }, lesson: "Become the person who does it",
+    students: [["Forager Mei", "mossle"], ["Poet Ash", "amperoo"]] },
+  { id: "c7", n: 7, region: "frost", name: "Frost Gym", dim: "ICE", leader: "Master Rhea", cid: "glacia", crest: "Frost Crest", roof: "#4FBCD0", power: 18, energy: 85,
+    look: { shirt: "#DCEBF7", hair: "#2B2F3A", skin: "#F0C9A6", band: "#7FA9D6", style: "long", coat: "#7FA9D6", pants: "#3A4A6A" }, lesson: "Keep someone company",
+    hello: "I quit every resolution by February for twenty years. Then I climbed this pass every day for two weeks. I’m glad you kept coming back.", win: "Ice-clear. You didn't flinch. Neither did I, in the end.",
+    students: [["Skier Lars", "frostlet"], ["Monk Tashi", "shellby"]] },
+  { id: "c8", n: 8, region: "summit", name: "Summit Gym", dim: "FLYING", leader: "Keeper Aurelia", cid: "gustfeather", crest: "Summit Crest", roof: "#8C9BE8", power: 20, energy: 90,
+    look: { shirt: "#8E6BC9", hair: "#F2F0EA", skin: "#E9BE98", band: "#FFD166", style: "long", coat: "#5E4A9A", pants: "#3A2E5A" }, lesson: "Become the person who does it",
     hello: "So Rue sent you. I've kept her seat for twenty years. Before we talk about her, show me the person your habits made.", win: "There you are. Welcome, Keeper. Now… is that Rue I hear on the path?",
-    students: [["Ace Juno", "kitewing"], ["Ace Theo", "breezlet"]] },
+    students: [["Ace Juno", "cragg"], ["Ace Theo", "kitewing"]] },
 ];
 
 const STORY = {
   prologue: "Moving day. Boxes everywhere, and Mum can't find the kettle. A knock: Nana Rue from next door. \"Come over, dear. I kept something for you.\" On her kitchen table sit three Poké Balls. \"My old team's little ones. Pick one, keep a few small promises together, and you'll both grow. Eight Keepers live in this Vale. I knew them all, once.\"",
-  1: "Dawn at the town track. Coach Bram is already there, limping a little as he unlocks the gate. June says she's done ten habits today. Bram just smiles: \"Winning stopped. Turning up didn't.\" Finish 3 habits and he'll battle you.",
-  2: "Dusk on Lantern Path. June is sitting on a fence: she missed two days and feels like a fraud. Sage Lio lights the lanterns one by one. \"The path doesn't need a perfect lamplighter.\" Keep one habit going 3 days in a row.",
-  3: "June got to Hilltop Meadow first, and she looks exhausted. Elder Fen pours tea and shows you the ledger from the year she collapsed. \"Plan a smaller day. Then finish it.\" Have one perfect day this week.",
-  4: "June isn't here. Mum shows you her text: \"Broke my streak. What's the point.\" Captain Maris walks you round her rebuilt ferry and points to the planks she added on bad weeks. Do 60% of your plans over a week.",
-  5: "Smoke over Ember Ridge, and June is back, with one tiny habit: one push-up a day. Smith Dara shows you her late father's hammer and his seven-day rule. Keep a habit going 7 days in a row.",
-  6: "Ranger Ilo barely speaks. He hands you eleven years of notebooks, one page per dawn. That night, under the falling stars, June admits she was scared of failing in front of you. Have 3 perfect days in two weeks.",
-  7: "A snowstorm traps everyone in the Rest House. Master Rhea passes round cocoa and confesses twenty Februaries of giving up. June wants one more friendly battle. Do 75% of your plans for 14 days.",
-  8: "At the top, Keeper Aurelia's first question is \"How is Rue?\" She shows you an empty seat she has kept for twenty years. Bring a 14-day streak and a month at 80%, and show her who you've become.",
-  end: "Footsteps on the path: Nana Rue, out of breath after months of evening walks. She and Aurelia hold each other for a long moment. Aurelia names you the Vale's ninth Keeper: \"Start again as many times as it takes.\" June becomes your apprentice, and Mum's fridge note is full of tally marks, gaps and all. The Vale keeps going: the Keeper's Hall, the Battle Tower and daily quests are open.",
+  1: "Dawn at the town track. Coach Bram is already there, limping a little as he unlocks the gate. June says she's done ten habits today. Bram just smiles: \"Winning stopped. Turning up didn't.\" Start with one habit of your own. Bram chalks a practice circle for your first check-in. Two students are already warming up.",
+  2: "Dusk on Lantern Path. June is sitting on a fence: she missed two days and feels like a fraud. Sage Lio lights the lanterns one by one. \"The path doesn't need a perfect lamplighter.\" June spots a cracked lantern. On your next check-in days she’ll send word about its repair.",
+  3: "June got to Hilltop Meadow first, and she looks exhausted. Elder Fen pours tea and shows you the ledger from the year she collapsed. \"Plan a smaller day. Then finish it.\" June is setting up Meadow Camp on the north trail beside the Bloom Dojo.",
+  4: "June isn't here. Mum shows you her text: \"Broke my streak. What's the point.\" Captain Maris walks you round her rebuilt ferry and points to the planks she added on bad weeks. There’s one part still missing. Maris promises to write when she finds it.",
+  5: "Smoke over Ember Ridge, and June is back, with one tiny habit: one push-up a day. Smith Dara shows you her late father's hammer and the first hinge he taught her to mend. June has picked a small repair for her first lesson.",
+  6: "Ranger Ilo barely speaks. He hands you eleven years of notebooks, one page per dawn. That night, under the falling stars, June admits she was scared of failing in front of you. Ilo leaves a blank page for her.",
+  7: "The storm has passed. At the Rest House, the visitor tells you how Rhea kept the cocoa warm and admitted she used to quit every February. June is waiting up the pass for one more friendly battle. Rhea asks her to watch for a lost mitten.",
+  8: "At the top, Keeper Aurelia's first question is \"How is Rue?\" She shows you an empty seat she has kept for twenty years. Down in Willowby, Mum is packing a flask for someone’s walk.",
 };
 
-const JUNE_LOOK = { shirt: "#E0559A", hair: "#C0392B", skin: "#E9BE98", band: "#FFD166", style: "ponytail", pants: "#3A3F6B" };
+const JUNE_LOOK = { shirt: "#E0559A", hair: "#C0392B", skin: "#E9BE98", band: "#FFD166", style: "ponytail", face: "rival", pants: "#3A3F6B" };
 
 
 const atStage = (id, st) => { const l = lineOf(id); return creature(l[Math.min(l.length - 1, Math.max(l.indexOf(id), st - 1))]); };
 const MUM_LOOK = { shirt: "#E9A23B", hair: "#6B3E26", skin: "#E7B28C", style: "long", pants: "#5A4A6A" };
-const RUE_LOOK = { shirt: "#B9A7E8", hair: "#E8E6E1", skin: "#E9BE98", style: "bun", glasses: true, coat: "#7A6AA8", pants: "#5A5568" };
+const RUE_LOOK = { shirt: "#B9A7E8", hair: "#E8E6E1", skin: "#E9BE98", style: "bun", face: "elder", glasses: true, coat: "#7A6AA8", pants: "#5A5568" };
 const REGIONS = ["Willowby Town", "Lantern Path", "Hilltop Meadow", "Mistral Coast", "Ember Ridge", "Starfall Woods", "Frostpeak Pass", "The Summit"];
-const GOALS = ["Finish 3 habits", "Keep a 3-day streak", "1 perfect day in 7", "60% of plans over 7 days", "Keep a 7-day streak", "3 perfect days in 14", "75% of plans over 14 days", "14-day streak and 80% over 30 days"];
+const GOALS = GYMS.map(g => valeHabitGoal(g.n));
 const JUNE_LINES = [
   [2, "Lantern Path", "Okay, I missed two days. Big deal. Battle me so I can feel like a winner again?", "…Thanks. I needed to laugh. See you on the path tomorrow?"],
   [5, "Ember Ridge", "One push-up a day. That's my whole plan now. Tiny, but I haven't missed one. Want to see how strong that's made us?", "Still tiny. Still going. Next time I'm winning!"],
@@ -846,10 +853,9 @@ const HOME = [
   { name: "You", actor: "rider", dir: "down", role: "The player", text: "You and Mum have just moved to Willowby for a fresh start after a hard year. You arrive with a box of things you meant to start \"someday\"." },
   { name: "Mum", look: MUM_LOOK, dir: "down", role: "At home", text: "Works early shifts at the bakery. She keeps a sticky note on the fridge and adds a tally mark for every day you keep a habit. She never mentions the gaps." },
   { name: "Nana Rue", look: RUE_LOOK, dir: "down", role: "Next-door neighbour, 78", text: "On moving day she lays three Poké Balls on her kitchen table, her old team's little ones: Cindle, Shellby and Sprigby, and lets you choose. She trained with Keeper Aurelia long ago and stopped after her husband died; she has been walking the lantern path every evening to find her way back." },
-  { name: "June", look: JUNE_LOOK, dir: "down", role: "Rival, then best friend", text: "Starts with ten habits on day one, burns out by chapter four, and comes back with one push-up a day. She always picks the starter that beats yours, and ends the story as your apprentice." },
+  { name: "June", look: JUNE_LOOK, dir: "down", role: "Rival, then best friend", text: "Starts with ten habits on day one, burns out by chapter four, and comes back with one push-up a day. She always picks the starter that beats yours, and asks for rematches along the way." },
 ];
 const POSTGAME = [
-  ["Daily quests", "Three small goals each day, built from your own habits, for Poké Balls and coins. Open from day one."],
   ["Keeper's Hall", "After the eighth crest, all eight Keepers offer weekly rematches at full strength, scaled to your streak. Beat all eight in a week for a ribbon."],
   ["Battle Tower", "One floor a day, each harder than the last. Your best floor is your record."],
 ];
@@ -857,6 +863,7 @@ const Stat = ({ k }) => { const t = dimOf(k); return <span className="chip" styl
 
 const Powers = ({ c }) => {
   const sp = speciesOf(c.id), t = dimOf(c.dim);
+  const lesson = ValePracticeMoves[lineOf(c.id)[0]];
   return (
     <div className="powers">
       <div className="pw-two">
@@ -868,6 +875,7 @@ const Powers = ({ c }) => {
       <div className="pw-row"><span className="pw-l">Weak to</span>{weakTo(c.dim).map((x) => <span key={x.key} className="tchip bad">{x.emoji} {x.label}</span>)}</div>
       <p className="pw-note"><b>Best at:</b> {sp.good}<br /><b>Watch out:</b> {sp.flaw}</p>
       <p className="meta"><b>Moves:</b> {[0, 1, 2].map((i) => moveName(c, i)).join(" · ")}</p>
+      {lesson && <p className="meta"><b>Bram’s lesson · {lesson}</b><br/>Your first scheduled check-in unlocks a strike that hits every type for neutral damage.</p>}
     </div>
   );
 };
@@ -878,12 +886,15 @@ function App() {
   return (
     <div>
       <ShaderDefs />
+      <header className="vale-masthead"><a href="habit-quest.html#world" className="vale-wordmark"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.8 5.6-5.6 2.8 2.8-5.6Z"/></svg></span>Habit Quest</a>
+        <nav aria-label="Habit Quest pages"><a href="habit-quest.html#world">Game</a>
+          <a href="habit-quest-characters.html" aria-current="page">Field guide</a></nav></header>
       <header className="hero">
         <div className="wrap hero-in">
           <div className="hero-text">
-            <p className="kicker">Habit Quest · prototype</p>
+            <p className="kicker">Character field guide</p>
             <h1>The Eight Keepers of the Vale</h1>
-            <p className="lead">Everyone you meet on the journey, all 35 creatures and their evolutions as they look in the game, and the story from moving day to the Summit. Every crest is earned with real habits.</p>
+            <p className="lead">Everyone you meet on the journey, all {DEX.length} creatures and their evolutions as they look in the game, and the story from moving day to the Summit. Every crest is earned with real habits.</p>
             <nav className="jump" aria-label="Sections"><a href="#people">People</a><a href="#keepers">Keepers</a><a href="#creatures">Creatures</a><a href="#types">Type chart</a><a href="#story">Story</a></nav>
           </div>
           <div className="hero-art" aria-hidden="true">
@@ -914,10 +925,11 @@ function App() {
 
         <section id="keepers">
           <h2>The eight Keepers</h2>
-          <p className="sub">Each Keeper runs a gym of one type, and each lesson comes from something that went wrong in their own life. Two gym trainers stand in front of every leader.</p>
+          <p className="sub">Each Keeper specializes in one type, and each lesson comes from something that went wrong in their own life. Two students stand before each Keeper. From Ember Ridge onward, they train partners from their local trails.</p>
           <div className="grid keepers">
             {GYMS.map((g) => (
               <article key={g.id} className="card keeper" style={{ "--c": g.roof }}>
+                <img className="keeper-landscape" src={ValeChapters[g.n].view} alt="" loading="lazy"/>
                 <div className="keeper-top">
                   <div className="avatar small"><Person look={g.look} size={52} shade /></div>
                   <div className="ktitle"><p className="role">Chapter {g.n} · {REGIONS[g.n - 1]}</p><h3>{g.leader}</h3><p className="gym">{g.name} · {g.crest}</p></div>
@@ -926,13 +938,13 @@ function App() {
                 <div className="chips"><Stat k={g.dim} /><span className="chip plain">Lesson: {g.lesson}</span></div>
                 <p className="q">"{g.hello}"</p>
                 <p className="after">When you win: "{g.win}"</p>
-                <p className="meta"><b>To challenge:</b> {GOALS[g.n - 1]} · <b>Leader's creature:</b> {atStage(g.cid, 3).name} · <b>Gym trainers:</b> {g.students.map(([n, c]) => `${n} (${atStage(c, g.n === 1 ? 1 : 2).name})`).join(", ")}</p>
+                <p className="meta"><b>To challenge:</b> {GOALS[g.n - 1]} · <b>Leader's creature:</b> {atStage(g.cid, 3).name} · <b>Gym trainers:</b> {g.students.map(([n, c]) => `${n} (${atStage(c, g.n === 1 ? 1 : 2).name} · ${dimOf(creature(c).dim).label})`).join(", ")}</p>
               </article>))}
           </div>
         </section>
 
         <section id="creatures">
-          <h2>The 35 creatures</h2>
+          <h2>Creatures</h2>
           <p className="sub">Each one has its own signature move, ability, stats, and strengths and weaknesses that change how it battles. In the spirit of the very first games: a fire lizard, a water turtle and a seed toad to start, an electric mouse, little brown birds, a caterpillar that becomes a butterfly. Evolved forms are creatures of their own: your companion evolves as your bond grows (30 sessions, then 100). Names and art are our own.</p>
           <div className="filters" role="tablist" aria-label="Filter by type">
             <button type="button" role="tab" aria-selected={filter === "ALL"} className={filter === "ALL" ? "on" : ""} onClick={() => setFilter("ALL")}>All {DEX.length}</button>
@@ -974,8 +986,9 @@ function App() {
                 <p>{STORY[g.n]}</p>
                 <p className="goal">Habit goal: {GOALS[g.n - 1]} · Lesson: {g.lesson}</p>
               </li>))}
-            <li className="beat ending"><p className="role">Ending · Day 100</p><p>{STORY.end}</p></li>
+            <li className="beat ending"><p className="role">Ending · After the eighth crest</p><p>Win the Summit Crest to hear Aurelia’s answer. Afterward you can revisit the ending at the Keepers’ Monument or in the World story menu.</p></li>
           </ol>
+          <p>Each scheduled check-in day in your current chapter delivers one field letter on Today. Open earlier letters there at any time. The eighth crest opens two more challenges.</p>
           <h3 className="h3">After the story</h3>
           <div className="grid three">{POSTGAME.map(([t, d]) => <article key={t} className="card"><h3>{t}</h3><p>{d}</p></article>)}</div>
         </section>

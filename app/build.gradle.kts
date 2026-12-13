@@ -12,8 +12,8 @@ android {
         applicationId = "com.ayushpant.habitquest"
         minSdk = 29 // Android 10 (spec section 4)
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.16.0"
+        versionCode = 19
+        versionName = "0.17.0"
     }
 
     // Release key for APKs shared with friends. The key and passwords live outside the project,
@@ -48,6 +48,18 @@ android {
         buildConfig = true // gives BuildConfig.VERSION_NAME for the Settings screen
     }
 }
+
+// Package the same campaign the browser runs, including its offline runtime and artwork.
+val campaignAssets = layout.buildDirectory.dir("generated/campaignAssets").get().asFile
+val stageCampaign by tasks.registering(Sync::class) {
+    from(rootProject.file("prototype")) {
+        include("habit-quest.html", "habit-quest-characters.html", "art/**", "vendor/**")
+        into("vale")
+    }
+    into(campaignAssets)
+}
+android.sourceSets.getByName("main").assets.srcDir(campaignAssets)
+tasks.named("preBuild") { dependsOn(stageCampaign) }
 
 ksp {
     // Room writes the database schema here. Commit it: it is how migrations are checked.

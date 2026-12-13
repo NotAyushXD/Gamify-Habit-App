@@ -1,0 +1,386 @@
+// Run with Playwright installed: node tests/campaign-regression.cjs [path/to/habit-quest.html]
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+
+const file = process.argv[2] || path.join(__dirname, "../habit-quest.html");
+const url = pathToFileURL(path.resolve(file)).href;
+const key = "habit-quest:campaign:v1";
+const crests = Array.from({length:8}, (_, i) => "c"+(i+1));
+const chapters = ["prologue", ...crests.map(c => "ch"+c.slice(1))];
+
+async function run() {
+  const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || "chromium"});
+  const context = await browser.newContext({offline:true, reducedMotion:"reduce", viewport:{width:1050,height:900}});
+  const page = await context.newPage();
+  page.setDefaultTimeout(9000);
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  const button = name => page.getByRole("button",{name,exact:true});
+  const dialog = page.locator(".route-dialog");
+  const read = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
+  const interact = () => page.locator(".trail-talk").click();
+  const close = () => dialog.locator("footer button").last().click();
+  const map = id => page.locator('.trail-scenery [data-iso-world="'+id+'"]');
+  const nextTile = (x,y) => page.waitForFunction(([x,y])=>{
+    const actor = document.querySelector('.trail-scenery [data-actor="rider"]');
+    if (!actor) return false;
+    const matrix = new DOMMatrixReadOnly(actor.parentElement.parentElement.style.transform);
+    return Math.round(matrix.e/32) === x && Math.round((matrix.f+26.4)/32) === y;
+  },[x,y]);
+  async function walk(direction,x,y) {
+    await page.keyboard.down(direction);
+    try { await nextTile(x,y); } finally { await page.keyboard.up(direction); }
+    await page.waitForTimeout(430);
+  }
+  try {
+    await page.goto(url);
+    await page.getByRole("heading",{name:"Welcome to Habit Quest"}).waitFor();
+    const lessons = await page.evaluate(() => STARTERS.flatMap(starter => lineOf(starter).map(id => {
+      const c = creature(id), attacker = {c,power:12};
+      const taught = lfMoves(c,true), strike = taught.find(m => m.neutral), signature = taught[2];
+      const resisted = Object.keys(LF_TYPEMOVE).find(dim => matchup(c.dim,dim) < 0);
+      const damage = (move,dim,weather="sun") => lfDmg(move,"normal",attacker,{c:{...c,dim},power:12},false,weather,1);
+      return {starter, move:strike.name, locked:lfMoves(c,false).every(m => !m.neutral),
+        even:damage(signature,c.dim)*signature.acc > damage(strike,c.dim)*strike.acc,
+        fallback:damage(strike,resisted)*strike.acc > damage(signature,resisted)*signature.acc,
+        neutral:damage(strike,resisted,"rain") === damage(strike,c.dim)};
+    })));
+    assert.equal(lessons.length,9);
+    for (const entry of lessons) {
+      assert.equal(entry.move,{cindle:"Shoulder Feint",shellby:"Shell Bump",sprigby:"Rootbound Ram"}[entry.starter]);
+      assert.ok(entry.locked && entry.even && entry.fallback && entry.neutral,JSON.stringify(entry));
+    }
+    console.log("Every starter and evolution has a neutral fallback and a stronger signature in an even matchup");
+
+    const training = await page.evaluate(() => STARTERS.flatMap(starter => lineOf(starter).map(id => {
+      const c = creature(id), before = lfMoves(c,true,11), after = lfMoves(c,true,12), equipped = lfMoves(c,true,12,true);
+      return [starter, before[2].acc, after[2].acc, equipped[1].effect, equipped.length === after.length,
+        equipped[1].power < after[1].power && before[1].name === after[1].name && equipped[5].neutral];
+    })));
+    for (const [starter, ...values] of training) {
+      assert.deepEqual(values,[88,93,{sprigby:"snare",cindle:"haste",shellby:"guard"}[starter],true,true]);
+    }
+    console.log("Power 12 mastery and the three Grove techniques passed for every starter evolution");
+
+    const room = await page.evaluate(() => {
+      const d = realToday(), db = emptyDb(d);
+      const h = {id:1,name:"Walk",daysMask:127,mask:2,active:true,created:d-200,ws:480,we:540,type:"MANUAL"};
+      const session = {id:2,habitId:1,day:d,start:500,status:"CONFIRMED",source:"MANUAL"};
+      const source = {habits:[h],sessions:[session,{...session,id:7,day:d-1}],tasks:[]};
+      db.companion = "sprigby"; db.journeyDay = d;
+      const first = projectTracker(db,source,d);
+      const refreshed = projectTracker({...first,companion:"shellby"},{...source,habits:[{...h,daysMask:0}]},d);
+      const undone = projectTracker(refreshed,{...source,sessions:[]},d);
+      return [first.sessions.length, refreshed.sessions[0].comp, refreshed.sessions[0].scheduled,
+        refreshed.habits[0].days.some(Boolean), undone.sessions.length, first.habits[0].created === d];
+    });
+    assert.deepEqual(room,[1,"sprigby",true,false,0,true]);
+    console.log("Native check-ins respect the journey start, companion assignment, schedule edits, and undo");
+
+    const lateDojos = await page.evaluate(() => GYMS.slice(4).map(gym => {
+      const students = MAPS["gym-"+gym.id].npcs.filter(n => n.kind === "TRAINER");
+      return {
+        students:students.map(n => [n.name,n.cid]),
+        local:students.every(n => MAPS[gym.region].wild.includes(n.cid)),
+        grassOpening:students.some(n => matchup("GRASS",creature(n.cid).dim) > 0)
+      };
+    }));
+    for (const dojo of lateDojos) {
+      assert.equal(dojo.students.length,2);
+      assert.ok(dojo.local && dojo.grassOpening,JSON.stringify(dojo));
+    }
+    assert.deepEqual(await page.evaluate(() => GYMS.map(g => ValeFieldNotes[g.n].length)),[1,2,2,2,3,3,3,4]);
+
+    for(let i=0;i<4;i++) await button("Next").click();
+    await button("Look around first").click();
+    assert.equal(await page.getByText("Daily quests",{exact:true}).count(),0);
+    await button("World").click();
+    await button("Go next door").waitFor();
+    const initial = await read();
+    for (const field of ["habits","tasks","sessions","spars","owned"]) assert.deepEqual(initial.db[field],[]);
+    assert.equal(initial.db.firstEggStart,0);
+    assert.equal(initial.db.world.hp,100);
+    assert.deepEqual(initial.db.world.badges,[]);
+    assert.equal(initial.db.world.startingSteps,0);
+    await button("Go next door").click();
+    await button("Shellby").click();
+    await button("Choose Shellby").click();
+    await button("Set out together").click();
+    await button("Add my first habit").click();
+    await page.getByRole("button",{name:/Drink water$/}).click();
+    await button("Add habit").click();
+    await button("World").click();
+    async function bramGoal() {
+      await button("Journey menu").click();
+      await page.getByRole("menuitem",{name:"Story",exact:true}).click();
+      const line = await dialog.innerText();
+      await close();
+      return line;
+    }
+    assert.match(await bramGoal(),/0 of 1 check-in day/);
+    await button("Today").click();
+    await page.locator(".device-tools summary").click();
+    for (let i=0;i<3;i++) {
+      if (i) await button("Next day").evaluate(el=>el.click());
+      await button("Mark Drink water done").click();
+      if (i === 0) {
+        await page.getByText(/Bram’s lesson · Shell Bump/).waitFor();
+        await page.getByText("Finish Drink water",{exact:true}).waitFor();
+        assert.equal(await page.getByText(/do 2 habits before noon/i).count(),0);
+        await page.getByText("All checked in for today.",{exact:true}).waitFor();
+      }
+    }
+    await page.locator(".device-tools summary").click();
+    await button("World").click();
+    assert.match(await bramGoal(),/1 of 1 check-in day/);
+    console.log("One habit qualified for Stone, with additional pre-crest days held out of Spark");
+    await page.waitForTimeout(350);
+    const baseline = await read();
+    async function checkpoint(id,x,y,dir,badges,options={},expected=id,seed=baseline) {
+      const save = structuredClone(seed);
+      save.db.owned.push({id:"sprigby",day:save.now.day});
+      Object.assign(save.db.world,{map:id,x,y,dir,badges,seen:chapters},options);
+      save.tab = "world";
+      await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[key,save]);
+      await page.reload();
+      await map(expected).waitFor();
+      await page.waitForTimeout(540);
+    }
+
+    async function loadToday(save) {
+      await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[key,save]);
+      await page.reload();
+      await button("Today").waitFor();
+    }
+    const pupil = structuredClone(baseline);
+    pupil.tab = "companion";
+    pupil.db.companion = "sprigby";
+    pupil.db.owned.push({id:"sprigby",day:pupil.now.day});
+    await loadToday(pupil);
+    assert.equal(await button("Teach Vine Snare").count(),0);
+    pupil.db.world.badges = crests.slice(0,6);
+    await loadToday(pupil);
+    await button("Teach Vine Snare").click();
+    await button("Restore Leaf Blades").waitFor();
+    await page.reload();
+    await button("Restore Leaf Blades").waitFor();
+    assert.ok(!(await read()).db.owned.find(o => o.id === "shellby").keeperMove);
+    await button("Restore Leaf Blades").click();
+    await button("Teach Vine Snare").waitFor();
+    console.log("Grove teaching unlocks by crest, survives reload, and restores only the selected partner’s slot");
+
+    const legacy = structuredClone(baseline);
+    const d = legacy.now.day;
+    delete legacy.db.world.crestDays;
+    legacy.db.world.badges = ["c1"];
+    legacy.db.world.beaten = {"dojo:c1":d};
+    legacy.db.spars = [{kind:"LEADER",result:"WON",day:d-2,coins:20},{kind:"LEADER",result:"WON",day:d,coins:0}];
+    for (const session of legacy.db.sessions) delete session.scheduled;
+    legacy.tab = "today";
+    await loadToday(legacy);
+    await page.getByText(/Meet both students at the Spark Dojo/).waitFor();
+    assert.equal((await read()).db.world.crestDays.c1,d-2);
+    assert.ok((await read()).db.sessions.every(s => s.scheduled === true));
+    const partial = structuredClone(legacy);
+    partial.db.sessions[1].scheduled=false;
+    partial.db.habits.push({...partial.db.habits[0],id:202,name:"Read a page",created:d,deleted:d+1});
+    partial.db.sessions.push({...partial.db.sessions[2],id:7109,habitId:202});
+    await loadToday(partial);
+    await page.getByText(/Spark Dojo · 1 of 2 check-in days/).waitFor();
+    await page.getByText(/Field post · Lantern Path/).waitFor();
+    await page.getByText(/Earlier letters \(1\)/).click();
+    await page.getByText(/Bram draws a circle/).waitFor();
+    const returning = structuredClone(partial);
+    returning.tab = "world";
+    returning.calendarDay--;
+    await loadToday(returning);
+    await button("Mark Drink water done").waitFor();
+    const rest = structuredClone(returning);
+    rest.db.habits[0].days.fill(false);
+    rest.db.habits[0].days[(new Date((d+2)*86400000).getUTCDay()+6)%7] = true;
+    await loadToday(rest);
+    await map("willowby").waitFor();
+    await button("Today").click();
+    await page.getByText(/^Rest day.*Drink water/).waitFor();
+    await page.getByText(/Next scheduled habit/).waitFor();
+    assert.equal(await page.getByText("Daily quests",{exact:true}).count(),0);
+    console.log("First-win dates migrated, duplicate and unscheduled days excluded, letters retained and returning tab matched schedule");
+
+    const emptyHistory = structuredClone(baseline);
+    emptyHistory.db.habits = [];
+    emptyHistory.db.sessions = [];
+    for (const [i,crest] of crests.entries()) {
+      const room = "gym-"+crest;
+      const beaten = {[crest+"-s0"]:baseline.now.day,[crest+"-s1"]:baseline.now.day};
+      await checkpoint(room,5,2,"up",crests.slice(0,i),{beaten},room,emptyHistory);
+      await interact();
+      assert.match(await dialog.innerText(),/Come back when/);
+      assert.equal(await button("Challenge").count(),0);
+    }
+    const weekly = structuredClone(baseline), habit = weekly.db.habits[0], last = weekly.now.day-1;
+    const weekday = (new Date(last*86400000).getUTCDay()+6)%7;
+    habit.days = habit.days.map((_,day)=>day === weekday);
+    habit.created = last-14;
+    weekly.db.sessions = weekly.db.sessions.map((session,i)=>({...session,day:last-14+i*7}));
+    const beaten = {"c2-s0":last,"c2-s1":last};
+    weekly.db.world.crestDays={c1:last-14};
+    await checkpoint("gym-c2",7,10,"down",["c1"],{beaten},"gym-c2",weekly);
+    await interact();
+    assert.match(await dialog.innerText(),/2 of 2 check-in days/);
+    await checkpoint("gym-c2",5,2,"up",["c1"],{beaten},"gym-c2",weekly);
+    await interact();
+    await button("Challenge").waitFor();
+    console.log("Eight Keepers required habit history; two new weekly check-ins qualified for the Spark challenge");
+
+    const grassParty = structuredClone(baseline);
+    grassParty.db.companion = "sprigby";
+    for (const [x,y,dir,expected] of [[4,8,"left","Rock partner · Grass moves are strong here"],[6,5,"right","Flying partner · Grass moves are resisted"]]) {
+      await checkpoint("gym-c8",x,y,dir,crests.slice(0,7),{},"gym-c8",grassParty);
+      await interact();
+      assert.ok((await dialog.innerText()).includes(expected));
+    }
+    console.log("The Summit students previewed both Grass matchups for the active partner");
+
+    const regions = ["coast","ridge","woods","frost","summit"];
+    for (const [i,id] of regions.entries()) {
+      const previous = crests.slice(0,3+i), earned=crests.slice(0,4+i);
+      await checkpoint(id,9,4,"up",previous);
+      await interact();
+      assert.match(await dialog.innerText(),/Crest gate/);
+      await close();
+      await walk("ArrowLeft",7,4);
+      await page.keyboard.press("ArrowUp");
+      await page.waitForTimeout(440);
+      await nextTile(7,4);
+      await checkpoint(id,12,4,"up",previous);
+      await page.keyboard.press("ArrowUp");
+      await page.waitForTimeout(440);
+      await nextTile(12,4);
+      // Old versions allowed a save behind this fence.
+      await checkpoint(id,9,1,"up",previous);
+      await nextTile(9,4);
+
+      await checkpoint(id,9,4,"up",earned,{seen:[...chapters,"end"]});
+      await walk("ArrowUp",9,3);
+      if (id==="summit") {
+        await interact();
+        assert.match(await dialog.innerText(),/ninth Keeper/);
+      } else {
+        await walk("ArrowUp",9,1);
+        await page.keyboard.press("ArrowUp");
+        await map(regions[i+1]).waitFor();
+      }
+    }
+    await checkpoint("summit",8,2,"right",crests.slice(0,3),{},"coast");
+    assert.deepEqual((await read()).db.world.badges,crests.slice(0,3));
+    console.log("Five fences, legal crossings, monument and stranded legacy saves passed");
+
+    const four=crests.slice(0,4), throughHarbor=chapters.slice(0,5);
+    await checkpoint("gym-c4",5,11,"down",four,{seen:throughHarbor});
+    assert.equal(await dialog.count(),0);
+    await page.keyboard.press("ArrowDown");
+    await map("coast").waitFor();
+    await page.waitForTimeout(640);
+    assert.equal(await dialog.count(),0);
+    await walk("ArrowRight",9,8);
+    await walk("ArrowUp",9,1);
+    await page.keyboard.press("ArrowUp");
+    await page.getByRole("dialog",{name:/Chapter 5/}).waitFor();
+    assert.ok(!(await read()).db.world.seen.includes("ch5"));
+    await page.reload();
+    await page.getByRole("dialog",{name:/Chapter 5/}).waitFor();
+    await close();
+    await page.reload();
+    await map("ridge").waitFor();
+    await page.waitForTimeout(600);
+    assert.equal(await dialog.count(),0);
+    assert.ok((await read()).db.world.seen.includes("ch5"));
+    console.log("Chapter introduced on arrival, restored until read, then dismissed across reload");
+
+    for (const [room,x,y] of [["rest-willowby",5,3],["home-willowby",1,2]]) {
+      await checkpoint(room,x,y,"up",[],{hp:100,fieldHealth:{sprigby:18}});
+      await interact();
+      assert.match(await dialog.innerText(),/whole party|Everyone wakes/);
+      await close();
+      await button("Journey menu").click();
+      await page.getByRole("menuitem",{name:"Party",exact:true}).click();
+      await page.getByRole("button",{name:/Sprigby/}).click();
+      await page.locator('.trail-resources [aria-label="Sprigby energy 100 of 100"]').waitFor();
+    }
+    await checkpoint("gym-c8",4,8,"left",crests.slice(0,7),{hp:18,fieldHealth:{sprigby:0}});
+    await interact();
+    await button("Battle!").click();
+    await page.locator(".focus-field .move-grid button").first().waitFor();
+    const playTurns = await page.evaluate(() => setInterval(() => {
+      [...document.querySelectorAll(".focus-field .move-grid button:enabled")].find(b=>b.textContent.includes("Guard Up"))?.click();
+    }, 250));
+    try { await map("rest-summit").waitFor({timeout:90000}); }
+    finally { await page.evaluate(timer => clearInterval(timer),playTurns); }
+    await dialog.waitFor();
+    assert.match(await dialog.innerText(),/whole party/);
+    await page.reload();
+    await map("rest-summit").waitFor();
+    assert.equal((await read()).db.world.hp,100);
+    await button("Journey menu").click();
+    await page.getByRole("menuitem",{name:"Party",exact:true}).click();
+    await page.getByRole("button",{name:/Sprigby/}).click();
+    await page.locator('.trail-resources [aria-label="Sprigby energy 100 of 100"]').waitFor();
+    for (const [id,x,y,n,mesh,label] of [
+      ["coast",2,12,3,"ferry","Inspect ferry"],["ridge",6,10,4,"forge","Inspect forge"],
+      ["woods",4,10,5,"ranger-log","Read ranger log"],["frost",3,17,6,"cairn","Inspect cairn"]
+    ]) {
+      await checkpoint(id,x,y,"left",crests.slice(0,n));
+      assert.equal(await page.locator(".trail-talk").innerText(),label);
+      assert.ok(await map(id).locator('[data-mesh="'+mesh+'"][data-route-target]').count());
+      await interact();
+      assert.doesNotMatch(await dialog.innerText(),/Boulder|Old tree|frog hops/);
+    }
+    await checkpoint("rest-frost",6,5,"right",crests.slice(0,6));
+    await interact(); assert.match(await dialog.innerText(),/Rhea.*cocoa/);
+    await checkpoint("willowby",3,28,"up",crests,{seen:[...chapters,"end"]});
+    await interact(); assert.match(await dialog.innerText(),/seat of your own/);
+    await checkpoint("ridge",10,4,"right",crests,{seen:[...chapters,"end"]});
+    await interact(); assert.match(await dialog.innerText(),/taught me, Keeper/);
+    await page.goto(new URL("habit-quest-characters.html",url).href);
+    await page.locator(".beat.ending").waitFor({state:"attached"});
+    assert.deepEqual(await page.evaluate(() => GYMS.slice(4).map(g => g.students)),lateDojos.map(g => g.students));
+    assert.match(await page.locator(".beat.ending").innerText(),/After the eighth crest/);
+    assert.doesNotMatch(await page.locator(".beat.ending").innerText(),/ninth Keeper|Day 100/);
+    console.log("Party healing, defeat recovery, landmarks, regional dialogue, postgame and offline guide passed");
+
+    const fresh = await browser.newContext({offline:true});
+    const tracker = await fresh.newPage();
+    tracker.on("pageerror",e=>errors.push(e.message));
+    await tracker.goto(url);
+    await tracker.getByRole("button",{name:"Page 5"}).click();
+    await tracker.getByRole("button",{name:"Add my first habit",exact:true}).click();
+    await tracker.getByRole("button",{name:/Drink water$/}).click();
+    await tracker.getByRole("button",{name:"Add habit",exact:true}).click();
+    await tracker.locator(".device-tools summary").click();
+    for (let i=0;i<10;i++) {
+      if (i) await tracker.getByRole("button",{name:"Next day",exact:true}).evaluate(el=>el.click());
+      await tracker.getByRole("button",{name:"Mark Drink water done"}).evaluate(el=>el.click());
+      if (i === 0) {
+        await tracker.getByText("All checked in for today.",{exact:true}).waitFor();
+        await tracker.getByText(/Next scheduled habit/).waitFor();
+      }
+    }
+    await tracker.locator(".device-tools summary").click();
+    await tracker.getByRole("button",{name:"Companidex",exact:true}).click();
+    await tracker.getByText(/An egg is ready/).waitFor();
+    await tracker.getByRole("button",{name:"Go to World",exact:true}).click();
+    for (const name of ["Go next door","Shellby","Choose Shellby","Set out together"])
+      await tracker.getByRole("button",{name,exact:true}).click();
+    await tracker.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).db.owned.length>1,key);
+    await tracker.reload();
+    const party = (await tracker.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)).db;
+    assert.equal(party.companion,"shellby");
+    assert.equal(party.owned.length,party.eggsResolved+1);
+    await fresh.close();
+    assert.deepEqual(errors,[]);
+    console.log("Habits logged before choosing a starter still hatched an earned egg and survived reload");
+  } finally { await browser.close(); }
+}
+run().catch(error => { console.error(error); process.exitCode=1; });

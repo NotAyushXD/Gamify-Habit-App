@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 
 /** Brand colours, also used directly where a fixed meaning is needed. */
 object Brand {
-    val Teal = Color(0xFF0F8B6F)       // primary: progress, "done"
+    val Teal = Color(0xFF0C745C)       // primary: progress, "done"
     val TealDark = Color(0xFF5FD6B5)
     val Amber = Color(0xFFF2A922)      // streaks, celebrations
     val Coral = Color(0xFFE5624F)      // late / missed (used sparingly, never shaming)
@@ -39,9 +39,9 @@ private val Light = lightColorScheme(
     tertiaryContainer = Color(0xFFE3E2FF),
     error = Color(0xFFC6402E),
     errorContainer = Color(0xFFFFDAD4),
-    background = Color(0xFFF5F7F6),
+    background = Color(0xFFF1F5F1),
     onBackground = Brand.Ink,
-    surface = Color(0xFFF5F7F6),
+    surface = Color(0xFFF1F5F1),
     onSurface = Brand.Ink,
     surfaceVariant = Color(0xFFE3E8E6),
     onSurfaceVariant = Color(0xFF59615E),
