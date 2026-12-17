@@ -77,6 +77,7 @@ fun SettingsScreen(
     onPermissionsChanged: () -> Unit = {},
     onShowWelcome: () -> Unit = {},
     onGuide: () -> Unit = {},
+    backup: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -140,6 +141,7 @@ fun SettingsScreen(
                 }
             }
 
+            backup()
             Section("Permissions") {
                 PermissionRow(
                     title = "Display over other apps",

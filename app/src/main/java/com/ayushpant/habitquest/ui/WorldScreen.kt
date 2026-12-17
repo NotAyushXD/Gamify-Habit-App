@@ -3,6 +3,7 @@ package com.ayushpant.habitquest.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import android.webkit.JavascriptInterface
 import android.webkit.MimeTypeMap
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -23,6 +24,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ayushpant.habitquest.data.AppDatabase
+import com.ayushpant.habitquest.data.CampaignStore
+import com.ayushpant.habitquest.data.JournalEntry
 import com.ayushpant.habitquest.data.Habit
 import com.ayushpant.habitquest.data.Session
 import com.ayushpant.habitquest.data.Task
@@ -41,7 +44,7 @@ private const val ORIGIN = "https://appassets.androidplatform.net"
 private const val GAME = "$ORIGIN/vale/habit-quest.html"
 private const val ATLAS = "$ORIGIN/vale/habit-quest-characters.html"
 private val destinations = mapOf(
-    "today" to "today", "history" to "history", "habit" to "habit/0",
+    "today" to "today", "journal" to "journal", "history" to "history", "habit" to "habit/0",
     "task" to "task/0", "settings" to "settings", "zones" to "zones",
 )
 
@@ -52,8 +55,11 @@ private fun <T> List<T>.rows(convert: (T) -> JSONObject) = JSONArray().apply {
     for (row in this@rows) put(convert(row))
 }
 
-internal fun worldSnapshot(habits: List<Habit>, sessions: List<Session>, tasks: List<Task>) =
+internal fun worldSnapshot(habits: List<Habit>, sessions: List<Session>, tasks: List<Task>, journal: List<JournalEntry>) =
     JSONObject().apply {
+        put("journal", JSONObject().apply {
+            journal.forEach { put(it.day.toEpochDay().toString(), JSONObject().put("score", it.score ?: 0).put("note", it.note)) }
+        })
         put("habits", habits.rows { h ->
             JSONObject().put("id", h.id).put("name", h.name).put("type", h.type.name)
                 .put("created", h.createdDate.toEpochDay()).put("active", h.active)
@@ -72,6 +78,16 @@ internal fun worldSnapshot(habits: List<Habit>, sessions: List<Session>, tasks: 
                 .put("doneMin", t.doneAt?.let(::minute))
         })
     }.toString()
+
+// Android calls these two synchronous methods on its private WebView bridge thread.
+private class WorldPersistence(private val store: CampaignStore) {
+    @JavascriptInterface fun open(): String {
+        val save = store.open()
+        return JSONObject().put("revision", save.revision).put("payload", save.payload).toString()
+    }
+
+    @JavascriptInterface fun save(revision: String, payload: String): Boolean = store.write(revision, payload)
+}
 
 private class CampaignClient(
     private val context: Context,
@@ -120,7 +136,8 @@ private class CampaignClient(
                     "css" -> "text/css"
                     else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
                 }
-                return WebResourceResponse(mime, null, context.assets.open(path.drop(1)))
+                val headers = mapOf("Content-Security-Policy" to "frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'")
+                return WebResourceResponse(mime, null, 200, "OK", headers, context.assets.open(path.drop(1)))
             } catch (_: IOException) { /* Return a local 404 for missing assets. */ }
         }
         return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(byteArrayOf()))
@@ -136,7 +153,7 @@ fun WorldScreen(db: AppDatabase, onNavigate: (String) -> Unit, onExit: () -> Uni
     val data by remember(db) {
         combine(db.habits().observeAll(),
             db.sessions().observeConfirmedBetween(LocalDate.of(1970, 1, 1), LocalDate.of(9999, 12, 31)),
-            db.tasks().observeForWorld(), ::worldSnapshot).flowOn(Dispatchers.Default)
+            db.tasks().observeForWorld(), db.journal().observeAll(), ::worldSnapshot).flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(initialValue = null)
     val view = remember(context, client) {
         WebView(context).apply {
@@ -145,6 +162,7 @@ fun WorldScreen(db: AppDatabase, onNavigate: (String) -> Unit, onExit: () -> Uni
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.blockNetworkLoads = true
+            addJavascriptInterface(WorldPersistence(CampaignStore(db)), "ValeCampaign")
             webViewClient = client
             loadUrl("$GAME#world")
         }

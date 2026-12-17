@@ -447,19 +447,21 @@ class Converters {
 }
 
 @Database(
-    version = 10,
+    version = 11,
     entities = [
         Habit::class, Session::class, Streak::class, DayBonus::class, SignalLog::class, AppState::class, Task::class,
         Settings::class, ReminderLog::class, HabitSkip::class, Promise::class, Zone::class,
         CoinLedger::class, CoinCredit::class, Egg::class, OwnedCreature::class, BondEvent::class,
-        PersonalReward::class, RewardRedemption::class, Spar::class,
+        PersonalReward::class, RewardRedemption::class, Spar::class, JournalEntry::class, CampaignSave::class,
     ],
     // Room compares the schema files in app/schemas and writes each migration itself (new tables only).
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11)],
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
+    abstract fun journal(): JournalDao
+    abstract fun campaign(): CampaignDao
     abstract fun habits(): HabitDao
     abstract fun sessions(): SessionDao
     abstract fun streaks(): StreakDao

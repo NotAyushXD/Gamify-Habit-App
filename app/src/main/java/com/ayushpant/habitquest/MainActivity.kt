@@ -33,6 +33,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ayushpant.habitquest.detect.CatchUp
 import com.ayushpant.habitquest.data.HabitType
+import com.ayushpant.habitquest.ui.campaignReady
+import com.ayushpant.habitquest.ui.ProgressBackupSection
+import com.ayushpant.habitquest.ui.JournalScreen
 import com.ayushpant.habitquest.ui.WorldScreen
 import com.ayushpant.habitquest.ui.EditorScreen
 import com.ayushpant.habitquest.ui.Welcome
@@ -60,7 +63,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val TABS = listOf(
     Tab("today", "Today", Icons.Default.Home),
     Tab("world", "World", Icons.Default.PlayArrow),
-    Tab("history", "History", Icons.Default.DateRange),
+    Tab("journal", "Journal", Icons.Default.DateRange),
     Tab("summary", "Summary", Icons.Default.Star),
     Tab("settings", "Settings", Icons.Default.Settings),
 )
@@ -82,6 +85,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             HabitQuestTheme {
+                if (!campaignReady(app.database, app::rescheduleReminders)) return@HabitQuestTheme
                 val nav = rememberNavController()
                 val entry by nav.currentBackStackEntryAsState()
                 val route = entry?.destination?.route
@@ -138,6 +142,7 @@ class MainActivity : ComponentActivity() {
                                 else nav.navigate(destination) { launchSingleTop = true }
                             }, onExit = { if (!nav.popBackStack()) nav.navigate("today") })
                         }
+                        composable("journal") { JournalScreen(app.database.journal(), onHistory = { nav.navigate("history") }) }
                         composable("history") {
                             val vm: HistoryViewModel = viewModel(factory = viewModelFactory { initializer { HistoryViewModel(repo) } })
                             HistoryScreen(vm)
@@ -174,6 +179,7 @@ class MainActivity : ComponentActivity() {
                         composable("settings") {
                             SettingsScreen(
                                 app.reminders,
+                                backup = { ProgressBackupSection(app.database, app::rescheduleReminders) },
                                 onLinkHabit = { id, type -> nav.navigate("habit/$id?type=${type.name}") },
                                 onZones = { nav.navigate("zones") },
                                 onPermissionsChanged = { app.rescheduleReminders() },

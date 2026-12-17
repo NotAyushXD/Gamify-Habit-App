@@ -5153,14 +5153,15 @@ function PopupCard({ p, D, db, now, act, onClose }) {
 const TABS = [["today", "Today", I.Sun], ["journal", "Journal", I.BookOpen], ["world", "World", I.Map], ["companion", "Companidex", I.Sprout]];
 
 const CAMPAIGN_KEY = "habit-quest:campaign:v1";
-function readCampaign() {
+function readCampaign(raw, tracker) {
   try {
-    const save = JSON.parse(localStorage.getItem(CAMPAIGN_KEY));
+    const save = JSON.parse(raw === undefined ? localStorage.getItem(CAMPAIGN_KEY) : raw);
     if (save?.version !== 1 || !Number.isInteger(save.now?.day) || !Number.isInteger(save.now?.min)) return null;
     const defaults = emptyDb(save.now.day), data = save.db;
     if (!data?.world || !Object.keys(defaults).every(k => !Array.isArray(defaults[k]) || (data[k] === undefined || Array.isArray(data[k])))) return null;
-    const db = {...defaults, firstEggStart:CFG.eggFirstStart, ...data, settings:{...defaults.settings,...data.settings}, perms:{...defaults.perms,...data.perms}, world:{...defaults.world,startingSteps:WCFG.stepsStart,...data.world}};
+    let db = {...defaults, firstEggStart:CFG.eggFirstStart, ...data, settings:{...defaults.settings,...data.settings}, perms:{...defaults.perms,...data.perms}, world:{...defaults.world,startingSteps:WCFG.stepsStart,...data.world}};
     if (!Array.isArray(db.world.badges) || !Array.isArray(db.world.seen) || !db.world.beaten) return null;
+    if (tracker) db = projectTracker({...db,...save.credits},tracker,realToday());
     // Freeze the planned status on import so a later schedule edit cannot erase earned field notes.
     const plans = new Map(db.habits.map(h => [h.id,h]));
     db.sessions = db.sessions.map(session => {
@@ -5241,7 +5242,7 @@ function JourneyOverview({ db, D, onPlay, inWorld, chapter, venue }) {
 }
 
 const ANDROID_WORLD = location.origin === "https://appassets.androidplatform.net";
-const WORLD_TABS = [["world", "Explore", I.Map], ["companion", "Companidex", I.Sprout], ["post", "Field post", I.BookOpen]];
+const WORLD_TABS = [["world", "Explore", I.Map], ["companion", "Companidex", I.Sprout], ["post", "Field post", I.BookOpen], ["journal", "Journal", I.BookOpen]];
 const nativeClock = () => { const d = new Date(); return {day:realToday(),min:d.getHours()*60+d.getMinutes()}; };
 
 // Room owns the tracker. Keep campaign-only data and the companion that earned each check-in.
@@ -5265,14 +5266,17 @@ function projectTracker(db, incoming, day) {
     return {...t, deleted:!t.active, comp:t.doneDay == null ? null :
       old?.doneDay === t.doneDay ? old.comp : companionOn(t.doneDay)};
   });
-  return {...db, habits, sessions, tasks};
+  return {...db, habits, sessions, tasks, journal:incoming.journal || {}};
 }
 
-function App() {
-  const [saved] = useState(readCampaign);
+function App({saved, roomRevision}) {
   const [now, setNow] = useState(() => ANDROID_WORLD ? nativeClock() : saved?.now || { day: realToday(), min: 490 });
-  const [db, setDb] = useState(() => saved?.db || emptyDb(realToday()));
-  const [trackerReady, setTrackerReady] = useState(!ANDROID_WORLD);
+  const [db, setDb] = useState(() => {
+    if (saved) return saved.db;
+    const day = realToday(), fresh = emptyDb(day);
+    return ANDROID_WORLD ? projectTracker(fresh, window.habitQuestSnapshot, day) : fresh;
+  });
+  const [trackerReady, setTrackerReady] = useState(!ANDROID_WORLD || !!window.habitQuestSnapshot);
   useEffect(() => {
     if (!ANDROID_WORLD) return;
     function sizePlayfield() {
@@ -5326,10 +5330,13 @@ function App() {
     const save = state.snapshot;
     const data = state.position && state.position.map === save.db.world.map ? {...save.db,world:{...save.db.world,...state.position}} : save.db;
     try {
-      localStorage.setItem(CAMPAIGN_KEY, JSON.stringify({...save,db:data}));
+      const payload = JSON.stringify({...save,db:data});
+      if (ANDROID_WORLD) {
+        if (!window.ValeCampaign.save(roomRevision,payload)) throw Error("Inactive World");
+      } else localStorage.setItem(CAMPAIGN_KEY,payload);
       state.dirty = false;
     } catch {
-      if (!state.failed) setToastMsg({m:"Browser storage is unavailable. Progress will last for this visit.",id:Date.now()});
+      if (!state.failed) setToastMsg({m:ANDROID_WORLD ? "Could not save. Reopen World to load your last checkpoint." : "Browser storage is unavailable. Progress will last for this visit.",id:Date.now()});
       state.failed = true;
     }
   }
@@ -5370,7 +5377,7 @@ function App() {
 
   function openNative(route, params = {}) {
     if (!ANDROID_WORLD) return false;
-    const page = {today:"today", journal:"history", progress:"history", settings:"settings", zones:"zones",
+    const page = {today:"today", journal:"journal", progress:"history", settings:"settings", zones:"zones",
       editor:params.kind === "TASK" ? "task" : "habit"}[route];
     if (!page) return false;
     location.assign("/native/" + page);
@@ -5433,7 +5440,9 @@ function App() {
       const chapter=chapterAt(MAPS[position.map],position.y);
       if(chapter!==routeChapter)setRouteChapter(chapter);
       state.position = position; state.dirty = true;
-      clearTimeout(state.timer); state.timer = setTimeout(flushSave,240);
+      clearTimeout(state.timer);
+      if (ANDROID_WORLD) flushSave();
+      else state.timer = setTimeout(flushSave,240);
     },
     saveWorld: (p) => upd((x) => campaignRevision.current === revision ? { ...x, world: { ...x.world, ...p } } : x),
     markSeen: (k) => upd((x) => ({ ...x, world: { ...x.world, seen: [...new Set([...(x.world.seen || []), k])] } })),
@@ -8283,5 +8292,18 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
 }
 
 ValeIso.setPalette(CREATURES);
-ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+const root = ReactDOM.createRoot(document.getElementById("root"));
+function startCampaign() {
+  if (!ANDROID_WORLD) { root.render(<App saved={readCampaign()}/>); return; }
+  if (!window.habitQuestSnapshot) { window.addEventListener("habitquest-data",startCampaign,{once:true}); return; }
+  try {
+    const state = JSON.parse(window.ValeCampaign.open());
+    const saved = state.payload ? readCampaign(state.payload,window.habitQuestSnapshot) : null;
+    if (state.payload && !saved) throw Error("Unreadable campaign");
+    root.render(<App saved={saved} roomRevision={state.revision}/>);
+  } catch {
+    root.render(<p role="alert">Your journey could not be loaded. Reopen World to try again.</p>);
+  }
+}
+startCampaign();
 </script>

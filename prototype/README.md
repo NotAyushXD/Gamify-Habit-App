@@ -55,7 +55,8 @@ Old meadow bookmarks open the World tab of the campaign.
 - Each Keeper can be challenged only once that chapter's habit goal is met; crest gates between regions open with the previous crest.
 - Original creatures only; no fainting, no shaming. Undo takes back the coins it earned.
 
-## Porting order (suggested)
+## Android persistence
 
-1. Journal: one new table for the daily score and note; the squares reuse "add a missed session" and "remove a session".
-2. World and battles.
+World opens the native Journal for daily happiness scores and notes. Android stores the campaign and tracker together in Room. Use **Settings → Progress backup** to save or restore them together. The standalone browser edition keeps its own local save.
+
+See the [Android installation and upgrade guide](../README.md) for the APK and v0.17 migration.

@@ -252,4 +252,17 @@ class MigrationTest {
             db.close()
         }
     }
+    @Test
+    fun `version 10 to 11 preserves habits and opens writable journal and campaign tables`() = runBlocking {
+        createDatabaseAtVersion(10).use {
+            it.execSQL("INSERT INTO app_state (`key`,value) VALUES ('existing','kept')")
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName).allowMainThreadQueries().build()
+        try {
+            assertEquals("kept", db.appState().get("existing"))
+            db.journal().save(JournalEntry(LocalDate.of(2026, 12, 13), 3, ""))
+            CampaignStore(db).migrateLegacy(null)
+            assertTrue(db.campaign().get() != null)
+        } finally { db.close() }
+    }
 }
