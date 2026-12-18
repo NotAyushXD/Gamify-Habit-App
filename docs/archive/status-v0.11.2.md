@@ -4,7 +4,7 @@ Nov 10, 2026 · @Ayush Pant · App version 0.11.2
 
 ## 1. About this document
 
-This document describes two things: the original plan for Habit Quest, and the app as it is now built. The original plan is in "Habit Quest v1 Specification (ASD-STE100).md". This document shows what is done, what is changed from the plan, and what is not yet built.
+This document describes two things: the original plan for Habit Quest, and the app as it is now built. The original plan is in the [Habit Quest v1 specification](../specification.md). This document shows what is done, what is changed from the plan, and what is not yet built.
 
 This document uses the rules of ASD-STE100 Simplified Technical English:
 

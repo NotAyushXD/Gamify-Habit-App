@@ -1,6 +1,6 @@
 # Habit Quest — working rules for Claude Code
 
-The full spec is `Habit Quest v1 Specification (ASD-STE100).md` (the "spec"). Read it at the start of each step. This file summarises the rules that must never be broken, plus decisions made after the spec was written.
+Read the [Habit Quest v1 specification](docs/specification.md) at the start of each step. This file summarises the rules that must never be broken, plus decisions made after the spec was written.
 
 ## The developer
 
@@ -73,7 +73,7 @@ Strong in Python, new to Kotlin and Android. Explain Android/Kotlin concepts sim
 
 ## Decisions made after the spec (Step 5)
 
-The full plan is `Habit Quest Step 5 Plan (ASD-STE100).md`; the build prompt's rules R1–R14 apply (no reward without a user action, coins only go down when spent, no shaming, original creatures only, no accounts).
+See the [Step 5 plan](docs/plans/step-5.md). The build prompt's rules R1–R14 apply (no reward without a user action, coins only go down when spent, no shaming, original creatures only, no accounts).
 
 | Topic | Decision |
 | --- | --- |

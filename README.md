@@ -18,3 +18,9 @@ Android requires matching signing certificates for an in-place update. A compati
 2. Connect the phone to a trusted computer using USB debugging. The computer needs Android platform-tools (`adb` on PATH) and Node.js 22.13 or later. Authorize the phone when prompted.
 3. From this repository run `node tools/export-v017.mjs habit-quest-backup.json`. Wait for **Backup saved**, then copy the JSON to the phone's Downloads or another private folder. The tool reads the old debug app and reopens it after export.
 4. Once you have the file, uninstall the old app, install v0.18.0, and restore the JSON in **Settings → Progress backup**. Open Today and World to confirm your habit and partner are back.
+
+## Project documents
+
+- [Habit Quest v1 specification](docs/specification.md)
+- [Step 5 plan](docs/plans/step-5.md)
+- [Archived status report for v0.11.2](docs/archive/status-v0.11.2.md)
