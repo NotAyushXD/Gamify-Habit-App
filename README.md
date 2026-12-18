@@ -1,6 +1,8 @@
 # Habit Quest for Android
 
-[Download the v0.18.0 Android APK](downloads/habit-quest-v0.18.0.apk?raw=true). Open the downloaded file on your Android phone to install it. This is a debug-signed build for sideloading.
+[Download the v0.18.0 Android APK](https://github.com/NotAyushXD/Gamify-Habit-App/releases/download/v0.18.0/habit-quest-v0.18.0.apk) · [Release notes](https://github.com/NotAyushXD/Gamify-Habit-App/releases/tag/v0.18.0) · [Alternate APK download from this repository](downloads/habit-quest-v0.18.0.apk?raw=true)
+
+Open the downloaded file on your Android phone to install it. This is a debug-signed build for sideloading.
 
 Check off a habit on **Today**, open **World** to use the steps it earned, and use **Journal** to record a happiness score, a short note, or both. Tap a previous entry to edit it. **Journal → Habit history** opens the check-in history. The desk at home and the Journal action inside World open the same daily journal.
 
