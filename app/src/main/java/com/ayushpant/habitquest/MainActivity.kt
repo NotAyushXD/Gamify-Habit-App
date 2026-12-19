@@ -1,30 +1,34 @@
 package com.ayushpant.habitquest
 
+import androidx.lifecycle.createSavedStateHandle
 import android.os.Bundle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.core.view.WindowCompat
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -47,6 +51,8 @@ import com.ayushpant.habitquest.ui.CollectionScreen
 import com.ayushpant.habitquest.ui.RewardsScreen
 import com.ayushpant.habitquest.ui.SparScreen
 import kotlinx.coroutines.launch
+import com.ayushpant.habitquest.ui.PaperTab
+import com.ayushpant.habitquest.ui.PaperNavigation
 import com.ayushpant.habitquest.ui.HabitQuestTheme
 import com.ayushpant.habitquest.ui.HistoryScreen
 import com.ayushpant.habitquest.ui.HistoryViewModel
@@ -56,17 +62,6 @@ import com.ayushpant.habitquest.ui.SummaryScreen
 import com.ayushpant.habitquest.ui.SummaryViewModel
 import com.ayushpant.habitquest.ui.TodayScreen
 import com.ayushpant.habitquest.ui.TodayViewModel
-
-/** A screen in the bottom navigation bar. */
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
-
-private val TABS = listOf(
-    Tab("today", "Today", Icons.Default.Home),
-    Tab("world", "World", Icons.Default.PlayArrow),
-    Tab("journal", "Journal", Icons.Default.DateRange),
-    Tab("summary", "Summary", Icons.Default.Star),
-    Tab("settings", "Settings", Icons.Default.Settings),
-)
 
 /** The app's single window. Screens are switched inside it by the NavHost below. */
 class MainActivity : ComponentActivity() {
@@ -85,36 +80,42 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             HabitQuestTheme {
+                val lightSurface = MaterialTheme.colorScheme.background.luminance() > .5f
+                SideEffect {
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = lightSurface
+                        isAppearanceLightNavigationBars = lightSurface
+                    }
+                }
                 if (!campaignReady(app.database, app::rescheduleReminders)) return@HabitQuestTheme
                 val nav = rememberNavController()
                 val entry by nav.currentBackStackEntryAsState()
                 val route = entry?.destination?.route
 
                 val firstScreen = remember { if (Welcome.seen(this@MainActivity)) "today" else "welcome" }
-                fun openTab(destination: String) {
-                    if (route == destination) return
-                    if (destination == "today" && nav.popBackStack("today", inclusive = false)) return
-                    nav.navigate(destination) {
-                        popUpTo("today") { saveState = true }
-                        launchSingleTop = true
-                        restoreState = destination != "today"
+                var gameTab by rememberSaveable { mutableStateOf("world") }
+                var previousGameTab by rememberSaveable { mutableStateOf<String?>(null) }
+                var insights by rememberSaveable { mutableStateOf(false) }
+                var journalVisit by rememberSaveable { mutableIntStateOf(0) }
+                fun openTab(tab: String, journalInsights: Boolean = false) {
+                    if (tab == "journal") {
+                        insights = journalInsights
+                        journalVisit++
                     }
+                    val destination = if (tab == "companion") "world" else tab
+                    if (destination == "world" && (route != destination || tab != gameTab)) {
+                        previousGameTab = if (route == destination && previousGameTab != tab) gameTab else null
+                        gameTab = tab
+                    }
+                    if (route == destination) return
+                    if (!nav.popBackStack(destination, inclusive = false)) nav.navigate(destination) { launchSingleTop = true }
                 }
 
                 Scaffold(
                     bottomBar = {
                         // Hidden in the editor, shown on the main screens.
-                        if (TABS.any { it.route == route }) {
-                            NavigationBar {
-                                for (tab in TABS) {
-                                    NavigationBarItem(
-                                        selected = route == tab.route,
-                                        onClick = { openTab(tab.route) },
-                                        icon = { Icon(tab.icon, contentDescription = null) },
-                                        label = { Text(tab.label) },
-                                    )
-                                }
-                            }
+                        if (PaperTab.entries.any { it.route == route }) {
+                            PaperNavigation(if (route == "world") gameTab else route.orEmpty()) { openTab(it) }
                         }
                     },
                 ) { inner ->
@@ -123,33 +124,47 @@ class MainActivity : ComponentActivity() {
                         // First open: the welcome tour, then Today.
                         startDestination = firstScreen,
                         modifier = Modifier.padding(inner).consumeWindowInsets(inner),
+                        enterTransition = { fadeIn(tween(160)) + slideInHorizontally(tween(200)) { it / 12 } },
+                        exitTransition = { fadeOut(tween(130)) },
+                        popEnterTransition = { fadeIn(tween(160)) + slideInHorizontally(tween(200)) { -it / 12 } },
+                        popExitTransition = { fadeOut(tween(130)) + slideOutHorizontally(tween(160)) { it / 12 } },
                     ) {
                         composable("today") {
-                            val vm: TodayViewModel = viewModel(factory = viewModelFactory { initializer { TodayViewModel(repo) } })
+                            val vm: TodayViewModel = viewModel(factory = viewModelFactory { initializer { TodayViewModel(repo, createSavedStateHandle()) } })
                             TodayScreen(
                                 vm = vm,
                                 onAdd = { kind -> nav.navigate(if (kind == ItemKind.TASK) "task/0" else "habit/0") },
                                 onEditHabit = { id -> nav.navigate("habit/$id") },
                                 onEditTask = { id -> nav.navigate("task/$id") },
                                 onWorld = { openTab("world") },
-                                onCollection = { nav.navigate("collection") },
+                                onCollection = { openTab("companion") },
+                                onSettings = { nav.navigate("settings") },
+                                campaign = app.database.campaign(),
                                 onRewards = { nav.navigate("rewards") },
                             )
                         }
                         composable("world") {
-                            WorldScreen(app.database, onNavigate = { destination ->
-                                if (TABS.any { it.route == destination }) openTab(destination)
+                            WorldScreen(app.database, section = gameTab, onNavigate = { destination ->
+                                if (destination == "insights") { openTab("journal", journalInsights = true) }
+                                else if (PaperTab.entries.any { it.route == destination }) openTab(destination)
                                 else nav.navigate(destination) { launchSingleTop = true }
-                            }, onExit = { if (!nav.popBackStack()) nav.navigate("today") })
+                            }, onExit = {
+                                val previous = previousGameTab
+                                if (previous != null) { previousGameTab = null; gameTab = previous }
+                                else if (!nav.popBackStack()) openTab("today")
+                            })
                         }
-                        composable("journal") { JournalScreen(app.database.journal(), onHistory = { nav.navigate("history") }) }
+                        composable("journal") {
+                            BackHandler(enabled = insights) { insights = false }
+                            val summary: SummaryViewModel = viewModel(factory = viewModelFactory { initializer { SummaryViewModel(repo) } })
+                            JournalScreen(repo, app.journalLog, insights, { insights = it },
+                                onHistory = { nav.navigate("history") }, onEditHabit = { nav.navigate("habit/$it") },
+                                onAddHabit = { nav.navigate("habit/0") }, summary = { SummaryScreen(summary, embedded = true) },
+                                visit = journalVisit)
+                        }
                         composable("history") {
                             val vm: HistoryViewModel = viewModel(factory = viewModelFactory { initializer { HistoryViewModel(repo) } })
                             HistoryScreen(vm)
-                        }
-                        composable("summary") {
-                            val vm: SummaryViewModel = viewModel(factory = viewModelFactory { initializer { SummaryViewModel(repo) } })
-                            SummaryScreen(vm)
                         }
                         composable("welcome") {
                             WelcomeScreen { addHabit ->
@@ -161,7 +176,7 @@ class MainActivity : ComponentActivity() {
                         composable("zones") { ZonesScreen(repo, onBack = { nav.popBackStack() }) }
                         composable("collection") { CollectionScreen(repo, onBack = { nav.popBackStack() }, onSpar = { nav.navigate("spar") }) }
                         composable("spar") { SparScreen(repo, onBack = { nav.popBackStack() }) }
-                        composable("rewards") { RewardsScreen(repo, onBack = { nav.popBackStack() }) }
+                        composable("rewards") { RewardsScreen(repo, onBack = { nav.popBackStack() }, onCollection = { nav.navigate("collection") }) }
                         composable("guide") {
                             GuideScreen(onBack = { nav.popBackStack() }) { action ->
                                 when (action) {
@@ -169,16 +184,15 @@ class MainActivity : ComponentActivity() {
                                     GuideAction.ADD_TASK -> nav.navigate("task/0")
                                     GuideAction.PLACES -> nav.navigate("zones")
                                     GuideAction.SETTINGS -> nav.popBackStack()
-                                    GuideAction.SUMMARY, GuideAction.HISTORY -> nav.navigate(if (action == GuideAction.SUMMARY) "summary" else "history") {
-                                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true
-                                    }
+                                    GuideAction.SUMMARY -> { openTab("journal", journalInsights = true) }
+                                    GuideAction.HISTORY -> nav.navigate("history")
                                 }
                             }
                         }
                         composable("settings") {
                             SettingsScreen(
-                                app.reminders,
+                                onBack = { nav.popBackStack() },
+                                reminders = app.reminders,
                                 backup = { ProgressBackupSection(app.database, app::rescheduleReminders) },
                                 onLinkHabit = { id, type -> nav.navigate("habit/$id?type=${type.name}") },
                                 onZones = { nav.navigate("zones") },

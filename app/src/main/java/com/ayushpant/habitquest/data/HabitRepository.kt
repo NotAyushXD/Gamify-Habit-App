@@ -56,6 +56,12 @@ import java.time.LocalTime
 
 const val LOG_TAG = "HabitQuest"
 
+/** The check-ins changed by one Journal cell edit, including their original reward attribution. */
+data class JournalChange(
+    val habitId: Long, val day: LocalDate, val before: List<Session>,
+    val bonds: List<BondEvent>, val addedId: Long?,
+)
+
 /** One habit as the Today screen shows it. */
 data class HabitToday(
     val habit: Habit,
@@ -334,26 +340,27 @@ class HabitRepository(
 
     /** Tick: the task is done today. */
     suspend fun completeTask(id: Long) {
-        val t = db.tasks().get(id) ?: return
-        if (t.doneDay != null) return
         val day = today()
-        db.withTransaction {
-            db.tasks().update(
-                t.copy(doneDay = day, doneAt = clock.millis(), points = taskPoints(cfg.basePoints, t.dueDate, day, cfg))
-            )
+        val changed = db.withTransaction {
+            val t = db.tasks().get(id) ?: return@withTransaction false
+            if (t.doneDay != null || !t.active) return@withTransaction false
+            db.tasks().update(t.copy(doneDay = day, doneAt = clock.millis(), points = taskPoints(cfg.basePoints, t.dueDate, day, cfg)))
             settleCoins()
+            true
         }
-        onChange()
+        if (changed) onChange()
     }
 
-    /** "Not done": the task is open again; its points and the coins it gave are removed. */
+    /** Reopen a completed task and reverse its reward in the same transaction. */
     suspend fun reopenTask(id: Long) {
-        val t = db.tasks().get(id) ?: return
-        db.withTransaction {
+        val changed = db.withTransaction {
+            val t = db.tasks().get(id) ?: return@withTransaction false
+            if (t.doneDay == null) return@withTransaction false
             db.tasks().update(t.copy(doneDay = null, doneAt = null, points = 0))
             takeBack(listOf(taskKey(id)))
+            true
         }
-        onChange()
+        if (changed) onChange()
     }
 
     /** Soft delete: the task disappears, but points it already got stay. */
@@ -414,6 +421,51 @@ class HabitRepository(
                     status = SessionStatus.CONFIRMED, source = source, evidenceFound = false,
                 )
             )
+        }
+    }
+
+    suspend fun setJournalDone(habitId: Long, day: LocalDate, done: Boolean): JournalChange? {
+        var change: JournalChange? = null
+        val reversals = if (done) emptyList() else listOf(habitKey(habitId, day), bonusKey(day))
+        applyDayChange(day, habitId, reversals) {
+            val habit = db.habits().get(habitId) ?: return@applyDayChange false
+            if (!habit.active || day < habit.createdDate || day > today()) return@applyDayChange false
+            val before = db.sessions().getConfirmed(habitId, day)
+            if (before.isNotEmpty() == done) return@applyDayChange false
+            if (done) {
+                val time = if (day == today()) now() else millisOf(day, habit.windowStart)
+                val id = db.sessions().insert(Session(habitId=habitId, day=day, startTime=time, endTime=time,
+                    status=SessionStatus.CONFIRMED, source=SessionSource.MANUAL, evidenceFound=false))
+                change = JournalChange(habitId, day, emptyList(), emptyList(), id)
+            } else {
+                val bonds = db.creatures().forSessions(before.map { it.id })
+                for (row in before) {
+                    db.sessions().delete(row.id)
+                    db.creatures().deleteBond(row.id)
+                }
+                change = JournalChange(habitId, day, before, bonds, null)
+            }
+            true
+        }
+        return change
+    }
+
+    suspend fun undoJournalChange(change: JournalChange): Boolean {
+        val (habitId, day, before, bonds, addedId) = change
+        val reversals = if (addedId == null) emptyList() else listOf(habitKey(habitId, day), bonusKey(day))
+        return applyDayChange(day, habitId, reversals) {
+            if (db.habits().get(habitId)?.active != true) return@applyDayChange false
+            val current = db.sessions().getConfirmed(habitId, day)
+            if (addedId != null) {
+                if (current.none { it.id == addedId }) return@applyDayChange false
+                db.sessions().delete(addedId)
+                db.creatures().deleteBond(addedId)
+            } else {
+                if (current.isNotEmpty()) return@applyDayChange false
+                before.forEach { db.sessions().insert(it) }
+                bonds.forEach { db.creatures().insertBond(it) }
+            }
+            true
         }
     }
 
@@ -637,14 +689,20 @@ class HabitRepository(
      * [undo] names the coin sources the user just undid: their coins go back (see [takeBack]).
      */
     private suspend fun changeDay(day: LocalDate, habitId: Long? = null, undo: List<String> = emptyList(), block: suspend () -> Unit) {
-        closePendingDays() // the streak must be up to date before today is scored
-        db.withTransaction {
-            block()
+        applyDayChange(day, habitId, undo) { block(); true }
+    }
+
+    private suspend fun applyDayChange(day: LocalDate, habitId: Long?, undo: List<String>, block: suspend () -> Boolean): Boolean {
+        closePendingDays()
+        val changed = db.withTransaction {
+            if (!block()) return@withTransaction false
             if (day >= today() || habitId == null) rescoreDay(today()) else replayHabit(habitId, day)
             takeBack(undo)
             settleCoins()
+            true
         }
-        onChange()
+        if (changed) onChange()
+        return changed
     }
 
     // ---- Scoring -------------------------------------------------------------------------------

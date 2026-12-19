@@ -55,17 +55,17 @@
 .vale-shell .sound-panel {background:var(--vale-dark);color:var(--vale-light)}
 .vale-shell .sound-title button {color:var(--vale-ink)}
 .vale-shell .trail-controls {padding:8px 16px;gap:12px;background:var(--vale-card);border-top:1px solid var(--vale-line);color:var(--vale-ink)}
-.trail-pad {position:relative;grid-template:repeat(3,28px)/repeat(3,34px);background:var(--vale-pale);border-radius:27px}
-.vale-shell .trail-pad button {background:transparent;border:none;color:var(--vale-ink);border-radius:12px}
 .vale-shell .trail-actions {width:330px;max-width:calc(100% - 110px);grid-template-columns:1fr 1.25fr;gap:5px}
 .vale-shell .trail-actions button,.vale-shell .field-battle-tools button {font-weight:600;font-size:12px;color:var(--vale-ink);background:var(--vale-card);border:1px solid var(--vale-line);border-radius:8px;min-height:36px}
 .vale-shell .trail-actions button.trail-talk {background:var(--vale-dark);color:var(--vale-light);border-color:var(--vale-dark)}
 .trail-resources > [aria-label] {font:650 12px/1 Figtree,system-ui,sans-serif;border:1px solid #ffffff48;color:white;background:#19332ce8;box-shadow:0 2px 6px #15352a22}
+.trail-resources .trail-supplies {pointer-events:auto;min-height:44px}
+.trail-supplies:focus-visible {outline:2px solid white;outline-offset:2px}
 .trail-resources > div span {color:inherit;font:inherit}
 .vale-shell .retro-box {border:1px solid #c4cbbd;border-radius:12px;background:var(--vale-card);color:var(--vale-ink);box-shadow:0 3px 15px #162e2826}
 .vale-shell .retro-box .font-retro,.vale-shell .retro-box.font-retro {font-family:Figtree,system-ui,sans-serif}
-.journey-menu {width:185px;padding:5px}
-.journey-menu button {display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;height:34px;font-weight:600;font-size:13px;padding:0 10px;border-radius:7px}
+.journey-menu {width:196px;padding:5px;overflow-y:auto;max-height:calc(100% - 20px)}
+.journey-menu button {display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;height:42px;font-weight:600;font-size:14px;padding:0 10px;border-radius:7px}
 .journey-menu button svg {opacity:0}
 .journey-menu button.current,.journey-menu button:focus-visible {background:var(--vale-pale)}
 .journey-menu button.current svg,.journey-menu button:focus-visible svg {opacity:1}
@@ -131,9 +131,6 @@
 .vale-shell .journey-field .trail-header {margin:0}
 .meadow-dock {padding:7px 14px;background:var(--vale-card);color:var(--vale-ink);border:1px solid var(--vale-line);border-radius:0 0 12px 12px;touch-action:none;flex:none}
 .meadow-dock > p {text-align:center;font-size:10px;color:var(--vale-muted);margin:4px 0 0}
-.meadow-dock .vale-stick {width:94px;height:94px;background:#e3e8dc!important;box-shadow:inset 0 0 0 1px #bdcab9!important}
-.meadow-dock .vale-stick > span {color:#728470}
-.meadow-dock .vale-stick > div {width:38px;height:38px;background:var(--vale-card)!important;box-shadow:0 1px 5px #18392f35!important}
 .meadow-actions {display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;width:min(55%,325px)}
 .meadow-actions > button,.field-mode {border:1px solid var(--vale-line);border-radius:8px;min-height:34px}
 .meadow-actions > button {display:flex;align-items:center;justify-content:center;gap:5px;background:var(--vale-card);font-size:12px;font-weight:650}
@@ -227,8 +224,8 @@
 @media(prefers-reduced-motion:reduce) {.field-announcement {animation:none}}
 
 [data-iso-sky] {isolation:isolate;background:#a8c8bb}
-[data-iso-sky]::before {content:"";position:absolute;inset:-5px;pointer-events:none;background:linear-gradient(180deg,#dce6cb88,#c3d7c4bf 80%),var(--vale-cover) center 47%/cover;filter:blur(2.5px) saturate(.72)}
-[data-iso-sky=night]::before {background:linear-gradient(#3b5374bb,#738c9ecc),var(--vale-cover) center/cover}
+[data-iso-sky]::before {content:"";position:absolute;inset:-5px;pointer-events:none;background:linear-gradient(180deg,#e2f0c854,#b9e0d571 80%),var(--vale-cover) center 47%/cover;filter:blur(2.5px)}
+[data-iso-sky=night]::before {background:linear-gradient(#526e9d76,#8cb8c884),var(--vale-cover) center/cover}
 [data-iso-sky=inside]::before {background:radial-gradient(ellipse at 50% 42%,#8c9380,#455d53 88%);filter:none}
 [data-iso-sky=tower]::before {background:radial-gradient(ellipse at 48% 32%,#64868b,#29394b 80%);filter:none}
 [data-mesh] {transition:opacity .16s ease-out}
@@ -397,3 +394,128 @@
 }
 .native-world .vale-stage {display:block}
 .native-world nav[aria-label=Main] {height:46px}
+
+.trail-scenery {isolation:isolate}
+.atlas-crest {position:absolute;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#6a5733;color:#fff6df;border:1px solid #f3e9cc;font:700 13px system-ui}
+
+@font-face {font-family:Figtree;src:url("fonts/figtree.ttf") format("truetype");font-weight:300 900;font-display:swap}
+@font-face {font-family:Caveat;src:url("fonts/caveat.ttf") format("truetype");font-weight:400 700;font-display:swap}
+@font-face {font-family:Baskervville;src:url("fonts/baskervville.ttf") format("truetype");font-weight:400;font-display:swap}
+.route-atmosphere {background:radial-gradient(ellipse at 50% 45%, transparent 68%, rgba(26,66,53,.075)),linear-gradient(var(--route-light,transparent),var(--route-light,transparent))}
+.vale-shell .route-dialog,.vale-shell .camp-dialog {background:var(--vale-card);color:var(--vale-ink);border:1px solid var(--vale-line);border-radius:16px;font-family:Figtree,system-ui,sans-serif}
+.vale-shell .route-dialog .speaker-name,.vale-shell .camp-dialog strong {font:400 23px/1.12 var(--vale-serif);letter-spacing:-.025em;color:var(--vale-ink)}
+.vale-shell .route-dialog .dialog-line,.vale-shell .camp-dialog p {font:450 16px/1.48 Figtree,system-ui,sans-serif;color:var(--vale-ink);letter-spacing:0}
+.vale-shell .route-dialog :is(.dialog-note,summary,details p) {color:var(--vale-muted)}
+.vale-shell .route-dialog .dialog-choice {min-height:44px;background:var(--vale-pale);color:var(--vale-ink);border-radius:12px}
+.vale-shell .route-dialog .dialog-choice[data-primary=true] {background:var(--vale-action);color:var(--vale-on-action)}
+.vale-shell .battle-exit {z-index:82}
+.vale-shell .trail-actions button,.vale-shell .field-battle-tools button {min-height:44px;border-radius:12px;font-family:Figtree,system-ui,sans-serif;touch-action:manipulation}
+.vale-shell .trail-actions button:active,.vale-shell .field-battle-tools button:active,.move-grid button:enabled:active {background:var(--vale-action);color:var(--vale-on-action);transform:translateY(1px)}
+.vale-shell .battle-commands {height:auto;min-height:0;max-height:47%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:10px 12px 6px;background:var(--vale-paper);font-family:Figtree,system-ui,sans-serif}
+.command-heading,.command-options {display:flex;gap:8px;align-items:center;justify-content:space-between}
+.command-heading strong {font:400 22px/1.1 var(--vale-serif);letter-spacing:-.03em}
+.command-heading > span,.vale-shell .command-log {color:var(--vale-muted);font-weight:500}
+.battle-commands .command-log {margin:2px 0 5px;min-height:2.7em}
+.battle-commands .battle-hint {min-height:2.3em}
+.vale-shell .battle-commands .move-grid button[data-playing] {
+  background:var(--vale-action);color:var(--vale-on-action);opacity:1;border-color:transparent;
+}
+.vale-shell .move-grid button[data-playing] .move-data {color:inherit}
+.vale-shell .field-battle-tools .battle-dodge {position:relative;overflow:hidden}
+.vale-shell .field-battle-tools .battle-dodge[data-danger] {
+  background:#953722;color:white;border-color:#f4b796;
+}
+.battle-dodge > span {
+  position:absolute;bottom:0;left:0;width:100%;height:4px;background:#ffdf98;transform-origin:left center;
+}
+.battle-commands .move-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.battle-commands .move-grid button {padding:7px 10px 7px 12px;min-height:46px;border-radius:11px;background:var(--vale-card);border:1px solid var(--vale-line);border-inline-start:3px solid var(--vale-action);touch-action:manipulation}
+.battle-commands .move-grid button[data-kind=guard],.battle-commands .move-grid button[data-kind=heal] {border-inline-start-color:var(--vale-line)}
+.battle-commands .move-grid button:disabled {opacity:.68}
+.battle-commands .move-grid strong {font-size:14px;line-height:1.18}
+.battle-commands .move-data {font-size:11px;line-height:1.25}
+.battle-commands .move-grid kbd {display:none}
+.command-options {margin-top:6px;flex-wrap:wrap}
+.vale-shell .command-options .battle-style,.command-leave {min-height:40px;padding:4px 10px;touch-action:manipulation}
+.command-leave {border-radius:9px;color:var(--vale-muted);font-weight:600}
+.battle-commands .battle-hint {margin:4px 0 1px;font-size:11px;color:var(--vale-muted)}
+@media(max-width:559px) {.battle-commands .move-grid button:nth-child(5):last-child {grid-column:1/-1}}
+@media(min-width:560px) {.battle-commands .move-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-height:550px) {.vale-shell .battle-commands {max-height:42%;padding-block:4px}.command-heading strong {font-size:17px}.vale-shell .focus-viewport {min-height:85px}}
+
+/* Small glass surfaces keep the terrain and actor layers free of live blur effects. */
+.vale-shell {
+  --control-glass:light-dark(#fffffff0,#334f50ed);
+  --control-base:light-dark(#d5efdfd9,#264449e8);
+  --control-edge:light-dark(#a5c7b7,#66908c);
+  --control-shine:inset 0 1px 0 #ffffffa6,0 2px 5px #123b3521;
+}
+.vale-shell .trail-controls {
+  position:absolute;inset:auto 12px 12px clamp(26px,7vw,40px);z-index:25;display:flex;align-items:flex-end;
+  padding:0;background:none;border:0;pointer-events:none;
+}
+.vale-shell .trail-controls .trail-actions {
+  display:flex;justify-content:flex-end;align-items:flex-end;gap:7px;width:auto;max-width:calc(100% - 112px);
+}
+.trail-controls .field-joystick,.trail-actions button {pointer-events:auto}
+.field-joystick {
+  position:relative;display:grid;place-items:center;width:100px;height:100px;flex:none;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+  border:1px solid #ffffffce;border-radius:50%;cursor:grab;
+  background:radial-gradient(ellipse at 31% 15%,#ffffffa8,transparent 52%),linear-gradient(150deg,#def6eab8,#97cabb9c 55%,#add9d8b8);
+  box-shadow:inset 0 0 0 2px #ffffff42,inset 0 -3px 8px #2f695d38,0 4px 11px #173e383d;
+}
+.stick-compass {position:absolute;inset:9px;border-radius:50%;border:1px solid #ffffffa8;pointer-events:none}
+.stick-compass::before,.stick-compass::after {content:"";position:absolute;inset:0;border-radius:50%;background:
+  radial-gradient(circle at 50% 3%,#346d61a6 0 1.5px,transparent 2px),
+  radial-gradient(circle at 50% 97%,#346d61a6 0 1.5px,transparent 2px)}
+.stick-compass::after {transform:rotate(90deg)}
+.stick-thumb {
+  width:44%;height:44%;border-radius:50%;pointer-events:none;position:relative;
+  background:radial-gradient(ellipse at 30% 20%,#fffffff2,transparent 56%),linear-gradient(145deg,#ecfff6,#b4e2d5 57%,#81c3b7);
+  border:1px solid #ffffffed;box-shadow:inset 0 -2px 3px #548b8152,0 3px 6px #244f4866;
+  transition:transform .12s ease-out;
+}
+.field-joystick[data-active] {cursor:grabbing;border-color:#fff}
+.field-joystick[data-active] .stick-thumb {transition:none}
+.stick-access:not(:focus-within) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.stick-access:focus-within {position:absolute;bottom:100%;left:0;display:grid;width:165px;background:var(--vale-card);color:var(--vale-ink);border-radius:10px;padding:4px}
+.stick-access button {min-height:40px}
+.vale-shell .trail-actions button,.vale-shell .trail-header button,.vale-shell .field-battle-tools button,
+.vale-shell .meadow-actions > button,.vale-shell .battle-commands .move-grid button,.vale-shell .route-dialog .dialog-choice {
+  background:linear-gradient(155deg,var(--control-glass),var(--control-base));
+  color:var(--vale-ink);border:1px solid var(--control-edge);box-shadow:var(--control-shine);
+}
+.vale-shell .trail-actions button {
+  min-height:46px;padding:7px 13px;border-radius:18px;color:#153d39;border-color:#e4fff3b8;
+  background:linear-gradient(155deg,#fffffff0,#d2eee4da);box-shadow:inset 0 1px 0 white,0 2px 8px #173c3b40;
+}
+.vale-shell .trail-actions button.trail-talk,.vale-shell .route-dialog .dialog-choice[data-primary=true] {
+  background:linear-gradient(155deg,#407f6bf5,#145c51f0);border-color:#b3e9cfb3;color:#fff;
+}
+.vale-shell .battle-commands .move-grid button {border-inline-start:3px solid light-dark(#3c9276,#8bd7bc)}
+.vale-shell .battle-commands .move-grid button[data-kind=guard],.vale-shell .battle-commands .move-grid button[data-kind=heal] {border-inline-start-color:var(--control-edge)}
+.vale-shell .trail-header button,.vale-shell .field-battle-tools button,.vale-shell .meadow-actions > button {border-radius:15px;min-height:44px}
+.vale-shell .trail-header button:disabled,.vale-shell .trail-actions button:disabled {opacity:.64}
+.vale-shell :is(.trail-actions,.field-battle-tools,.meadow-actions,.move-grid,.route-dialog) button:enabled:active {box-shadow:inset 0 2px 4px #143e383e;transform:translateY(1px)}
+.route-run-hint {position:absolute;bottom:115px;left:calc(clamp(26px,7vw,40px) + 12px);z-index:20;color:white;background:#204d44db;border-radius:9px;padding:2px 8px;font:600 11px Figtree,system-ui;pointer-events:none}
+@supports (backdrop-filter:blur(4px)) {
+  .trail-controls .field-joystick,.trail-controls .trail-actions button {backdrop-filter:blur(4px)}
+}
+@media (max-height:480px) {.field-joystick{width:78px;height:78px}.route-run-hint{bottom:92px}}
+@media (prefers-reduced-motion:reduce) {.stick-thumb{transition:none}}
+
+.meadow-dock {padding-inline-start:clamp(26px,7vw,40px)}
+
+/* Leave the command deck at its measured height while the fighters walk back. */
+.vale-shell .battle-commands.finished {display:flex;flex-direction:column;padding:16px}
+.finished .command-log {min-height:0;flex-shrink:0}
+.battle-recap {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:auto 0;padding:14px 0;border-block:1px solid var(--vale-line)}
+.battle-recap div {display:flex;flex-direction:column-reverse;align-items:center;gap:4px;text-align:center}
+.battle-recap div + div {border-left:1px solid var(--vale-line)}
+.battle-recap dt {font-size:12px;color:var(--vale-muted)}
+.battle-recap dd {font:600 22px/1.12 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:0}
+.vale-shell .field-battle-tools.finished {position:relative;background:var(--vale-paper)}
+/* Retain the controls’ footprint on narrow screens and with large text. */
+.field-battle-tools.finished button:not(.battle-return) {visibility:hidden;pointer-events:none}
+.vale-shell .field-battle-tools .battle-return {position:absolute;inset:4px 12px 9px;background:var(--vale-action);color:var(--vale-on-action);border-radius:14px;font:650 15px/1.2 Figtree,system-ui,sans-serif}

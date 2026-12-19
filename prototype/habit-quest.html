@@ -2,15 +2,13 @@
 <meta charset="utf-8">
 <script>
 try {
-  const mode = localStorage.getItem("habit-quest:appearance");
+  const mode = location.hostname === "appassets.androidplatform.net" ? new URLSearchParams(location.search).get("appearance") || "light" : localStorage.getItem("habit-quest:appearance");
   if (mode === "light" || mode === "dark") document.documentElement.dataset.theme = mode;
 } catch {}
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Habit Quest · The Vale</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Baskervville&family=Caveat:wght@500;600;700&family=Roboto+Mono:wght@400;500&family=VT323&display=swap">
 <style>
 /* Layout: page stage with the 360×800 phone centred; the device-controls panel sits beside it (stacks under it on narrow screens). */
 /* Calm palette: one brand teal for progress, amber only for streaks and coins, soft sage-white ground, white cards without shadows. */
@@ -305,18 +303,14 @@ input[type="range"] { accent-color: rgb(var(--primary)); }
 .story-stage {position:relative;flex:1;min-height:0;overflow:hidden;isolation:isolate;background:#193b31}
 .story-trail {position:relative;z-index:0;height:100%;display:flex;flex-direction:column}
 .story-trail .trail-scenery {transform-origin:var(--grass-x) var(--grass-y);transition:transform .52s cubic-bezier(.22,.65,.25,1),filter .42s}
-.story-trail.focusing .trail-scenery {transform:scale(1.16);filter:brightness(.77)}
+.story-trail.focusing .trail-scenery {transform:none}
 .focus-field {position:absolute;inset:0;z-index:5;background:#182f29;animation:clearing-in .78s both;overflow:hidden}
 .camp-arrival {animation:clearing-fade .45s ease-out both}
-.focus-field.leaving {pointer-events:none;animation:clearing-out .4s ease-in-out both}
+.focus-field.leaving {pointer-events:none;animation:clearing-fade .56s ease-in-out reverse both}
 @keyframes clearing-in {
   0%,22% {clip-path:circle(0 at var(--grass-x) var(--grass-y));opacity:0}
   38% {opacity:1}
   100% {clip-path:circle(145% at var(--grass-x) var(--grass-y));opacity:1}
-}
-@keyframes clearing-out {
-  from {clip-path:circle(145% at var(--grass-x) var(--grass-y));opacity:1}
-  to {clip-path:circle(0 at var(--grass-x) var(--grass-y));opacity:0}
 }
 .focus-field > div {gap:0}
 .focus-field .focus-viewport {border-radius:0;box-shadow:none}
@@ -372,7 +366,7 @@ button.sideline-bubble {pointer-events:auto;min-height:30px;cursor:pointer}
   };
 </script>
 
-<div id="root"><div id="boot">Starting the Habit Quest simulator…</div></div>
+<div id="root"><div id="boot">Opening the Vale…</div></div>
 
 <script src="vendor/react.production.min.js"></script>
 <script src="vendor/react-dom.production.min.js"></script>
@@ -384,6 +378,7 @@ button.sideline-bubble {pointer-events:auto;min-height:30px;cursor:pointer}
 <script src="art/vale-scenery.js"></script>
 <script src="art/vale-chapters.js"></script>
 <script src="art/isometric.js"></script>
+<script src="art/route-scenery.js"></script>
 <script src="art/field-actors.js"></script>
 <script src="art/vale-people.js"></script>
 <script src="art/wild-moves.js"></script>
@@ -797,6 +792,16 @@ function chapterProgress(db, D, gym) {
   return {earned, ok: earned === count, ratio: earned/count, text: valeHabitGoal(gym.n),
     remaining:count-earned, progress: `${earned} of ${count} check-in day${plural(count)}`};
 }
+function dojoObjective(world, gym, goal) {
+  if (world.badges.includes(gym.id)) return `You already earned the crest here at the ${gym.name}.`;
+  const students = gym.students.filter((_, i) => world.beaten[gym.id+"-s"+i] == null).map(([name]) => name);
+  if (students.length) {
+    const match = `Beat ${students.join(" and ")} at the ${gym.name}`;
+    return goal.ok ? `${match} to challenge ${gym.leader}.` : `${match} and ${goal.text}.`;
+  }
+  if (goal.ok) return `You’re ready! Challenge ${gym.leader} at the ${gym.name}.`;
+  return `Both students are beaten. Check in on ${goal.remaining} more scheduled day${plural(goal.remaining)} to challenge ${gym.leader}.`;
+}
 function practiceUnlocked(db, D) {
   return db.world.badges.includes("c1") || D.hs.days.size > 0;
 }
@@ -948,7 +953,7 @@ for (const region of REGION_LIST) {
   }));
 }
 const chapterStyles = Object.fromEntries(Object.entries(ValeChapters).map(([n,art]) =>
-  [n,{"--vale-cover":`url("${art.view}")`,"--chapter-ink":art.ink}]));
+  [n,{"--vale-cover":`url("${new URL(art.view,document.baseURI).href}")`,"--chapter-ink":art.ink}]));
 function chapterAt(map,y) {
   if(map.gym)return gymOf(map.gym).n;
   if(map.kind==="in")return chapterAt(MAPS[map.back.map],map.back.y);
@@ -1281,7 +1286,12 @@ function deriveToday(db, now) {
   const gdb = db.sessions.some((s) => s.late) ? { ...db, sessions: db.sessions.filter((s) => !s.late) } : db, gc = gdb === db ? c : computeAll(gdb, today);
   const steps = Math.max(0, db.world.startingSteps + stepsEarned(gdb, gc, db.world.since, today) - db.world.spent);
   const balls = Math.max(0, ballsEarned(gdb, gc, db.world.since, today) + (db.world.ballsBought || 0) - (db.world.ballsThrown || 0));
-  return { today, c, habits, tasks, totalPoints, lifetime, level, bal, coins, growth, egg, eggSplit, companion, form: companion ? formOf(companion.id, stageOf(bond)) : null, ...powerOf(db, companion?.id, stageOf(bond)), bond, stage: stageOf(bond), capToday: { habits: capOf(db).habitsOn[today] || 0, tasks: capOf(db).tasksOn[today] || 0 }, compState, steps, balls, hs: habitStats(gdb, gc, today), dimWeek: dimWeek(gdb, gc, today),
+  // Use the same eligible check-ins and caps as the balances. Only calculate the daily slice when requested.
+  const fieldEarningsToday = () => {
+    const from = Math.max(db.world.since, today);
+    return { steps: stepsEarned(gdb, gc, from, today), balls: ballsEarned(gdb, gc, from, today) };
+  };
+  return { today, c, habits, tasks, totalPoints, lifetime, level, bal, coins, growth, egg, eggSplit, companion, form: companion ? formOf(companion.id, stageOf(bond)) : null, ...powerOf(db, companion?.id, stageOf(bond)), bond, stage: stageOf(bond), capToday: { habits: capOf(db).habitsOn[today] || 0, tasks: capOf(db).tasksOn[today] || 0 }, compState, steps, balls, fieldEarningsToday, hs: habitStats(gdb, gc, today), dimWeek: dimWeek(gdb, gc, today),
     tickets: Math.max(0, Math.min(confirmedToday, CFG.capHabits) - sparsToday), confirmedToday, nudge: dailyNudge(habits, bal) };
 }
 
@@ -1384,8 +1394,14 @@ function Ring({ size = 84, stroke = 10, value, color = "rgb(var(--primary))", tr
 function CreatureArt({ c: c0, size = 64, stage = 1, grey = false, mood = "happy", className = "", style, shade = true, flip, back, artHeight, attack }) {
   const B = !!back && !grey;
   const c = c0 ? formOf(c0.id, stage) : null, [aid, st] = c ? ART_ALIAS[c.id] || [c.id, 1] : [null, 1];
-  if (!grey && c && FieldActors.creature(c.id)) {
-    return <FieldActors.Sprite id={c.id} size={size} facing={back ? "up" : flip ? "left" : "right"} rest={mood === "resting"} artHeight={artHeight} attack={attack} className={className} style={style} />;
+  const inField = React.useContext(ValeIso.Context);
+  if (c && FieldActors.creature(c.id)) {
+    const artStyle = grey ? { ...style, filter: "grayscale(1)", opacity: .43 } : style;
+    if (!inField && !artHeight && !attack && !back && !flip && STARTER_PORTRAITS[c.id]) {
+      return <img alt="" width={size} height={size} draggable="false" className={className}
+        style={{ objectFit: "contain", ...artStyle }} src={STARTER_PORTRAITS[c.id]} />;
+    }
+    return <FieldActors.Sprite id={c.id} size={size} facing={back ? "up" : flip ? "left" : "right"} rest={mood === "resting"} artHeight={artHeight} attack={attack} className={className} style={artStyle} />;
   }
   const G = grey, T = (c && dimOf(c.dim)) || TYPE_LIST[2];
   const g = (col) => (G ? "#BDC3C0" : col), g2 = (col) => (G ? "#CDD2CF" : col);
@@ -2824,13 +2840,13 @@ function dexState(db) {
 }
 function whereToFind(id) {
   const out = [], l = lineOf(id), i = l.indexOf(id);
-  if (STARTERS.includes(id)) out.push("A starter: Nana Rue offers it at the start of the story");
+  if (STARTERS.includes(id)) out.push("Choose one starter with Nana Rue. You can catch the others on your journey.");
   if (i > 0) out.push(`Evolves from ${creature(l[i - 1]).name} as your bond grows (bond ${i === 1 ? CFG.stage2 : CFG.stage3})`);
   for (const r of REGION_LIST) for (const a of r.areas || [{ name: r.name, wild: r.wild || [] }]) if ((a.wild || []).includes(id)) out.push(`Wild in the tall grass of ${a.name}`);
   for (const g of GYMS) { if (g.cid === id) out.push(`${g.leader}'s partner at the ${g.name}`); g.students.forEach(([n, c]) => { if (c === id) out.push(`${n} uses it at the ${g.name}`); }); }
   if (LEGENDS[id]) return [`Legendary. It appears rarely in the tall grass of ${LEGENDS[id].area} once you hold ${LEGENDS[id].need} crests. Hard to catch: tire it out first.`];
   for (const [area, ids] of Object.entries(RARE)) if (ids.includes(id)) out.push(`Rare in the tall grass of ${area}`);
-  if (i === 0) out.push(STARTERS.includes(id) ? "The two starters you don't pick can hatch from a late egg" : "Can hatch from an egg");
+  if (i === 0) out.push(STARTERS.includes(id) ? "Can also hatch from a late egg" : "Can hatch from an egg");
   return [...new Set(out)];
 }
 function DexEntry({ c, st, onOpen, isComp }) {
@@ -2953,7 +2969,7 @@ function StarterScene({ sel, setSel, confirm, onPick, onConfirm, onBack, hatched
       <div className="starter-decision">
         <div aria-live="polite">
           <strong>{confirm ? `Travel with ${c.name}?` : speciesOf(id).sig[0]}</strong>
-          <p>{confirm ? `${c.name} will be your first companion in the Vale.` : STARTER_TRAITS[id]}</p>
+          <p>{confirm ? `${c.name} will be your first partner. You can catch the others later.` : STARTER_TRAITS[id]}</p>
         </div>
         <div className="starter-buttons">
           {confirm && <button type="button" className="starter-back" onClick={onBack}>Look again</button>}
@@ -3906,8 +3922,8 @@ const MapArt = React.memo(function MapArt({ map, gateOpen, badges, night, artId,
           <image href={ValeScenery.get("tree",{region:map.theme,seed:i?4:0,frost}).url} width="40" height="48"/>
         </symbol>)}
         {map.id==="willowby" && <linearGradient id="willowby-lantern-shade" x2="0" y2="1">
-          <stop stopColor="#435f63" stopOpacity="0"/><stop offset=".24" stopColor="#435f63" stopOpacity=".16"/>
-          <stop offset=".75" stopColor="#58684c" stopOpacity=".18"/><stop offset="1" stopColor="#58684c" stopOpacity="0"/>
+          <stop stopColor="#435f63" stopOpacity="0"/><stop offset=".24" stopColor="#57958b" stopOpacity=".075"/>
+          <stop offset=".75" stopColor="#80a35e" stopOpacity=".085"/><stop offset="1" stopColor="#58684c" stopOpacity="0"/>
         </linearGradient>}
         <linearGradient id="hq-turf" x2="75%" y2="100%"><stop stopColor={G[6]} /><stop offset=".52" stopColor={G[1]} /><stop offset="1" stopColor={G[2]} /></linearGradient>
         <linearGradient id="hq-ice" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#D7ECF7" /><stop offset="1" stopColor="#A9D2E8" /></linearGradient>
@@ -3915,7 +3931,7 @@ const MapArt = React.memo(function MapArt({ map, gateOpen, badges, night, artId,
       <g id={artId}>
       <rect width={WW*T} height={WH*T} fill="url(#hq-turf)"/>
       <rect data-ground-material={map.theme} width={WW*T} height={WH*T}
-        fill={map.theme==="meadow"?"url(#vale-painted-ground)":`url(#vale-material-${map.theme})`} opacity={map.theme==="meadow" ? .88 : .83}/>
+        fill={map.theme==="meadow"?"url(#vale-painted-ground)":`url(#vale-material-${map.theme})`} opacity={map.theme==="meadow" ? .73 : .76}/>
       {map.id==="willowby" && <rect y={10*T} width={WW*T} height={13*T} fill="url(#willowby-lantern-shade)"/>}
       {Array.from({length:Math.ceil(WW*WH/23)},(_,i)=><ellipse key={i} cx={lfHash(i+9)*WW*T} cy={lfHash(i+33)*WH*T} rx={42+lfHash(i+7)*80} ry={23+lfHash(i+2)*56} fill={i%3?"url(#hq-softshade)":"url(#hq-clearing)"} />)}
       {[.16,.46,.79].map((fraction,i) => <ellipse key={i} cx={WW*T*(i%2 ? .68 : .34)} cy={WH*T*fraction} rx={WW*T*.42} ry={T*4.6} fill="url(#hq-clearing)" />)}
@@ -4005,12 +4021,35 @@ const Butterfly = ({ x, y, color, delay }) => (
 );
 
 /* ---------- Story routes and meadow trailheads ---------- */
-const MENU = ["Story", "Party", "Companidex", "Bag", "Battle Tower", "Journal", "Town map", "How it works", "Save", "Close"];
+const MENU = ["Story", "Party", "Companidex", "Bag", "Practice match", "Battle Tower", "Field post", "Journal", "Town map", "How it works", "Save", "Close"];
 const ROUTE_RIDER_SIZE = 47;
 const ROUTE_RIDER_HEIGHT = ROUTE_RIDER_SIZE * 1.12;
 const FIELD_RIDER_HEIGHT = 57;
-const FIELD_PACE = { walk: 82, run: 148 }; // world pixels per second
-const WALK_MS = 1000 * WCFG.tile / FIELD_PACE.walk, RUN_MS = 1000 * WCFG.tile / FIELD_PACE.run;
+const FIELD_PACE = { startingWalk: 64, walk: 82, run: 138 }; // world pixels per second
+const hasRunningShoes = world => world.badges.includes("c1");
+const routeStrideMs = (shoes,run) => 1000 * WCFG.tile / (shoes ? (run ? FIELD_PACE.run : FIELD_PACE.walk) : FIELD_PACE.startingWalk);
+// Route saves and interactions keep four facing directions. The stick also permits
+// diagonal tile travel so a vertical or horizontal screen gesture stays straight.
+const STICK_DIAGONALS = {
+  north:{dx:-1,dy:-1,face:"up"}, east:{dx:1,dy:-1,face:"right"},
+  south:{dx:1,dy:1,face:"down"}, west:{dx:-1,dy:1,face:"left"}
+};
+const STICK_HEADINGS = Object.entries({...DIRS,...STICK_DIAGONALS}).map(([key,step])=>{
+  const p=Array.isArray(step) ? ValeIso.project(...step) : ValeIso.project(step.dx,step.dy);
+  const len=Math.hypot(p.x,p.y);
+  return {key,x:p.x/len,y:p.y/len};
+});
+function stickHeading(x,y,previous) {
+  const angle=Math.atan2(y,x), margin=5*Math.PI/180;
+  let closest, best=Infinity;
+  for (const h of STICK_HEADINGS) {
+    const offset=angle-Math.atan2(h.y,h.x);
+    const distance=Math.abs(Math.atan2(Math.sin(offset),Math.cos(offset)))-(h.key===previous ? margin : 0);
+    if (distance<best) { best=distance; closest=h.key; }
+  }
+  return closest;
+}
+
 const SHOP = [[1, 1], [5, 5], [10, 9]]; // [balls, price in units of WCFG.ballPrice]: ten for the price of nine
 const ROUTE_PROPS = new Set(["house","sign","gate","tent","spire","summit-arch","bed","tea-table","bookcase","journal-desk","stock-shelf","register","counter","healer","plant","training-rack","dojo-banner","dojo-drum"]);
 const IsoLandscape = React.memo(function IsoLandscape({map, left=0, top=0, unit=32, gateOpen=false, night=false, interactive=false}) {
@@ -4138,7 +4177,7 @@ const IsoLandscape = React.memo(function IsoLandscape({map, left=0, top=0, unit=
 });
 
 function WorldScreen({ db, D, act, nav, now }) {
-  const w = db.world, T = WCFG.tile;
+  const w = db.world, T = WCFG.tile, shoes = hasRunningShoes(w);
   const [encounter, setEncounter] = useState(null);
   const encounterBack = useRef(null), exitTimer = useRef(null);
   const [closing, setClosing] = useState(false);
@@ -4166,7 +4205,8 @@ function WorldScreen({ db, D, act, nav, now }) {
   const [pos, setPos] = useState({ x: w.x, y: w.y, dir: w.dir || "up" });
   const [trail, setTrail] = useState(() => startTrail(m, w.x, w.y, w.dir));
   const [moving, setMoving] = useState(false);
-  const [strideMs, setStrideMs] = useState(WALK_MS);
+  const [strideMs, setStrideMs] = useState(()=>routeStrideMs(shoes,false));
+  const [strideRunning,setStrideRunning] = useState(false);
   const [running, setRunning] = useState(false);
   const [destination, setDestination] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -4188,7 +4228,20 @@ function WorldScreen({ db, D, act, nav, now }) {
   stepsRef.current = Math.min(stepsRef.current, D.steps);
   useEffect(() => { stepsRef.current = D.steps; }, [D.steps]);
   useEffect(() => { blocked.current = !!encounter || !!msg || flash || menu != null || townMap || shop != null || party != null || fade > 0 || !!starter; }, [msg, flash, menu, townMap, shop, party, fade, starter, encounter]);
-  useEffect(() => { act.registerBack(encounter ? () => { encounterBack.current?.(); return true; } : msg || menu != null || townMap || shop != null || party != null ? () => { setMsg(null); setMenu(null); setTownMap(false); setShop(null); setParty(null); return true; } : null); }, [msg, menu, townMap, shop, party, encounter]);
+  useEffect(() => {
+    act.registerBack(() => {
+      if (encounter) { encounterBack.current?.(); return true; }
+      if (starter) { setStarter(starter.confirm ? {...starter,confirm:false} : null); return true; }
+      if (msg) { setMsg(null); return true; }
+      if (shop != null) setShop(null);
+      else if (party != null) setParty(null);
+      else if (townMap) setTownMap(false);
+      else if (menu != null) setMenu(null);
+      else return false;
+      return true;
+    });
+    return () => act.registerBack(null);
+  }, [encounter,starter,msg,shop,party,townMap,menu]);
   useEffect(() => { const el = vp.current; if (!el) return; const f = () => setSize({ w: el.clientWidth, h: el.clientHeight }); f(); const ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect(); }, []);
   useEffect(() => { if (document.activeElement && document.activeElement.closest && document.activeElement.closest("nav")) document.activeElement.blur(); return () => act.saveWorld({ map: mapRef.current, x: posRef.current.x, y: posRef.current.y, dir: posRef.current.dir }); }, []);
   useEffect(() => { const t = setTimeout(() => setBanner((b) => ({ ...b, hide: true })), banner.id === 1 ? 3600 : 2400); return () => clearTimeout(t); }, [banner.id]);
@@ -4253,7 +4306,7 @@ function WorldScreen({ db, D, act, nav, now }) {
     const trainerPower = params.power ?? Math.max(8,D.power-1+Math.floor(Math.random()*2));
     const weekly = w.hall?.week === weekStart(D.today) ? w.hall.beaten : [];
     const newHallWin = hall && !weekly.includes(gym.id);
-    const reward = firstCrest ? gym.crest + " · +" + WCFG.leaderCoins + " coins"
+    const reward = firstCrest ? gym.crest + (gym.id==="c1" ? " · Running Shoes" : "") + " · +" + WCFG.leaderCoins + " coins"
       : hall ? "Keeper’s Hall · " + new Set([...weekly,gym.id]).size + "/8" + (newHallWin ? " · +15 coins" : "")
       : !gym && w.beaten[opponent.id] == null ? "+" + (params.coins ?? WCFG.trainerCoins) + " coins · +1 bond" : "+1 bond";
     stop(); blocked.current=true; runRef.current=false; setRunning(false);
@@ -4265,7 +4318,7 @@ function WorldScreen({ db, D, act, nav, now }) {
       power:gym ? gym.power+(hall ? 4+Math.min(6,Math.floor(D.hs.streak/7)) : 0) : Math.min(trainerPower, routeLesson ? routeLesson.power : Infinity),
       energy:gym ? gym.energy+(hall?20:0) : Math.min(params.energy ?? 100, routeLesson ? routeLesson.energy : Infinity)});
   };
-  const help = () => say({ who: "How it works", icon: "🗺️", text:"Tap a place to walk there, or tap someone to talk. Paths are free. Tall grass costs one step per tile.", detailLabel:"Controls and field guide", detail: `Use the arrows or WASD to walk, Shift to run and E to talk. Tap the ground to walk or double-tap to run. Tap a person, building or piece of furniture to walk over and interact. The Spark Crest opens Hilltop Meadow. Take the north trail beside the Bloom Dojo to reach Meadow Camp for one step. Each tall-grass tile costs 1 👣. When the grass rustles, follow your partner into the clearing. Weaken the wild creature, then aim a Poké Ball. Each Keeper has a specialty. From Ember Ridge onward, students train partners from the local trails. Beat both students and meet the habit goal to challenge the Keeper. Fire beats Grass, Water beats Fire, Grass beats Water, and the gym guide tells you the rest. ${worldHint(db, D)}.` });
+  const help = () => say({ who: "How it works", icon: "🗺️", text:"Tap a place to walk there, or tap someone to talk. Paths are free. Tall grass costs one step per tile.", detailLabel:"Controls and field guide", detail: `${shoes ? "Running Shoes equipped. Push the stick to the rim or double-tap a destination to run." : "Earn Running Shoes from Coach Bram at the Stone Dojo."} Use the arrows or WASD to walk and E to talk. With the shoes, hold Shift to run. Tap a person, building or piece of furniture to walk over and interact. The Spark Crest opens Hilltop Meadow. Take the north trail beside the Bloom Dojo to reach Meadow Camp for one step. Each tall-grass tile costs 1 👣. When the grass rustles, follow your partner into the clearing. Weaken the wild creature, then aim a Poké Ball. Each Keeper has a specialty. From Ember Ridge onward, students train partners from the local trails. Beat both students and meet the habit goal to challenge the Keeper. Fire beats Grass, Water beats Fire, Grass beats Water, and the gym guide tells you the rest. ${worldHint(db, D)}.` });
   const nextGym = GYMS.find((g) => !w.badges.includes(g.id));
   const noHabits = D.habits.length === 0;
   const addFirstHabit = () => { if (!ANDROID_WORLD) nav.tab("today"); nav.push("editor", {kind:"HABIT"}); };
@@ -4281,7 +4334,7 @@ function WorldScreen({ db, D, act, nav, now }) {
   const storyNow = () => {
     if (!nextGym) { const wk = weekStart(D.today), hallN = w.hall && w.hall.week === wk ? w.hall.beaten.length : 0; return say({...epilogue,who:"Keeper of the Vale",sub:`Keeper’s Hall ${hallN}/8 · ${w.ribbons || 0} ribbons · Tower best ${w.tower?.best || 0}`}); }
     const s = chapterProgress(db,D,nextGym);
-    say({ who: `Chapter ${nextGym.n} · ${gymOf(nextGym.id).lesson}`, icon: "📖", text:`Beat both trainers and ${s.text} to challenge ${nextGym.leader}.`, sub:s.progress, detail:seen.includes("ch"+nextGym.n) || (m.kind==="out" && areaIn(m,pos.y).chapter===nextGym.n) ? STORY[nextGym.n] : undefined, detailLabel:"Read chapter", progress:s.ratio,
+    say({ who: `Chapter ${nextGym.n} · ${gymOf(nextGym.id).lesson}`, icon: "📖", text:dojoObjective(w,nextGym,s), sub:s.progress, detail:seen.includes("ch"+nextGym.n) || (m.kind==="out" && areaIn(m,pos.y).chapter===nextGym.n) ? STORY[nextGym.n] : undefined, detailLabel:"Read chapter", progress:s.ratio,
       actions: noHabits ? [{label:"Continue"},{label:"Add my first habit", primary:true, run:addFirstHabit}] : undefined });
   };
 
@@ -4304,25 +4357,25 @@ function WorldScreen({ db, D, act, nav, now }) {
   };
   const endEncounter = (lost = false, result) => {
     if (exitTimer.current != null) return;
-    stop(); setClosing(true);
+    stop();
+    if (lost) arrive(respawnFor(mapRef.current));
+    setClosing(true);
+    // Prepare the destination under the arena so the dialogue fades in with the room.
+    if (lost) say({ who: "Rest House", icon: "💚", text: "Nurse Ivy restored your whole party. Everyone is ready to travel again." });
+    else if (result === "won" && encounter.opponent && encounter.kind !== "practice") {
+      const gym = encounter.match.dojo && gymOf(encounter.match.dojo);
+      say({who:encounter.opponent.name,look:encounter.opponent.look,text:encounter.opponent.kind==="RIVAL" && hasAllCrests(w.badges) ? "I’m writing that one down, Keeper. Same time tomorrow?" : (gym || encounter.opponent).win,
+        sub:encounter.firstCrest && gym.n === 1 && ValePracticeMoves[db.starter]
+          ? `${encounter.reward} · At Spark, try ${ValePracticeMoves[db.starter]} if your usual attack is resisted.` : encounter.reward,
+        actions:[{label:"OK",primary:true,run:()=>{ if (encounter.firstCrest && gym.id==="c8" && hasAllCrests([...w.badges,gym.id])) {
+          say(epilogue);
+        } }}]});
+    }
+    else if (encounter.chapter) tellStory(encounter.chapter);
     exitTimer.current = setTimeout(() => {
-      if (lost) arrive(respawnFor(mapRef.current));
       exitTimer.current = null; setEncounter(null); setClosing(false);
-      if (lost) say({ who: "Rest House", icon: "💚", text: "Nurse Ivy restored your whole party. Everyone is ready to travel again." });
-      else if (result === "won" && encounter.opponent) {
-        const gym = encounter.match.dojo && gymOf(encounter.match.dojo);
-        if (encounter.firstCrest || encounter.ribbon) act.celebrate(encounter.firstCrest
-          ? {big:true,emoji:"🏅",title:gym.crest,message:`You beat ${gym.leader}. +${WCFG.leaderCoins} coins`}
-          : {big:true,emoji:"🎀",title:"Weekly Keeper ribbon!",message:"You beat all eight Keepers this week."});
-        say({who:encounter.opponent.name,look:encounter.opponent.look,text:encounter.opponent.kind==="RIVAL" && hasAllCrests(w.badges) ? "I’m writing that one down, Keeper. Same time tomorrow?" : (gym || encounter.opponent).win,
-          sub:encounter.firstCrest && gym.n === 1 && ValePracticeMoves[db.starter]
-            ? `${encounter.reward} · At Spark, try ${ValePracticeMoves[db.starter]} if your usual attack is resisted.` : encounter.reward,
-          actions:[{label:"OK",primary:true,run:()=>{ if (encounter.firstCrest && gym.id==="c8" && hasAllCrests([...w.badges,gym.id])) {
-            say(epilogue);
-          } }}]});
-      }
-      else if (encounter.chapter) tellStory(encounter.chapter);
-    }, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 120 : 400);
+      if (result === "won" && encounter.ribbon) act.celebrate({big:true,emoji:"🎀",title:"Weekly Keeper ribbon!",message:"You beat all eight Keepers this week."});
+    }, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 120 : 560);
   };
   const enterBuilding = (b) => { const inside = MAPS[b.to]; travel({ map: inside.id, x: inside.entry.x, y: inside.entry.y, dir: "up" }); };
 
@@ -4357,7 +4410,7 @@ function WorldScreen({ db, D, act, nav, now }) {
           actions:[{label:"Later"},{label:"Open Companidex",primary:true,run:()=>nav.tab("companion")}]});
       }
       const students = g.n < 5 ? "" : g.students.map(([name,id]) => name + " (" + dimOf(creature(id).dim).label + ")").join(" and ") + " train here. ";
-      return say({ who: n.name, look: n.look, text:`Beat both trainers and ${s.text} to challenge ${g.leader}.`, sub:s.progress, detail:`${students}${g.leader} trains ${dimOf(g.dim).label} partners. Try ${counters || "your strongest partner"}.${g.n === 2 && ValePracticeMoves[db.starter] && practiceUnlocked(db,D) ? " Your starter’s " + ValePracticeMoves[db.starter] + " also deals steady neutral damage." : ""}`, detailLabel:"Battle tip", progress:s.ratio });
+      return say({ who: n.name, look: n.look, text:dojoObjective(w,g,s), sub:s.progress, detail:`${students}${g.leader} trains ${dimOf(g.dim).label} partners. Try ${counters || "your strongest partner"}.${g.n === 2 && ValePracticeMoves[db.starter] && practiceUnlocked(db,D) ? " Your starter’s " + ValePracticeMoves[db.starter] + " also deals steady neutral damage." : ""}`, detailLabel:"Battle tip", progress:s.ratio });
     }
     if (!comp) return say({ who: n.name, look: n.look, text: "Come back when you have a companion of your own!" });
     if (n.kind === "LEADER") {
@@ -4369,7 +4422,7 @@ function WorldScreen({ db, D, act, nav, now }) {
       if (w.beaten["dojo:" + g.id] === D.today) return say({ who: n.name, look: n.look, text: `${g.win} One match a day is plenty.` });
       if (w.hp <= 15) return say({ who: n.name, look: n.look, text: `${comp.name} needs rest first. Visit the Rest House.` });
       const allEight = hasAllCrests(w.badges), wk = weekStart(D.today), hallN = w.hall && w.hall.week === wk ? w.hall.beaten.length : 0, hallDone = w.hall && w.hall.week === wk && w.hall.beaten.includes(g.id);
-      return say({ who: n.name, look: n.look, text: allEight ? `Keeper's Hall! I train at full strength now, scaled to your streak. ${g.win}` : has ? `Back for a rematch? I'll go all out.` : `${g.hello} My partner's power is ${g.power}; yours is ${D.power}.${D.power < g.power ? " Every habit and task you finish makes you stronger." : ""}`, sub: allEight ? `Keeper's Hall · ${hallN} of 8 beaten this week${hallDone ? "" : " · +15 coins"}` : has ? `You hold the ${g.crest}. A rematch gives +1 bond.` : `Win the ${g.crest} and +${WCFG.leaderCoins} coins`,
+      return say({ who: n.name, look: n.look, text: allEight ? `Keeper's Hall! I train at full strength now, scaled to your streak. ${g.win}` : has ? `Back for a rematch? I'll go all out.` : `${g.hello} My partner's power is ${g.power}; yours is ${D.power}.${D.power < g.power ? " Every habit and task you finish makes you stronger." : ""}`, sub: allEight ? `Keeper's Hall · ${hallN} of 8 beaten this week${hallDone ? "" : " · +15 coins"}` : has ? `You hold the ${g.crest}. A rematch gives +1 bond.` : `Win the ${g.crest}${g.id==="c1" ? ", Running Shoes" : ""} and +${WCFG.leaderCoins} coins`,
         actions: [{ label: "Not now" }, ...(db.owned.length > 1 ? [{ label: "Switch", run: () => setParty(0) }] : []), { label: "Challenge", primary: true, run: () => challenge({ mode: "LEADER", dojo: g.id }) }] });
     }
     if (n.kind === "RIVAL") {
@@ -4421,8 +4474,12 @@ function WorldScreen({ db, D, act, nav, now }) {
     if (sign) return {label:"Read sign", run:()=>say({who:sign[0], icon:"🪧", text:sign[1]})};
   };
 
-  const tryStep = (dir) => {
-    const p = posRef.current, [dx, dy] = DIRS[dir], nx = p.x + dx, ny = p.y + dy, t = tile(nx, ny);
+  const tryStep = (heading) => {
+    const p = posRef.current, diagonal = STICK_DIAGONALS[heading], dir = diagonal?.face || heading;
+    const [dx,dy] = diagonal ? [diagonal.dx,diagonal.dy] : DIRS[dir];
+    const nx = p.x + dx, ny = p.y + dy, t = tile(nx, ny);
+    if (diagonal && (!openForCompanion(m,p.x+dx,p.y) || !openForCompanion(m,p.x,p.y+dy) ||
+        !openForCompanion(m,nx,ny))) return false;
     if (p.dir !== dir) { posRef.current = { ...p, dir }; setPos(posRef.current); }
     const n = nAt(m, nx, ny); if (n) { talk(n); return false; }
     if (!indoor) {
@@ -4441,7 +4498,7 @@ function WorldScreen({ db, D, act, nav, now }) {
       const lane=dir==="down" && p.x===nx && openForCompanion(m,p.x+1,p.y) && openForCompanion(m,nx+1,ny) ? 1 : 0;
       return {x:p.x,y:p.y,face:p.x>tr.x ? -1 : p.x<tr.x ? 1 : tr.face || 1,side,up,lane};
     });
-    abSfx.step(indoor ? "wood" : t === "," ? "grass" : "path", runRef.current || drive.current.runPath);
+    abSfx.step(indoor ? "wood" : t === "," ? "grass" : "path", runRef.current || drive.current.runPath || drive.current.stickFast);
     posRef.current = { x: nx, y: ny, dir }; setPos(posRef.current);
     const a = areaIn(m, ny), entered = !indoor && a !== areaIn(m, p.y);
     const chapter = entered && a.chapter && !seen.includes("ch" + a.chapter) ? a.chapter : null;
@@ -4501,12 +4558,30 @@ function WorldScreen({ db, D, act, nav, now }) {
     setPos(posRef.current);
     facingAction(posRef.current)?.run();
   };
+  // Practice uses the regular arena and a temporary roster, with no campaign transactions.
+  const practiceMatch = () => {
+    if (!comp) return say({who:"Practice match", text:"Meet Nana Rue in Willowby to choose your partner first."});
+    const gym = nextGym || GYMS[GYMS.length-1];
+    const room = MAPS["gym-"+gym.id];
+    const opponent = room.npcs.find(n=>n.kind==="LEADER");
+    const id = gym.cid;
+    say({who:"Practice match",look:opponent.look,
+      text:`Try your moves against ${opponent.name}’s ${creature(id).name}. Both sides start at full health.`,
+      sub:"Free practice · No rewards or changes to party health",
+      actions:[{label:"Back"},{label:"Practice",primary:true,run:()=>{
+        stop(); blocked.current=true; runRef.current=false; setRunning(false);
+        setEncounter({kind:"practice",id,opponent,area:gym.name,court:room,gateOpen:true,night:false,
+          origin:{x:4,y:7,dir:"up"},match:{mode:"PRACTICE"},power:D.power,energy:100,storyChapter:gym.n});
+      }}]});
+  };
   const chooseMenu = (i) => {
     setMenu(null);
     const item = MENU[i];
     if (item === "Story") storyNow();
     else if (item === "Party") { if (!comp) say({ who: "Party", icon: "🎒", text: "No partner yet. Talk to Nana Rue: she has three Poké Balls for you." }); else setParty(0); }
     else if (item === "Companidex") nav.tab("companion");
+    else if (item === "Field post") nav.push("post");
+    else if (item === "Practice match") practiceMatch();
     else if (item === "Battle Tower") {
       const t = w.tower || { floor: 1, best: 0 };
       if (!hasAllCrests(w.badges)) say({ who: "Battle Tower", icon: "🗼", text: `The Battle Tower opens for Keepers: earn all eight crests first. You have ${w.badges.length} of 8. One floor a day, each harder than the last.` });
@@ -4551,7 +4626,7 @@ function WorldScreen({ db, D, act, nav, now }) {
     if (townMap) { setTownMap(false); return; }
     if (menu != null) { setMenu(null); return; }
     if (msg) { const cancel = msg.actions.find((a) => !a.primary); setMsg(null); if (cancel && cancel.run) cancel.run(); return; }
-    runRef.current = true; setRunning(true);
+    runRef.current = shoes; setRunning(shoes);
   };
   const pressStart = () => { if (starter || msg || flash || shop != null || party != null) return; stop(); setTownMap(false); setMenu((mm) => (mm == null ? 0 : null)); };
   const pressSelect = () => { if (starter || msg || flash || menu != null || shop != null || indoor) return; stop(); setTownMap((v) => !v); };
@@ -4564,19 +4639,26 @@ function WorldScreen({ db, D, act, nav, now }) {
     if (msg) { const n = msg.actions.length; if (n > 1 && (dir === "left" || dir === "up")) setSel((s) => (s + n - 1) % n); if (n > 1 && (dir === "right" || dir === "down")) setSel((s) => (s + 1) % n); return true; }
     return false;
   };
-  ui.current = { pressA, pressB, pressStart, pressSelect, dirPress, encounter, finishRoute };
+  ui.current = { back: () => { if (starter && !starter.confirm) setStarter(null); else pressB(true); }, pressA, pressB, pressStart, pressSelect, dirPress, encounter, finishRoute };
 
   // A stride owns its duration, including when Shift changes halfway through a tile.
   const readyAt = useRef(0), movingRef = useRef(false);
   const setMovingNow = (v) => { if (movingRef.current !== v) { movingRef.current = v; setMoving(v); } };
   const takeStep = (dir, now) => {
     if (now < readyAt.current || blocked.current) return;
-    const ms = runRef.current || drive.current.runPath ? RUN_MS : WALK_MS;
+    const fast = shoes && !!(runRef.current || drive.current.runPath || drive.current.stickFast);
+    const ms = routeStrideMs(shoes,fast) * (STICK_DIAGONALS[dir] ? Math.SQRT2 : 1);
+    setStrideRunning(fast);
+    drive.current.queued = null;
     const moved = stepRef.current(dir);
-    readyAt.current = now + ms;
+    // A blocked step should not cost a whole stride before the player can turn.
+    readyAt.current = moved ? now + ms : now + 75;
     setStrideMs(ms);
     setMovingNow(moved);
-    if (!moved && !drive.current.hold) stop();
+    if (!moved) {
+      if (drive.current.hold) drive.current.blockedDir = dir;
+      else stop();
+    }
   };
   stepNowRef.current = (dir) => takeStep(dir, performance.now());
   useEffect(() => {
@@ -4584,8 +4666,8 @@ function WorldScreen({ db, D, act, nav, now }) {
     let frame;
     const advance = (now) => {
       if (now >= readyAt.current) {
-        const d = drive.current, dir = !blocked.current && (d.hold || d.path.shift());
-        if (dir) takeStep(dir, now);
+        const d = drive.current, dir = !blocked.current && (d.queued || d.hold || d.path.shift());
+        if (dir && d.blockedDir!==dir) takeStep(dir, now);
         else {
           setMovingNow(false);
           if (!blocked.current && d.tapped) ui.current.finishRoute(d.stand);
@@ -4600,13 +4682,14 @@ function WorldScreen({ db, D, act, nav, now }) {
     const dirs = { arrowup: "up", arrowdown: "down", arrowleft: "left", arrowright: "right", w: "up", s: "down", a: "left", d: "right" };
     const held = new Map(), runners = new Set();
     const down = (e) => {
-      if ((e.key==="Enter" || e.key===" ") && e.target.closest?.(".starter-room button,.route-dialog button,.route-dialog summary")) return;
+      if ((e.key==="Enter" || e.key===" ") && e.target.closest?.("button,summary")) return;
       if (e.target.closest?.("input,textarea,select,[contenteditable=true]") || e.ctrlKey || e.metaKey || e.altKey) return;
       if (ui.current.encounter) { held.clear(); runners.clear(); return; }
+      if (e.key === "Escape" && !e.repeat && blocked.current) { ui.current.back(); return; }
       const key = e.key.toLowerCase(), dir = dirs[key];
       if (dir) {
         e.preventDefault(); if (e.repeat || ui.current.dirPress(dir) || blocked.current) return;
-        held.set(key, dir); setDestination(null); drive.current = { hold: dir, path: [] }; stepNowRef.current(dir); return;
+        held.set(key, dir); setDestination(null); drive.current = { hold: dir, queued:dir, path: [] }; stepNowRef.current(dir); return;
       }
       if (e.repeat) return;
       if (["z", "e", " "].includes(key)) { e.preventDefault(); ui.current.pressA(); }
@@ -4630,7 +4713,7 @@ function WorldScreen({ db, D, act, nav, now }) {
     if (blocked.current || !mapEl.current) return;
     const r = vp.current.getBoundingClientRect();
     const local=new DOMPoint(e.clientX-r.left,e.clientY-r.top).matrixTransform(new DOMMatrixReadOnly(getComputedStyle(mapEl.current).transform).inverse());
-    const picked = ValeIso.targetAt(mapEl.current,e.clientX,e.clientY);
+    const picked = ValeIso.targetAt(mapEl.current.parentElement,e.clientX,e.clientY);
     const [x,y] = picked ? picked.split(",").map(Number) : [Math.floor(local.x/T),Math.floor(local.y/T)];
     const from = posRef.current, to = {x,y}, t = tile(x,y);
     let path, stand;
@@ -4642,26 +4725,39 @@ function WorldScreen({ db, D, act, nav, now }) {
     }
     stop();
     if (!path) return;
-    const now = performance.now(), runPath = now - lastMapTap.current < 320;
+    const now = performance.now(), runPath = shoes && now - lastMapTap.current < 320;
     lastMapTap.current = now;
     drive.current = {hold:null,path,runPath,stand,tapped:true};
     if (path.length) setDestination(stand || to);
   };
-  const pad = (dir) => ({
-    onPointerDown: (e) => { e.preventDefault(); if (ui.current.dirPress(dir)) return; if (blocked.current) return; setDestination(null); drive.current = { hold: dir, path: [] }; stepNowRef.current(dir); },
-    onPointerUp: () => { if (drive.current.hold === dir) drive.current.hold = null; },
-    onPointerLeave: () => { if (drive.current.hold === dir) drive.current.hold = null; },
-    onPointerCancel: () => { drive.current.hold = null; },
-    onContextMenu: (e) => e.preventDefault(),
-  });
-
+  const stopStick = cancelled => {
+    const d=drive.current;
+    if (!d.fromStick) return;
+    d.hold=null;
+    d.stickFast=false;
+    d.blockedDir=null;
+    if (cancelled) d.queued=null;
+  };
+  const steerStick = (x,y) => {
+    if (blocked.current) return;
+    const strength=Math.hypot(x,y);
+    if (!strength) { if (drive.current.fromStick) stopStick(true); else stop(); return; }
+    const current=drive.current;
+    const dir=stickHeading(x,y,current.fromStick && current.hold);
+    const fast=shoes && strength >= (current.fromStick && current.stickFast ? .76 : .88);
+    if (current.fromStick && current.hold===dir) { current.stickFast=fast; return; }
+    setDestination(null);
+    drive.current={fromStick:true,hold:dir,queued:dir,path:[],stickFast:fast};
+    stepNowRef.current(dir);
+  };
+  const choosing = !!(msg || starter || menu!=null || party!=null || shop!=null || townMap);
   const mapW = m.rows[0].length * T, mapH = m.rows.length * T;
   const routeZoom=indoor ? Math.min(1.65,Math.max(.83,size.w/380)) : Math.min(1.95,Math.max(1.28,size.w/520));
   const routeFoot={x:(pos.x+.5)*T,y:(pos.y+.9375)*T};
   const cameraShift=size.h*.09;
   const routeMatrix=ValeIso.camera(routeFoot.x,routeFoot.y,routeZoom,size.w,size.h,0,cameraShift);
   const hr = now.min / 60, night = !indoor && (hr >= 20 || hr < 5.5);
-  const tint = indoor ? "transparent" : night ? "rgba(24,32,90,.36)" : hr >= 17.5 ? "rgba(255,140,60,.14)" : hr < 7 ? "rgba(255,190,140,.12)" : "transparent";
+  const tint = indoor ? "transparent" : night ? "rgba(64,101,168,.12)" : hr >= 17.5 ? "rgba(255,166,83,.075)" : hr < 7 ? "rgba(255,213,143,.07)" : "transparent";
   const dur = strideMs / 1000;
   const glide = fade ? "none" : `transform ${dur}s linear`;
   // sprite sizes: feet sit 2px above the tile's bottom edge, centred on the tile
@@ -4677,20 +4773,22 @@ function WorldScreen({ db, D, act, nav, now }) {
   const hpColor = w.hp > 50 ? "rgb(var(--primary))" : w.hp > 20 ? "rgb(var(--amber))" : "rgb(var(--coral))";
   const tm = Math.min((size.w - 28) / mapW, (size.h - (m.id === "willowby" ? 136 : 88)) / mapH);
   const th = THEMES[m.theme] || THEMES.meadow;
+  const atlas = RouteScenery.atlasUrl("atlas",gateOpen);
+  useEffect(()=>{if(m.id==="willowby"){const image=new Image();image.src=atlas;image.decode().catch(()=>{});}},[m.id,atlas]);
   const chapter = chapterAt(m,pos.y);
   const marker = (n) => ((n.kind === "TRAINER" || n.kind === "RIVAL") && w.beaten[n.id] !== D.today) || (n.kind === "LEADER" && !w.badges.includes(n.gym));
 
   return (
     <div className="journey-world" data-region={indoor ? "interior" : m.theme} data-chapter={chapter} style={{...chapterStyles[chapter],"--route-light":tint}}>
-      <header className="trail-header"><div><small>{`Chapter ${chapter} · ${GYMS[chapter-1].lesson}`}</small>
-        <strong>{areaIn(m, pos.y).name}</strong></div>
+      <header className="trail-header"><div><small>{encounter?.kind==="practice" ? "Practice match" : `Chapter ${chapter} · ${GYMS[chapter-1].lesson}`}</small>
+        <strong>{encounter?.kind==="practice" ? encounter.area : areaIn(m, pos.y).name}</strong></div>
         <SoundControls/>
         <button type="button" disabled={!!encounter || !!msg || !!starter || flash || !!fade} onClick={() => ui.current.pressStart()} aria-label="Journey menu"><I.Menu size={18} /> Menu</button>
       </header>
       <div className="story-stage" style={{"--grass-x":size.w/2+"px","--grass-y":(size.h/2+cameraShift)+"px"}}>
         <div className={cx("story-trail", encounter && !closing && "focusing")} inert={encounter ? "" : undefined} aria-hidden={encounter ? true : undefined}>
           <div ref={vp} style={msg || starter ? {touchAction:"pan-y"} : undefined} className="journey-map relative flex-1 min-h-0 overflow-hidden touch-none" data-iso-sky={indoor?"inside":night?"night":"day"} onClick={onMapClick}>
-            <ValeIso.Context.Provider value={true}><div className="trail-scenery absolute inset-0"><div data-iso-world={m.id} ref={mapEl} className="absolute left-0 top-0" style={{ width: mapW, height: mapH, transformOrigin:"0 0", transform: routeMatrix, transition: glide }}>
+            <ValeIso.Context.Provider value={true}><div className="trail-scenery absolute inset-0"><RouteScenery.World key={m.id} map={m} worldRef={mapEl} width={mapW} height={mapH} view={size} matrix={routeMatrix} glide={glide} gateOpen={gateOpen} night={night}>
               {indoor ? <InteriorArt groundOnly map={m} artId={"terrain-"+m.id} /> : <MapArt groundOnly map={m} artId={"terrain-"+m.id} gateOpen={gateOpen} badges={w.badges} night={night} />}
               <IsoLandscape map={m} gateOpen={gateOpen} night={night} interactive/>
               {destination && <span aria-hidden="true" className="route-destination" style={{left:(destination.x+.5)*T,top:(destination.y+.6)*T}}/>}
@@ -4699,34 +4797,45 @@ function WorldScreen({ db, D, act, nav, now }) {
               {comp && <div ref={companionTrack} style={{ ...ent(companionX,trail.y,-1,COMP_DY,COMP_DX) }}>
                 {FieldActors.creature(comp.id) ? <FieldActors.Sprite id={comp.id} size={COMP_PX} artHeight={FieldActors.worldHeight(comp.id, ROUTE_RIDER_HEIGHT)} foot={COMP_PX*.93}
                   facing={trail.side ? (trail.face === -1 ? "right" : "left") : trail.up ? "up" : "down"} track={companionTrack}
-                  tileX={companionX*T+COMP_DX} tileY={trail.y*T+COMP_DY} scene={mapId} duration={fade ? 0 : dur*1000} running={moving && strideMs === RUN_MS} />
+                  tileX={companionX*T+COMP_DX} tileY={trail.y*T+COMP_DY} scene={mapId} duration={fade ? 0 : dur*1000} running={moving && strideRunning} />
                   : <div style={{ "--cstep": `${dur * 2}s` }}>
                   <div className={moving && !trail.side ? "hq-waddle" : ""} style={{ "--step": `${dur}s` }}><div className={moving ? "hq-chop" : "hq-cidle"} style={{ "--step": `${dur}s` }}>
                     {trail.side ? <CreatureSide c={comp} size={COMP_PX} walking={moving} flip={trail.face !== -1} /> : <CreatureArt c={comp} size={COMP_PX} mood={w.hp < 25 ? "resting" : "happy"} flip={trail.face === -1} back={!!trail.up} />}
                   </div></div>
                 </div>}
               </div>}
-              <div ref={riderTrack} style={{...ent(pos.x,pos.y,1,PERSON_DY),opacity:comp && tightFollow ? .68 : 1}}><div style={{ marginLeft: PERSON_DX }}><FieldActors.Sprite id="rider" size={PERSON_PX} height={PERSON_PX*1.25} foot={PERSON_PX*1.2} facing={pos.dir}
-                track={riderTrack} tileX={pos.x*T} tileY={pos.y*T+PERSON_DY} scene={mapId} duration={fade ? 0 : dur*1000} running={moving && strideMs === RUN_MS} /></div></div>
-              {!indoor && !night && [0, 1].map((i) => <div key={"cl" + i} className="absolute pointer-events-none" style={{ top: i ? Math.min(600, mapH - 140) : 170, left: 0, width: 250, height: 110, borderRadius: "50%", background: "rgba(20,50,25,.13)", filter: "blur(16px)", zIndex: 95, animation: `hq-cloud ${70 + i * 25}s ${-i * 35}s linear infinite` }} />)}
-            </div></div></ValeIso.Context.Provider>
-            <div className="absolute inset-0 pointer-events-none transition-colors duration-1000" style={{ background: tint }} />
+              <div ref={riderTrack} style={{...ent(pos.x,pos.y,1,PERSON_DY),opacity:comp && tightFollow ? .68 : 1}}><div style={{ marginLeft: PERSON_DX }}><FieldActors.Sprite id="rider" shoes={shoes} size={PERSON_PX} height={PERSON_PX*1.25} foot={PERSON_PX*1.2} facing={pos.dir}
+                track={riderTrack} tileX={pos.x*T} tileY={pos.y*T+PERSON_DY} scene={mapId} duration={fade ? 0 : dur*1000} running={moving && strideRunning} /></div></div>
+              {!indoor && !night && [0, 1].map((i) => <div key={"cl" + i} className="absolute pointer-events-none" style={{ top: i ? Math.min(600, mapH - 140) : 170, left: 0, width: 250, height: 110, borderRadius: "50%", background: "rgba(43,91,70,.065)", filter: "blur(16px)", zIndex: 95, animation: `hq-cloud ${70 + i * 25}s ${-i * 35}s linear infinite` }} />)}
+            </RouteScenery.World></div></ValeIso.Context.Provider>
+            <div className="absolute inset-0 pointer-events-none route-atmosphere" />
             {starter && <StarterScene sel={starter.sel} setSel={(i) => setStarter({ sel: i, confirm: false })} confirm={starter.confirm} onPick={() => setStarter((x) => ({ ...x, confirm: true }))} onConfirm={confirmStarter} onBack={() => setStarter((x) => ({ ...x, confirm: false }))} />}
-            <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse at 50% 45%, transparent 58%, rgba(0,20,10,.26))" }} />
+
 
             <div className="trail-resources absolute left-2 right-2 top-2 flex items-center gap-1 pointer-events-none z-20">
               {comp && <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] pl-1 pr-2.5 h-8 flex items-center gap-1.5" aria-label={`${comp.name} energy ${w.hp} of 100`}>
                 <CreatureArt c={comp} size={26} /><div className="w-10"><Progress value={w.hp / 100} color={hpColor} className="h-2" /></div><span className="font-retro text-[17px] leading-none tabular-nums text-fg">{w.hp}</span>
               </div>}
               <div className="flex-1" />
-              <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-2 h-8 flex items-center gap-1 font-retro text-[19px] leading-none tabular-nums text-fg" aria-label={`${D.steps} steps`}><I.Footprints size={15}/> {D.steps}</div>
-              <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-2 h-8 flex items-center gap-1 font-retro text-[19px] leading-none tabular-nums text-fg" aria-label={`${D.balls} Poké Balls`}><PokeBall size={15} />{D.balls}</div>
+              <button type="button" className="trail-supplies rounded-full px-2 flex items-center gap-1.5 tabular-nums"
+                aria-label={`Trail supplies, ${D.steps} steps and ${D.balls} Poké Balls. View today’s earnings`}
+                disabled={!!encounter || !!msg || flash || menu != null || townMap || shop != null || party != null || fade > 0 || !!starter}
+                onPointerDown={e => e.stopPropagation()} onClick={e => {
+                  e.stopPropagation();
+                  const earned = D.fieldEarningsToday();
+                  say({who:"Today’s trail supplies", icon:"👣",
+                    text: earned.steps || earned.balls
+                      ? `You earned ${earned.steps} steps and ${earned.balls} Poké Ball${plural(earned.balls)} today. You have ${D.steps} steps and ${D.balls} Poké Ball${plural(D.balls)} available.`
+                      : `You have ${D.steps} steps and ${D.balls} Poké Ball${plural(D.balls)} available. Your first habit check-in today earns ${WCFG.perHabit} steps and a Poké Ball.`});
+                }}>
+                <I.Footprints size={15}/>{D.steps}<span aria-hidden="true">·</span><PokeBall size={15}/>{D.balls}
+              </button>
               <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-2 h-8 flex items-center gap-1 font-retro text-[19px] leading-none tabular-nums text-fg" aria-label={`${w.badges.length} of 8 crests`}><I.Award size={15}/> {w.badges.length}/8</div>
             </div>
             {banner.id !== 1 && !banner.hide && <div key={banner.id} className="absolute top-[48px] left-1/2 -translate-x-1/2 z-20 anim-drop pointer-events-none flex flex-col items-center gap-1">
               <div className="retro-box font-retro text-[20px] leading-6 px-4 py-0.5 whitespace-nowrap">{banner.name}</div>
             </div>}
-            {running && !msg && <div className="absolute left-2 bottom-2 z-20 font-retro text-[16px] text-white bg-black/40 rounded px-1.5 pointer-events-none">RUN »</div>}
+            {(running || (moving && strideRunning)) && !msg && <div className="route-run-hint">Running</div>}
 
             {msg && <section key={msg.who+msg.text} className="route-dialog" role="dialog" aria-label={msg.who} onClick={e=>e.stopPropagation()}>
               <header>{msg.look ? <span className="dialog-portrait"><Person look={msg.look} size={32} portrait/></span>
@@ -4781,7 +4890,10 @@ function WorldScreen({ db, D, act, nav, now }) {
                 <div className="map-title">{areaIn(m, pos.y).name}</div>
                 <div className="route-atlas" style={{ width: mapW * tm, height: mapH * tm }}>
                   <div style={{ position: "relative", width: mapW, height: mapH, transform: `scale(${tm})`, transformOrigin: "0 0" }}>
-                    <MapArt map={m} gateOpen={gateOpen} badges={w.badges} night={false} />
+                    {m.id==="willowby" ? <>
+                      <img src={atlas} width={mapW} height={mapH} alt="" style={{width:mapW,height:mapH,maxWidth:"none"}}/>
+                      {m.buildings.filter(b=>b.gym && w.badges.includes(b.gym)).map(b=><span key={b.gym} aria-label={b.name+" cleared"} className="atlas-crest" style={{left:(b.x+b.w)*T-20,top:b.y*T-1}}>{gymOf(b.gym).n}</span>)}
+                    </> : <MapArt map={m} gateOpen={gateOpen} badges={w.badges} night={false} />}
                     <span className="absolute rounded-full" style={{ left: pos.x * T + 4, top: pos.y * T + 4, width: 24, height: 24, background: "#FF3B3B", boxShadow: "0 0 0 5px #fff", animation: "hq-cursor-blink .8s steps(2) infinite" }} />
                   </div>
                   {m.id === "willowby" && <span className="camp-pin" title="North trail to Meadow Camp" style={{left:(MEADOW_CAMP.x+.5)/m.rows[0].length*100+"%"}}><I.Flag size={12}/></span>}
@@ -4791,20 +4903,18 @@ function WorldScreen({ db, D, act, nav, now }) {
               </div>
             )}
             {fade > 0 && <div className="absolute inset-0 z-50 bg-black pointer-events-none" style={{ opacity: fade === 1 ? 1 : 0, transition: "opacity .25s" }} />}
-            {flash && <div className="absolute inset-0 z-50 pointer-events-none">
-              <div className="absolute inset-0 bg-white" style={{ animation: "hq-flash .45s ease-in-out forwards" }} />
-              {Array.from({ length: 8 }, (_, i) => <div key={i} className="absolute left-0 right-0 bg-[#121214]" style={{ top: `${i * 12.5}%`, height: "12.7%", transformOrigin: i % 2 ? "right" : "left", transform: "scaleX(0)", animation: "hq-bars .35s .45s ease-in forwards" }} />)}
-            </div>}
+            {flash && <div className="absolute inset-0 z-50 pointer-events-none" style={{background:"rgba(40,62,53,.12)",animation:"clearing-fade .4s ease-out both"}}/>}
           </div>
-      <div className="trail-controls" style={starter ? {display:"none"} : undefined}>
-        <div className="trail-pad" role="group" aria-label="Movement">{[["up",0],["left",-90],["right",90],["down",180]].map(([direction, rotation]) =>
-          <button key={direction} type="button" aria-label={direction} className={direction} {...pad(direction)}><I.ChevronUp size={20} style={{ transform: `rotate(${msg||starter||menu!=null||party!=null||shop!=null?rotation:{up:60,left:-60,right:120,down:-120}[direction]}deg)` }} /></button>)}</div>
+      {!choosing && (!encounter || closing) && !fade && !flash && <div className="trail-controls" data-shoes={shoes ? "equipped" : "locked"}>
+        <FieldJoystick onVector={steerStick} onRelease={stopStick} onStep={dir=>{
+          if (blocked.current) return;
+          stop(); drive.current.queued=dir; stepNowRef.current(dir);
+        }}/>
         <div className="trail-actions">
           <button type="button" onClick={pressA} title={actionLabel+" (E)"} className="trail-talk"><I.MessageCircle size={15}/><span>{actionLabel}</span></button>
-          <button type="button" onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); pressB(true); }} onPointerUp={() => pressB(false)} onPointerCancel={() => pressB(false)}><I.Footprints size={15}/>{msg || starter || menu != null || shop != null || party != null || townMap ? "Back" : "Hold to run"}</button>
-          <button type="button" onClick={pressSelect} disabled={indoor || !!msg || !!starter}><I.Map size={15}/>Map</button>
+          <button type="button" onClick={pressSelect} disabled={indoor}><I.Map size={15}/>Map</button>
         </div>
-      </div>
+      </div>}
         </div>
         {encounter && <section className={cx("focus-field",closing && "leaving")} aria-label={encounter.opponent ? "Trainer battle" : "Meadow encounter"} inert={closing ? "" : undefined}>
           <StoryField db={db} D={D} act={act} now={now} params={{area:encounter.area,encounter,tint}} onExit={endEncounter} backRef={encounterBack} />
@@ -5242,7 +5352,7 @@ function JourneyOverview({ db, D, onPlay, inWorld, chapter, venue }) {
 }
 
 const ANDROID_WORLD = location.origin === "https://appassets.androidplatform.net";
-const WORLD_TABS = [["world", "Explore", I.Map], ["companion", "Companidex", I.Sprout], ["post", "Field post", I.BookOpen], ["journal", "Journal", I.BookOpen]];
+const nativeGameTab = () => location.hash === "#companion" ? "companion" : "world";
 const nativeClock = () => { const d = new Date(); return {day:realToday(),min:d.getHours()*60+d.getMinutes()}; };
 
 // Room owns the tracker. Keep campaign-only data and the companion that earned each check-in.
@@ -5302,7 +5412,7 @@ function App({saved, roomRevision}) {
     return () => { clearInterval(timer); window.removeEventListener("resize", sizePlayfield); window.removeEventListener("habitquest-data", sync); document.removeEventListener("visibilitychange", clockTick); };
   }, []);
   const [routeChapter,setRouteChapter]=useState(()=>chapterAt(MAPS[db.world.map] || MAPS.willowby,db.world.y));
-  const [stack, setStack] = useState([{ route: location.hash === "#world" || new URLSearchParams(location.search).get("mode") === "field-demo" ? "world" : saved?.tab || "welcome" }]);
+  const [stack, setStack] = useState([{ route: ANDROID_WORLD ? nativeGameTab() : location.hash === "#world" || new URLSearchParams(location.search).get("mode") === "field-demo" ? "world" : saved?.tab || "welcome" }]);
   const [hop, setHop] = useState(0);
   const [popups, setPopups] = useState([]);
   const [notif, setNotif] = useState(null);
@@ -5316,8 +5426,14 @@ function App({saved, roomRevision}) {
   React.useLayoutEffect(() => {
     if (scheme === "system") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = scheme;
-    try { localStorage.setItem("habit-quest:appearance", scheme); } catch {}
+    if (!ANDROID_WORLD) try { localStorage.setItem("habit-quest:appearance", scheme); } catch {}
   }, [scheme]);
+  useEffect(() => {
+    if (!ANDROID_WORLD) return;
+    const apply = e => { if (["light","dark"].includes(e.detail)) setScheme(e.detail); };
+    window.addEventListener("habitquest-appearance",apply);
+    return () => window.removeEventListener("habitquest-appearance",apply);
+  }, []);
   const [signals, setSignals] = useState([{ t: "08:10", text: "App opened" }]);
   const backHandler = useRef(null);
   const campaignRevision = useRef(0), revision = campaignRevision.current;
@@ -5341,7 +5457,7 @@ function App({saved, roomRevision}) {
     }
   }
   React.useLayoutEffect(() => {
-    disk.current.snapshot = {version:1,calendarDay:realToday(),now,db,tab:stack[0].route};
+    disk.current.snapshot = {version:1,calendarDay:realToday(),now,db,tab:stack[0].route,partnerForm:D.form?.id};
     disk.current.dirty = true;
     flushSave();
   }, [db,now,stack[0].route]);
@@ -5377,9 +5493,11 @@ function App({saved, roomRevision}) {
 
   function openNative(route, params = {}) {
     if (!ANDROID_WORLD) return false;
-    const page = {today:"today", journal:"journal", progress:"history", settings:"settings", zones:"zones",
+    const gameTab = ["world","companion"].includes(route) && route !== nativeGameTab();
+    const page = gameTab ? route : {today:"today", journal:"journal", progress:"insights", settings:"settings", zones:"zones",
       editor:params.kind === "TASK" ? "task" : "habit"}[route];
     if (!page) return false;
+    flushSave();
     location.assign("/native/" + page);
     return true;
   }
@@ -5388,6 +5506,12 @@ function App({saved, roomRevision}) {
     back: () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)),
     tab: (route) => openNative(route) || setStack([{ route }]),
   };
+  useEffect(() => {
+    if (!ANDROID_WORLD) return;
+    const syncTab = () => setStack([{route:nativeGameTab()}]);
+    window.addEventListener("hashchange",syncTab);
+    return () => window.removeEventListener("hashchange",syncTab);
+  }, []);
   const top = stack[stack.length - 1];
 
   // Popups wait during phone calls (AudioManager mode) and quiet hours; without the overlay permission they become notifications.
@@ -5402,7 +5526,7 @@ function App({saved, roomRevision}) {
   const act = {
     equipLesson: (id, equip) => upd(x => !x.world.badges.includes("c6") || !lessonFor(id) ? x :
       {...x, owned:x.owned.map(o => o.id === id ? {...o,keeperMove:equip} : o)}),
-    registerBack: (fn) => { backHandler.current = fn; },
+    registerBack: (fn) => { backHandler.current = {screen:top, fn}; },
     toast,
     tick: (hid) => upd((x) => x.sessions.some((s) => s.habitId === hid && s.day === now.day && s.status === "CONFIRMED") ? x : ({ ...x, sessions: [...x.sessions.filter((s) => !(s.habitId === hid && s.day === now.day && s.status === "IN_PROGRESS")), { id: nid(), habitId: hid, day: now.day, start: now.min, end: null, status: "CONFIRMED", scheduled:x.habits.find(h=>h.id===hid).days[weekday(now.day)], evidence: false, source: "MANUAL", ws: x.habits.find((h) => h.id === hid).ws, we: x.habits.find((h) => h.id === hid).we, comp: x.companion }] })),
     start: (hid) => { upd((x) => ({ ...x, sessions: [...x.sessions, { id: nid(), habitId: hid, day: now.day, start: now.min, status: "IN_PROGRESS", source: "MANUAL", evidence: false }] })); toast("Started. Tap Finish when you're done."); },
@@ -5425,7 +5549,7 @@ function App({saved, roomRevision}) {
       tasks: x.tasks.map((t) => (keys.includes("t" + t.id) ? { ...t, doneDay: now.day, comp: x.companion } : t)) })),
     chooseStarter: (cid, quiet=false) => { upd((x) => x.starterChosen ? x : ({ ...x, eggsResolved: x.starterPending ? Math.max(x.eggsResolved, 1) : x.eggsResolved, starterPending: false, starterChosen: true, owned: [...x.owned, { id: cid, day: now.day }], companion: cid, starter: cid, journeyDay: now.day, dex: [...new Set([...(x.dex || []), ...STARTERS])] })); if (!quiet) toast(creature(cid).name+" joined you!"); },
     sawCreature: (id) => upd((x) => ((x.dex || []).includes(id) ? x : { ...x, dex: [...(x.dex || []), id] })),
-    setCompanion: (cid, quiet) => { upd((x) => cid === x.companion ? x : ({ ...x, companion: cid, world: { ...x.world,
+    setCompanion: (cid, quiet) => { upd((x) => cid === x.companion || !x.owned.some(o => o.id === cid) ? x : ({ ...x, companion: cid, world: { ...x.world,
       hp: x.world.fieldHealth?.[cid] ?? 100, fieldHealth: { ...x.world.fieldHealth, [x.companion]: x.world.hp } } })); if (!quiet) toast(`${formOf(cid, stageOf(bondOf(db, cid))).name} is your companion now`); },
     startTower: (floor, attempt) => upd(x => {
       const tower = x.world.tower || {floor:1,best:0};
@@ -5537,13 +5661,15 @@ function App({saved, roomRevision}) {
     if (visiblePopup) { setPopups((q) => q.slice(1)); return; }
     if (promiseFor) { setPromiseFor(null); return; }
     if (editing) { setEditing(null); return; }
-    if (backHandler.current && backHandler.current()) return;
+    const sound = document.querySelector(".game-sound button[aria-expanded=true]");
+    if (sound) { sound.click(); sound.focus(); return; }
+    if (backHandler.current?.screen === top && backHandler.current.fn?.()) return;
     if (stack.length > 1) nav.back();
-    else if (ANDROID_WORLD && top.route !== "world") nav.tab("world");
+    else if (ANDROID_WORLD && top.route !== nativeGameTab()) nav.tab(nativeGameTab());
     else if (ANDROID_WORLD) return false;
     else toast("Back again would close Habit Quest");
   };
-  useEffect(() => { backHandler.current = null; }, [top.route, top.key]);
+
 
   useEffect(() => {
     if (!ANDROID_WORLD) return;
@@ -5625,7 +5751,7 @@ function App({saved, roomRevision}) {
   const phoneClass = scheme === "light" ? "hq-light" : scheme === "dark" ? "hq-dark" : "";
   const stadiumRoute = top.route === "spar" || (top.route === "battle" && top.params?.mode === "TOWER");
   const gameView = top.route === "world" || top.route === "battle" || stadiumRoute;
-  const tabs = ANDROID_WORLD ? WORLD_TABS : TABS;
+  const tabs = TABS;
   const isTab = tabs.some(([r]) => r === top.route);
   const promiseHabit = promiseFor && db.habits.find((h) => h.id === promiseFor);
 
@@ -5678,7 +5804,7 @@ function App({saved, roomRevision}) {
               {celebration && <CelebrationOverlay c={celebration} onDone={() => setCelebration(null)} />}
               {toastMsg && <div key={toastMsg.id} className="absolute left-3 right-3 bottom-3 z-[70] rounded-xl bg-fg text-bg px-4 py-3 text-[13.5px] shadow-lg anim-drop" style={{ animationName: "hq-fade" }}>{toastMsg.m}</div>}
             </div>
-            {(isTab || (!ANDROID_WORLD && stadiumRoute)) && (
+            {!ANDROID_WORLD && (isTab || stadiumRoute) && (
               <nav className="h-[64px] shrink-0 bg-card border-t border-olv flex items-stretch relative z-20" aria-label="Main">
                 {tabs.map(([route, label, Icon]) => { const sel = (stadiumRoute ? stack[0].route : top.route) === route; return (
                   <button key={route} type="button" onClick={() => nav.tab(route)} className="flex-1 flex flex-col items-center justify-center gap-0.5" aria-current={sel ? "page" : undefined}>
@@ -5868,25 +5994,55 @@ function AbSpark({ at, amount, color, crit, mine }) {
     <span className="font-retro" style={{ position: "absolute", left: at.x + 20, top: at.y - 22, fontSize: crit ? 30 : 24, lineHeight: "24px", color: mine ? "#FF8A80" : crit ? "#FFD23F" : "#fff", WebkitTextStroke: "1.2px #2A2A33", textShadow: "0 3px 0 #2A2A33", animation: "ab-num .8s ease-out forwards", whiteSpace: "nowrap" }}>{amount}</span>
   </>;
 }
-// Analog stick: drag anywhere in the circle.
-function AbStick({ input }) {
-  const base = useRef(null), pid = useRef(null);
-  const [k, setK] = useState({ x: 0, y: 0 });
-  const upd = (e) => {
-    const r = base.current.getBoundingClientRect(), R = r.width / 2 - 20;
-    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const l = Math.hypot(dx, dy);
-    if (l > R) { dx = (dx / l) * R; dy = (dy / l) * R; }
-    setK({ x: dx, y: dy }); input.current.stick = Math.hypot(dx, dy) < 9 ? null : { x: dx / R, y: dy / R };
+// The thumb tracks the pointer on its own element; dragging never rerenders the map.
+function FieldJoystick({onVector,onRelease,onStep}) {
+  const base=useRef(null), thumb=useRef(null), pointer=useRef(null);
+  const release=useRef(onRelease); release.current=onRelease;
+  const finish = cancelled => {
+    if (pointer.current===null) return;
+    pointer.current=null;
+    if (base.current) delete base.current.dataset.active;
+    if (thumb.current) thumb.current.style.transform="";
+    release.current(cancelled);
   };
-  const end = (e) => { if (pid.current !== e.pointerId) return; pid.current = null; setK({ x: 0, y: 0 }); input.current.stick = null; };
-  return (
-    <div ref={base} onPointerDown={(e) => { e.preventDefault(); abSfx.unlock(); try { base.current.setPointerCapture(e.pointerId); } catch (_) {} pid.current = e.pointerId; upd(e); }}
-      onPointerMove={(e) => { if (pid.current === e.pointerId) upd(e); }} onPointerUp={end} onPointerCancel={end} onContextMenu={(e) => e.preventDefault()}
-      className="vale-stick relative w-[132px] h-[132px] rounded-full shrink-0" style={{ background: "radial-gradient(circle, #3C3C48, #2A2A33 70%)", boxShadow: "inset 0 3px 10px rgba(0,0,0,.55), 0 2px 0 rgba(255,255,255,.45)", touchAction: "none" }}>
-      {[["50%", "8px", "▲"], ["50%", "calc(100% - 22px)", "▼"], ["10px", "50%", "◀"], ["calc(100% - 22px)", "50%", "▶"]].map(([l, t, g], i) => <span key={i} className="absolute text-[11px] text-white/30 -translate-x-1/2 -translate-y-1/2" style={{ left: i < 2 ? l : `calc(${l} + 6px)`, top: i < 2 ? `calc(${t} + 6px)` : t }}>{g}</span>)}
-      <div className="absolute w-[58px] h-[58px] rounded-full pointer-events-none" style={{ left: `calc(50% + ${k.x}px)`, top: `calc(50% + ${k.y}px)`, transform: "translate(-50%, -50%)", background: "radial-gradient(circle at 35% 30%, #74748A, #42424F)", boxShadow: "0 5px 10px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.25)" }} />
-    </div>
-  );
+  useEffect(()=>{
+    const cancel=()=>finish(true);
+    const hide=()=>{if(document.hidden) cancel();};
+    window.addEventListener("blur",cancel);
+    document.addEventListener("visibilitychange",hide);
+    return ()=>{window.removeEventListener("blur",cancel);document.removeEventListener("visibilitychange",hide);cancel();};
+  },[]);
+  const sample = e => {
+    const g=pointer.current;
+    if (!g || g.id!==e.pointerId) return;
+    const dx=e.clientX-g.x,dy=e.clientY-g.y,length=Math.hypot(dx,dy);
+    const fraction=length ? Math.min(1,g.radius/length) : 0;
+    thumb.current.style.transform="translate("+dx*fraction+"px,"+dy*fraction+"px)";
+    // Give a resting thumb a little slack without jittering in and out of motion.
+    const deadZone=g.engaged ? 4 : 7;
+    g.engaged=length>deadZone;
+    const strength=g.engaged ? (Math.min(length,g.radius)-4)/(g.radius-4) : 0;
+    onVector(length ? dx/length*strength : 0,length ? dy/length*strength : 0);
+  };
+  return <div className="field-joystick" ref={base} role="group" aria-label="Movement joystick"
+    onPointerDown={e=>{
+      if (pointer.current || e.button!==0 || e.target.closest("button")) return;
+      e.preventDefault(); abSfx.unlock();
+      const r=base.current.getBoundingClientRect();
+      pointer.current={id:e.pointerId,x:r.left+r.width/2,y:r.top+r.height/2,radius:Math.max(8,(r.width-thumb.current.offsetWidth)/2-3)};
+      base.current.setPointerCapture(e.pointerId);base.current.dataset.active="true";sample(e);
+    }} onPointerMove={sample} onPointerUp={e=>{if(pointer.current?.id===e.pointerId) finish(false);}}
+    onPointerCancel={e=>{if(pointer.current?.id===e.pointerId) finish(true);}}
+    onLostPointerCapture={e=>{if(pointer.current?.id===e.pointerId) finish(true);}} onContextMenu={e=>e.preventDefault()}>
+    <span className="stick-compass" aria-hidden="true"/>
+    <span className="stick-thumb" ref={thumb} aria-hidden="true"/>
+    {onStep && <div className="stick-access">{[["left","northwest"],["up","northeast"],["down","southwest"],["right","southeast"]].map(([dir,label])=>
+      <button key={dir} type="button" onClick={()=>onStep(dir)}>Step {label}</button>)}</div>}
+  </div>;
+}
+function AbStick({input}) {
+  return <FieldJoystick onVector={(x,y)=>{input.current.stick=x || y ? {x,y} : null;}}
+    onRelease={()=>{input.current.stick=null;}}/>;
 }
 
 function ActionArena({ me0, opp0, myPower, oppPower, oppLabel, oppHp = AB.hp, moves = ["charge", "slam"], phase2 = false, onExit, onRematch }) {
@@ -6459,6 +6615,11 @@ const lfMoves = (c, practice = false, power = 0, equipped = false) => {
   ...(practice && ValePracticeMoves[lineOf(c.id)[0]] ? [{name:ValePracticeMoves[lineOf(c.id)[0]], power:51, acc:100, kind:"hit", dash:true, neutral:true}] : []),
 ]; };
 const lfHeal = (actor) => Math.min(actor.max - actor.hp, Math.round(actor.max * .3));
+const lfCanUse = (move,actor,guarded) => {
+  if (move.kind==="heal") return lfHeal(actor)>0;
+  if (move.kind==="guard") return !guarded;
+  return true;
+};
 const LF_GUARD_REDUCTION = .45;
 const lfDmg = (mv, style, att, def, guard, weather, variance = .9 + Math.random() * .2) => {
   const A = lfStats(att.c), B = lfStats(def.c), m = mv.neutral ? 0 : matchup(att.c.dim, def.c.dim);
@@ -6744,9 +6905,15 @@ function StoryField({ db, D, act, now, params, onExit, backRef }) {
       ? `Meet ${keeper.leader} at the ${keeper.name}. ${remaining} gym trainer${remaining === 1 ? "" : "s"} still to challenge.`
       : requirement.ok ? `${keeper.leader} is ready for your challenge at the ${keeper.name}.` : `Before you challenge ${keeper.leader}, ${requirement.text}. ${requirement.progress}.`;
     const story = keeper ? (db.world.seen.includes("ch"+keeper.n) ? STORY[keeper.n] : null) : STORY.end;
-    return { today, party, guide, objective, story, practice:practiceUnlocked(db,D), reserveHealth: db.world.fieldHealth, research: JSON.parse(JSON.stringify(db.world.fieldResearch || {})), ...params };
+    return { today, party, guide, objective, story, shoes:hasRunningShoes(db.world), practice:practiceUnlocked(db,D), reserveHealth: db.world.fieldHealth, research: JSON.parse(JSON.stringify(db.world.fieldResearch || {})), ...params };
   });
-  const field = <LegendsField partner0={trip.party[0].c} power={trip.party[0].power} today={trip.today} journey={trip} act={act} campStage={db.world.camp?.stage} onExit={onExit} backRef={backRef} />;
+  const campBack=useRef(null);
+  useEffect(()=>{
+    if (!trip.camp || backRef) return;
+    act.registerBack(()=>{campBack.current?.();return true;});
+    return ()=>act.registerBack(null);
+  },[trip,backRef]);
+  const field = <LegendsField partner0={trip.party[0].c} power={trip.party[0].power} today={trip.today} journey={trip} act={act} campStage={db.world.camp?.stage} onExit={onExit} backRef={backRef || campBack} />;
   if (trip.encounter) return field;
   return <section className="journey-field camp-arrival" data-chapter="3" style={chapterStyles[3]}>
     <header className="trail-header"><div><small>Chapter 3 · Hilltop Meadow</small><strong>{MEADOW_CAMP.name}</strong></div>
@@ -6762,7 +6929,7 @@ function routeArena(encounter) {
   const map = encounter.court || MAPS[encounter.map], origin = encounter.origin;
   const unit = WCFG.tile * FIELD_RIDER_HEIGHT / ROUTE_RIDER_HEIGHT;
   const left = 600 - (origin.x + .5) * unit, top = 520 - (origin.y + .9375) * unit;
-  const dojo = !!map.gym && !encounter.court;
+  const dojo = !!map.gym && (!encounter.court || encounter.kind==="practice");
   const cells = [{x:origin.x,y:origin.y}], keys = new Set([origin.x + "," + origin.y]);
   const legal = (x,y) => {
     const t = tileIn(map,x,y);
@@ -6899,7 +7066,10 @@ const RouteBattleScenery = React.memo(function RouteBattleScenery({arena,encount
     <svg aria-hidden="true" data-battle-map={map.id} className="absolute pointer-events-none" width={width} height={height}
       style={{left,top,maxWidth:"none"}} viewBox={`0 0 ${width*WCFG.tile/unit} ${height*WCFG.tile/unit}`}>
       {map.id===TOWER_COURT.id ? <TowerArenaArt court={map} floor={encounter.match.floor}/> :
-       encounter.court ? <InteriorArt groundOnly map={map}/> : <use href={"#terrain-"+map.id}/>}
+       encounter.court ? <InteriorArt groundOnly map={map}/> :
+       map.id==="willowby" ? <image href={RouteScenery.atlasUrl(encounter.night?"night":"day",encounter.gateOpen)}
+         width={map.rows[0].length*WCFG.tile} height={map.rows.length*WCFG.tile} preserveAspectRatio="none"/> :
+       <use href={"#terrain-"+map.id}/>}
     </svg>
     <IsoLandscape map={map} left={left} top={top} unit={unit} gateOpen={encounter.gateOpen} night={encounter.night}/>
     {encounter.opponent && map.kind==="out" && <svg aria-hidden="true" className="absolute pointer-events-none" width="160" height="112" viewBox="-80 -56 160 112"
@@ -6916,6 +7086,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
   const arena = useMemo(() => focus ? routeArena(focus) : null,[focus]);
   const duel = focus?.opponent;
   const stadium = !!focus?.court;
+  const practiceMatch = focus?.kind === "practice";
   const tower = focus?.match?.mode === "TOWER";
   const spectators = useMemo(() => arena ? arena.map.npcs
     .filter(n=>n.id!==duel?.id && (arena.dojo || (Math.abs(n.x-focus.origin.x)<=6 && Math.abs(n.y-focus.origin.y)<=6)))
@@ -6924,6 +7095,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
   const quietCamera = focus && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const vp = useRef(null), world = useRef(null), els = useRef({}), mini = useRef({}), arc = useRef(null);
   const sizeRef = useRef({ w:380, h:520 });
+  const dodgeMeter = useRef(null);
   const [view, setView] = useState({});
   const [hud, setHud] = useState({ hearts: LF.hearts, balls: 12, php: 1, pmax: 1, caught: [], target: null, mode: "ball" });
   const [fx, setFx] = useState([]);
@@ -6931,6 +7103,25 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
   const [msg, setMsg] = useState(null);
   const [banner, setBanner] = useState(null);
   const [bat, setBat] = useState(null);
+  const resultAction = useRef(null);
+  const [resultNote,setResultNote] = useState(null);
+  const panel = useRef(null), panelHeight = useRef(0);
+  React.useLayoutEffect(() => {
+    if (!bat || bat.over || !panel.current) return;
+    const element = panel.current;
+    const measure = () => { panelHeight.current = element.getBoundingClientRect().height; };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [!!bat, bat?.over]);
+  const continueResult = () => {
+    const exit = resultAction.current;
+    if (!exit) return;
+    resultAction.current = null;
+    setResultNote(note=>({...note,leaving:true}));
+    exit();
+  };
   const soundPlace = tower ? "tower" : stadium ? "spar" : arena?.map.kind === "in" ? "room" : "meadow";
   const soundScore = !stadium && bat && !bat.over ? "wild" : soundPlace;
   useSoundScene(soundPlace, soundScore, view.weather);
@@ -6943,6 +7134,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
   const [book, setBook] = useState(false);
   const [resV, setResV] = useState(0);
   const [talking, setTalking] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const talkRef = useRef(false);
   const campTalk = (open) => {
     if (open && journey?.camp) {
@@ -6961,6 +7153,16 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
   const ghost = useRef(null), tapRef = useRef(null), lastTap = useRef(0);
   const input = useRef({ keys: new Set(), stick: null, run: false, roll: 0, throw: 0, toggle: 0, move: -1, recall: 0, pick: null, cancel: false, swap: null });
   const styleRef = useRef("normal"); styleRef.current = style;
+  const sheetOpen = useRef(false);
+  const matchPaused = useRef(false);
+  matchPaused.current = !!bat && (team || leaving);
+  sheetOpen.current = !!(team || book || card || summary || talking || leaving);
+  const moveRequest = index => {
+    const state=S.current, controls=input.current;
+    if (sheetOpen.current || state.battle?.phase!=="choose" || state.aim || state.ground || state.throws.length || controls.move>=0) return;
+    abSfx.unlock();
+    controls.move=index;
+  };
   const S = useRef(null);
   function walkCastMember(actor,dt) {
     let stride=quietCamera ? Infinity : dt*FIELD_PACE.run;
@@ -7024,7 +7226,9 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
     const map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
     const down = (e) => {
       if (e.target.closest?.("input,textarea,select,[contenteditable=true]") || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (talkRef.current) { if (["Escape","e","E"].includes(e.key) && !e.repeat) campTalk(false); return; }
+      if (e.key === "Escape") { e.preventDefault(); if (!e.repeat) fieldBack.current(); return; }
+      if (sheetOpen.current) return;
+      if ((e.key==="Enter" || e.key===" ") && e.target.closest?.("button,summary")) return;
       const state = S.current;
       if (journey && !focus && !state.battle && !e.repeat && e.key.toLowerCase() === "e" && Math.hypot(state.tr.x - CAMP_GUIDE.x, state.tr.y - CAMP_GUIDE.y) < 95) {
         e.preventDefault(); campTalk(true); return;
@@ -7038,14 +7242,11 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       if ("xXkK".includes(e.key)) { e.preventDefault(); input.current.roll = -1; }
       else if (e.key === " " || "eE".includes(e.key)) { e.preventDefault(); input.current.throw = -1; }
       else if ("qQ".includes(e.key)) input.current.toggle = -1;
-      else if (/^[1-6]$/.test(e.key)) input.current.move = +e.key - 1;
+      else if (/^[1-6]$/.test(e.key)) moveRequest(+e.key - 1);
       else if ("rR".includes(e.key)) setStyle((s) => (s === "normal" ? "heavy" : s === "heavy" ? "swift" : "normal"));
       else if ("fF".includes(e.key)) input.current.recall = -1;
       else if ("tT".includes(e.key)) setTeam((v) => !v);
-      else if (e.key === "Escape") {
-        if (backRef) backRef.current?.();
-        else { input.current.cancel = true; setTeam(false); }
-      }
+
     };
     const up = (e) => { if (map[e.key]) input.current.keys.delete(map[e.key]); if (e.key === "Shift") input.current.run = false; };
     const blur = () => { input.current.keys.clear(); input.current.run = false; };
@@ -7053,15 +7254,24 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", blur); };
   }, []);
 
+  const fieldBack = useRef(null);
+  fieldBack.current = () => {
+    if (leaving) setLeaving(false);
+    else if (summary) setSummary(null);
+    else if (talking) campTalk(false);
+    else if (team) setTeam(false);
+    else if (book) setBook(false);
+    else if (card) setCard(null);
+    else if (resultAction.current) continueResult();
+    else if (S.current.aim) input.current.cancel = true;
+    else if (S.current.battle) { if (!S.current.battle.over) setLeaving(true); }
+    else onExit?.();
+  };
   useEffect(() => {
     if (!backRef) return;
-    backRef.current = () => {
-      if (team) setTeam(false);
-      else if (S.current.aim) input.current.cancel = true;
-      else input.current.recall = -1;
-    };
+    backRef.current = () => fieldBack.current();
     return () => { backRef.current = null; };
-  }, [backRef, team]);
+  }, [backRef]);
 
   useEffect(() => {
     let raf, last = performance.now(), sentV = "", sentH = "";
@@ -7071,6 +7281,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       if (journey) { if (delta < 0) act.throwBall(); else act.buyBalls(delta, 0); }
     };
     const saveResearch = (cid, r) => {
+      if (practiceMatch) return;
       if (journey) act.fieldResearch(cid, { ...r }); else lfSaveRes(s.research);
     };
     let savedHealth = "";
@@ -7108,13 +7319,13 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
     const snap = () => {
       const B = s.battle; if (!B) { setBat(null); return; }
       if (pt.hp > 0) checkpoint();
-      setBat({ phase: B.phase, log: B.log, w: { id: B.w.id, name: B.w.c.name, c: B.w.c, hp: B.w.hp, max: B.w.max, power: B.w.power, elder: !!B.w.elder }, p: { c: pt.c, power: pt.power, hp: pt.hp, max: pt.max },
+      setBat({ phase: B.phase, log: B.log, move:B.move, w: { id: B.w.id, name: B.w.c.name, c: B.w.c, hp: B.w.hp, max: B.w.max, power: B.w.power, elder: !!B.w.elder }, p: { c: pt.c, power: pt.power, hp: pt.hp, max: pt.max },
         pNext: B.P, wNext: B.W, pDelay: lfDelay(pt.c), wDelay: lfDelay(B.w.c), guardP: B.guardP, guardW: B.guardW, turn: B.turn, over: B.over });
     };
     // An impact: burst, shockwave on the ground, flying debris, a mark left behind, a freeze and a shake.
     const impact = (att, def, amount, eff, big) => {
       const [c0, c1, c2] = lfCol(att.c.dim);
-      s.freeze = big ? 0.11 : 0.06; s.shake = Math.max(s.shake, big ? 13 : 6);
+      s.freeze = big ? 0.09 : 0.045; s.shake = Math.max(s.shake, big ? 6 : 3);
       def.flash = s.t + 0.14; def.squash = s.t + 0.22; const dx = def.x - att.x, dy = def.y - att.y, l = Math.hypot(dx, dy) || 1; def.kx = (dx / l) * (big ? 260 : 150); def.ky = (dy / l) * (big ? 260 : 150);
       addFx({ kind: "impact", at: bodyCenter(def), f: { id: uid(), dim: att.c.dim, amount, eff, slot: big ? 1 : 0 } }, 1.0);
       addFx({ kind: "wave", at: { x: def.x, y: def.y }, col: c1, big }, 0.6);
@@ -7136,10 +7347,14 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       return true;
     };
     function settleStadium(result) {
-      if (s.settled) return;
+      if (s.settled || practiceMatch) return;
       s.settled = true;
       if (focus.match.mode === "SPAR") act.finishSpar(result);
       else act.finishBattle({...focus.match,outcome:result});
+    }
+    function presentResult(title,text,exit) {
+      resultAction.current = exit;
+      setResultNote({title,text,recap:s.battle?.recap});
     }
     function leaveFocus(lost,result) {
       if(!s.cast){onExit(lost,result);return;}
@@ -7161,17 +7376,23 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       else {signalCoach("P","rally",pt);signalCoach("W","rally",s.battle.w);}
     }
     const blackout = () => {
-      if (stadium) { settleStadium("LOST"); onExit(false,"lost"); return; }
+      if (stadium) {
+        if (s.battle.over) return;
+        s.battle.over = true; s.battle.phase = "over"; snap();
+        settleStadium("LOST");
+        presentResult(practiceMatch ? "Practice complete" : "Match complete",pt.c.name+" is ready for the next match.",()=>leaveFocus(false,"lost"));
+        return;
+      }
       if (s.returningToRest) return;
       if (focus) { s.battle.over = true; s.battle.phase = "over"; snap(); }
       else if (s.battle) endBattle("lost", true);
-      s.black = true; setBlack(!s.cast);
+      s.black = true; setBlack(!focus && !s.cast);
       for (const w of s.wild) if (w.state === "aggro") { w.state = "wander"; w.alert = 0.3; w.winding = null; w.charging = null; }
       s.tele = []; setTele([]);
       if (journey) {
         checkpoint(); s.returningToRest = true;
         act.finishBattle({ ...(focus?.match || {mode:"WILD"}), outcome: "LOST", hp: 0 });
-        if (focus) leaveFocus(true,"lost");
+        if (focus) presentResult("Time to rest","Nurse Ivy will look after your party.",()=>leaveFocus(true,"lost"));
         else if (!journey.camp) recoveryTimer.current = setTimeout(onExit, 1500);
         return;
       }
@@ -7250,24 +7471,26 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       solid(pt,28); pt.out = true;
       pt.dir = lfFace(w.x-pt.x, w.y-pt.y); w.dir = lfFace(pt.x-w.x, pt.y-w.y);
       const wasAggro = w.state === "aggro"; w.state = "battle"; w.markT = 0; if (w.winding) dropTele(w.winding.id); w.winding = null; w.charging = null; abSfx.encounter();
-      s.battle = { w, visits:{}, P: surprise ? 0 : lfDelay(pt.c), W: wasAggro ? lfDelay(w.c) * 0.4 : lfDelay(w.c), phase: "intro", log: "", turn: 0, guardP: false, guardW: false, over: false };
+      s.battle = { w, visits:{}, recap:{moves:0,damage:0,targets:0,dodges:0}, P: surprise ? 0 : lfDelay(pt.c), W: wasAggro ? lfDelay(w.c) * 0.4 : lfDelay(w.c), phase: "intro", log: "", turn: 0, guardP: false, guardW: false, over: false };
       if(!s.cast){signalCoach("P","rally",pt); if(duel) signalCoach("W",tower?"salute":"rally",w);}
       addFx({ kind: "beam", at: { x: pt.x, y: pt.y }, col: dimOf(pt.c.dim).color }, 0.9); addFx({ kind: "burst", at: lift(pt, 30), col: dimOf(pt.c.dim).color }, 0.7); s.shake = 5; s.kick = 0.14;
       later(0.45, () => { w.flash = s.t + 0.1; w.markT = 0.7; s.shake = Math.max(s.shake, 6); addFx({ kind: "wave", at: { x: w.x, y: w.y }, col: "#FFFFFF", big: true }, 0.6); abSfx.cry(w.c, w.elder || w.legend); });
       tip("styles", "Swift moves hit softer but bring your next turn sooner. Heavy hits harder but you wait.");
       shout(duel ? duel.name.toUpperCase() : surprise ? (back ? "SURPRISE · FROM BEHIND!" : "SURPRISE ATTACK!") : `${w.legend ? "LEGENDARY " : w.elder ? "ELDER " : w.rare ? "RARE " : "WILD "}${w.c.name.toUpperCase()}!`, surprise ? "#5BE37A" : w.elder ? "#E0B44A" : "#FF7A6B");
       s.battle.log = tower ? `Warden Vela · “${w.c.name}, take your mark.”` : duel ? `${duel.name} sends out ${w.c.name}!` : surprise ? `Go, ${pt.c.name}! You caught it off guard: you move first.` : `Go, ${pt.c.name}!${w.elder ? ` The elder ${w.c.name} looks mighty.` : ""}`;
-      snap(); later(0.9, advance);
+      snap(); later(1.3, advance);
     };
     function advance() { const B = s.battle; if (!B || B.over) return;
       if(s.formationPhase==="entering"){later(.15,advance);return;} if (B.P <= B.W) { B.phase = "choose"; B.log = `What will ${pt.c.name} do?`; snap(); } else wildTurn(); }
     function finishTurn(side, st) {
       const B = s.battle; if (!B || B.over) return;
       if (side === "P") B.P += lfDelay(pt.c) * LF_STYLE[st].delay; else B.W += lfDelay(B.w.c) * LF_STYLE[st].delay;
-      B.turn++; if (Math.random() < 0.4) B.spin = -(B.spin || 1); B.R = arena ? arena.radius : Math.max(56, Math.min(86, (B.R || 70) + (Math.random() - 0.5) * 22)); snap(); later(0.35, advance);
+      B.turn++; if (Math.random() < 0.4) B.spin = -(B.spin || 1); B.R = arena ? arena.radius : Math.max(56, Math.min(86, (B.R || 70) + (Math.random() - 0.5) * 22)); snap(); later(0.65, advance);
     }
     function doMove(att, def, mv, st, side) {
-      const B = s.battle; if (!B) return;
+      const B = s.battle; if (!B || B.over) return;
+      B.move = mv.name;
+      if (side === "P") B.recap.moves++;
       const name = side === "P" ? pt.c.name : duel ? B.w.c.name : `${B.w.elder ? "Elder " : "Wild "}${B.w.c.name}`, tag = st === "normal" ? "" : ` · ${LF_STYLE[st].label}`;
       const caller=side==="P" ? "Comet Rider" : duel?.name;
       const warden=tower && side==="W";
@@ -7284,10 +7507,10 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       if (side === "W" && mv.name === moveName(att.c, 1)) res(att.c.id, "sig");
       const [c0, c1] = lfCol(att.c.dim);
       if (mv.kind === "heal") { const g = lfHeal(att); att.hp += g; B.log = command ? command+" +"+g+" HP" : `${name} used ${mv.name}! +${g} HP`; addFx({ kind: "heal", at: { x: att.x, y: att.y } }, 1.2); abSfx.heal(); snap(); later(1.0, () => finishTurn(side, st)); return; }
-      if (mv.kind === "guard") { B["guard" + side] = true; B.log = command || `${name} braced itself: the next hit does less.`; addFx({ kind: "shield", at: lift(att, 34) }, 0.9); abSfx.block(); snap(); later(0.8, () => finishTurn(side, st)); return; }
+      if (mv.kind === "guard") { B["guard" + side] = true; B.log = command || `${name} braced itself: the next hit does less.`; addFx({ kind: "shield", at: lift(att, 34) }, 0.9); abSfx.block(); snap(); later(1.05, () => finishTurn(side, st)); return; }
       B.log = command ? command+tag : `${name} used ${mv.name}${tag}!`; snap();
       // Beat 1: wind-up. Heavy takes longer and glows hotter; Swift barely winds up at all.
-      const wind = st === "heavy" ? 0.55 : st === "swift" ? 0.16 : 0.32;
+      const wind = st === "heavy" ? 0.72 : st === "swift" ? 0.28 : 0.48;
       const signature = mv.name === FieldActors.signature(att.c.id);
       const fist = signature && att.c.id === "pebbit";
       if (signature) {
@@ -7307,16 +7530,19 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
         const B2 = s.battle; if (!B2 || B2.over) return;
         const land = () => {
           const B3 = s.battle; if (!B3 || B3.over) return;
-          if (!hits) { addFx({ kind: "text", at: lift(def, 96), text: "DODGED!", col: "#7FE3FF" }, 0.9); abSfx.dodge(); later(0.6, () => finishTurn(side, st)); return; }
+          if (!hits) { B3.log = def.c.name+" dodged "+mv.name+"."; snap(); addFx({ kind: "text", at: lift(def, 96), text: "DODGED!", col: "#7FE3FF" }, 0.9); abSfx.dodge(); later(0.85, () => finishTurn(side, st)); return; }
           const other = side === "P" ? "W" : "P", guarded = B3["guard" + other], amount = lfDmg(mv, st, att, def, guarded, s.weather); B3["guard" + other] = false;
-          def.hp = Math.max(0, def.hp - amount);
+          const loss = Math.min(def.hp,amount);
+          def.hp -= loss;
+          if (side === "P") B3.recap.damage += loss;
+          B3.log = `${mv.name} · −${loss} HP for ${def.c.name}${guarded ? " (guarded)" : ""}`;
           if (mv.effect === "snare") B3[other] += .25 * lfDelay(def.c);
           if (mv.effect === "haste") B3[side] -= .25 * lfDelay(att.c);
           if (mv.effect === "guard") B3["guard" + side] = true;
           if (guarded) abSfx.block(); else abSfx.impact(att.c.dim, st === "heavy");
           impact(att, def, amount, mv.neutral ? 0 : matchup(att.c.dim, def.c.dim), st === "heavy" || !mv.dash);
           snap();
-          if (def.hp <= 0) later(0.8, () => endBattle(side === "P" ? "won" : "lost")); else later(0.7, () => finishTurn(side, st));
+          if (def.hp <= 0) later(1.0, () => endBattle(side === "P" ? "won" : "lost")); else later(0.95, () => finishTurn(side, st));
         };
         // Beat 2: the move itself.
         abSfx.cast(att.c.dim, st, !!(mv.dash || fist), mv.name);
@@ -7337,24 +7563,40 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
     }
     function wildTurn() {
       const B = s.battle, w = B.w;
-      if (dist(tr, w) < 320 && tr.stun <= 0 && Math.random() < (w.temper === "bold" ? 0.34 : 0.16)) {
+      const drill = practiceMatch && !B.triedDodge;
+      if (drill || (dist(tr, w) < 320 && tr.stun <= 0 && Math.random() < (w.temper === "bold" ? 0.34 : 0.16))) {
+        B.triedDodge = true;
         // It goes for you: a rune circle where you stand.
         signalCoach("W",tower?"release":"point",w,1.0);
-        B.phase = "wild"; B.log = tower ? `Vela · “Mark the rider. ${moveName(w.c,1)}!” Dodge the red circle!` : `${w.c.name} is aiming at YOU! Get out of the red!`; snap(); w.markT = 1.2; w.cast = s.t + 0.9;
-        const spot = { x: tr.x, y: tr.y }, id = uid(), wind = w.elder ? 0.85 : 1.0; addTele({ id, kind: "rune", x: spot.x, y: spot.y, r: 58, wind });
-        abSfx.warn(); shout("WATCH OUT!", "#FF5A4D");
+        B.phase = "wild";
+        B.log = tower ? "Vela · “Mark the rider!” Dodge now." : w.c.name+" is targeting you. Tap Dodge.";
+        snap();
+        const spot = { x: tr.x, y: tr.y }, id = uid(), wind = drill ? 1.8 : w.elder ? 1.1 : 1.35;
+        addTele({ id, kind:"rune", x:spot.x, y:spot.y, r:58, wind, until:s.t+wind });
+        w.markT = wind; w.cast = s.t+wind-.1;
+        abSfx.warn();
         const reach = WildMoves.approach(moveName(w.c,1),bodyCenter(w),lift(spot,6));
         if (FieldActors.signature(w.c.id)) B.plantedUntil = s.t + wind;
         FieldActors.cast(w, spot, wind - .42, .42, reach);
-        later(wind - 0.42, () => { abSfx.cast(w.c.dim, "normal", false, moveName(w.c, 1)); addFx({ kind: "proj", from: bodyCenter(w), to: lift(spot, 6), f: { id: uid(), by: "them", dim: w.c.dim, move: moveName(w.c, 1), slot: 1, flight: .42 } }, 0.9); });
+        later(wind - 0.42, () => { if (B.over) return; abSfx.cast(w.c.dim, "normal", false, moveName(w.c, 1)); addFx({ kind: "proj", from: bodyCenter(w), to: lift(spot, 6), f: { id: uid(), by: "them", dim: w.c.dim, move: moveName(w.c, 1), slot: 1, flight: .42 } }, 0.9); });
         later(wind, () => {
           dropTele(id); if (!s.battle || s.battle.over) return;
           addFx({ kind: "wave", at: spot, col: lfCol(w.c.dim)[1], big: true }, 0.6); addFx({ kind: "debris", at: lift(spot, 10), dim: w.c.dim, col: lfCol(w.c.dim), n: 12, seed: Math.random() }, 0.9); s.shake = Math.max(s.shake, 7);
           if (LF_DECAL[w.c.dim]) addFx({ kind: "decal", at: spot, dim: w.c.dim, big: true }, 4);
-          if (dist(tr, spot) < 58 && tr.inv <= 0) hurtTrainer(spot); else addFx({ kind: "text", at: lift(tr, 86), text: "DODGED!", col: "#7FE3FF" }, 0.8);
+          B.recap.targets++;
+          if (dist(tr,spot)<58 && tr.inv<=0) {
+            hurtTrainer(spot);
+            if (B.over) return;
+            B.log = `Rider hit · ${LF.hearts-tr.hits} hearts left`;
+          } else {
+            B.recap.dodges++;
+            B.log = "Dodged! No heart lost.";
+            addFx({ kind:"text", at:lift(tr,86), text:"DODGED!", col:"#7FE3FF" }, .8);
+          }
+          snap();
           if (pt.out && dist(pt, spot) < 64) { const amt = lfDmg({ power: 50 }, "normal", w, pt, false, s.weather); pt.hp = Math.max(0, pt.hp - amt); impact(w, pt, amt, matchup(w.c.dim, pt.c.dim), true); addFx({ kind: "text", at: lift(pt, 110), text: `${pt.c.name} got hit too!`, col: "#FFB3A8" }, 1); snap(); if (pt.hp <= 0) { later(0.7, () => endBattle("lost")); return; } }
           else splash(spot.x, spot.y, 70, 8, null, w);
-          if (s.battle && !s.battle.over) later(0.5, () => finishTurn("W", "normal"));
+          if (s.battle && !s.battle.over) later(0.8, () => finishTurn("W", "normal"));
         });
         return;
       }
@@ -7368,26 +7610,44 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
         B.phase = "reserve"; B.log = `${pt.c.name} needs a rest. Choose another partner or ${duel ? "withdraw" : "run"}.`;
         pt.faint = true; setTeam(true); checkpoint(); snap(); return;
       }
-      B.over = true; const w = B.w;
+      B.over = true;
+      const w = B.w;
+      const returnToField = () => {
+        if (focus) { checkpoint(); leaveFocus(false,result); return; }
+        pt.out = false; pt.faint = false; s.follow = true;
+        s.battle = null;
+        setResultNote(null);
+        snap();
+      };
       if (result === "won") {
-        B.log = `${duel ? duel.name+"’s " : w.elder ? "The elder " : "The wild "}${w.c.name} needs a rest!`; w.state = "fainting"; abSfx.ko(); s.freeze = 0.15; s.shake = 10; s.wins++; res(w.c.id, "beaten");
+        B.log = `${duel ? duel.name+"’s " : w.elder ? "The elder " : "The wild "}${w.c.name} needs a rest!`;
+        w.state = "fainting"; abSfx.ko(); s.freeze = 0.05; s.shake = 2; s.wins++; res(w.c.id,"beaten");
         if (stadium) settleStadium("WON");
-        else if (journey) act.finishBattle({ ...(focus?.match || {mode:"WILD"}), outcome: "WON", oppId: w.c.id, hp: 100 * pt.hp / pt.max });
-        later(1.0, () => { w.state = "gone"; w.respawn = 25; addFx({ kind: "poof", at: lift(w, 18) }, 0.8); shout("VICTORY!", "#FFD23F"); abSfx.win(tower);
-          const found = !duel && Math.random() < 0.45; if (found) changeBalls(1);
-          setCard({ id: uid(), kind: "won", c: pt.c, foe: w.c, elder: !!w.elder, bond: journey ? CFG.sparWinBond : w.elder ? 3 : 1, found, hp: Math.round(pt.hp), max: pt.max }); });
+        else if (journey) act.finishBattle({ ...(focus?.match || {mode:"WILD"}), outcome:"WON", oppId:w.c.id, hp:100 * pt.hp / pt.max });
+        later(1, () => {
+          w.state = "gone"; w.respawn = 25; abSfx.win(tower);
+          const found = !duel && Math.random() < .45;
+          if (found) changeBalls(1);
+          const summary = [pt.c.name+" won against "+w.c.name+"."];
+          if (practiceMatch) summary.push("Practice complete. Your party is rested.");
+          if (focus?.reward) summary.push(focus.reward+".");
+          if (focus?.firstCrest && focus.match?.dojo==="c1") summary.push("Push the joystick to the rim to run.");
+          if (!focus) summary.push(`+${journey ? CFG.sparWinBond : w.elder ? 3 : 1} bond · ${Math.round(pt.hp)}/${pt.max} HP.`);
+          if (found) summary.push("Found a Poké Ball.");
+          presentResult("Victory",summary.join(" "),returnToField);
+        });
       }
       if (result === "lost") { B.log = `${pt.c.name} needs a rest and returned to its ball. Pick someone else from your team.`; pt.hp = 0; pt.faint = true; w.state = w.temper === "bold" ? "aggro" : "wander"; w.chargeCd = 2.5; abSfx.ko(); }
-      if (result === "fled") { if (stadium) settleStadium("LEFT"); B.log = `You called ${pt.c.name} back.`; w.state = w.temper === "bold" ? "aggro" : w.temper === "shy" ? "flee" : "wander"; w.alert = 1; w.chargeCd = 2; }
+      if (result === "fled") {
+        s.tele = []; setTele([]);
+        if (stadium) settleStadium("LEFT"); B.log = `You called ${pt.c.name} back.`; w.state = w.temper === "bold" ? "aggro" : w.temper === "shy" ? "flee" : "wander"; w.alert = 1; w.chargeCd = 2; }
       if (result === "caught") B.log = `Gotcha! ${w.c.name} was caught and joined your team!`;
       B.phase = "over"; snap(); if (!silent && result !== "won") say(B.log, result === "caught" ? "good" : "info");
-      later(result === "won" ? 1.3 : result === "lost" ? 1.1 : 0.6, () => { addFx({ kind: "burst", at: lift(pt, 30), col: "#FFFFFF" }, 0.4); pt.out = false; pt.faint = false; s.follow = true; });
-      const linger = result === "won" || (focus && result === "caught") ? 2.2 : focus ? 1.0 : 1.8;
-      later(linger, () => {
-        if (s.battle !== B) return;
-        if (focus) { checkpoint(); leaveFocus(false,result); }
-        else { s.battle = null; snap(); }
-      });
+      if (result === "caught") {
+        later(.75,()=>presentResult("Caught "+w.c.name,w.c.name+" joined your Companidex.",returnToField));
+      }
+      if (result === "won" || result === "caught") return;
+      later(focus ? 1.2 : 1.8, returnToField);
     }
 
     // ---- Throwing
@@ -7433,7 +7693,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
           const joined = s.party.length < 6 && (!journey || !s.party.some(m => m.key === w.c.id));
           if (joined) s.party.push({ key: journey ? w.c.id : uid(), c: w.c, shiny: !!w.shiny, power: lvl, hp: Math.max(1, Math.round(w.hp)), max: w.max });
           addFx({ kind: "click", at: { x: w.x, y: w.y - 14 } }, 0.6); addFx({ kind: "stars", at: lift(w, 14) }, 1.1);
-          later(0.6, () => setCard({ id: uid(), kind: "caught", c: w.c, shiny: !!w.shiny, elder: !!w.elder, power: lvl, joined, size: s.party.length, sneaky: th.unaware })); addFx({ kind: "ballrest", at: { x: w.x, y: w.y } }, 1.3); shout("GOTCHA!", "#FFD23F");
+          if (s.battle?.w !== w) later(0.6, () => setCard({ id: uid(), c: w.c, shiny: !!w.shiny, elder: !!w.elder, power: lvl, joined, size: s.party.length, sneaky: th.unaware })); addFx({ kind: "ballrest", at: { x: w.x, y: w.y } }, 1.3); shout("GOTCHA!", "#FFD23F");
           if (s.battle && s.battle.w === w) endBattle("caught");
         } else {
           abSfx.stagger(); w.inBall = false; w.alert = 1; w.markT = 1.2; addFx({ kind: "burst", at: lift(w, 26), col: lfCol(w.c.dim)[1] }, 0.5); addFx({ kind: "text", at: lift(w, 96), text: "BROKE FREE!", col: "#FF9A8F" }, 0.9);
@@ -7485,11 +7745,16 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       else if (w.temper === "shy") w.state = "flee"; else w.state = "watch";
     }
 
-    if (focus) { if (duel) act.sawCreature(focus.id); else res(focus.id,"seen"); startBattle(s.wild[0],false,false); }
+    if (focus) {
+      if (!duel) res(focus.id,"seen");
+      else if (!practiceMatch) act.sawCreature(focus.id);
+      startBattle(s.wild[0],false,false);
+    }
     let lookoutVisited = campStage >= 1;
     let uiElapsed = 1;
     const tick = (rdt) => {
-      if (talkRef.current || (s.returningToRest && s.formationPhase!=="returning")) return;
+      if (matchPaused.current || document.hidden) return;
+      if ((!focus && resultAction.current) || talkRef.current || (s.returningToRest && s.formationPhase!=="returning")) return;
       const inp = input.current, B = s.battle;
       let dt = rdt; if (s.freeze > 0) { s.freeze -= rdt; dt = 0; } else if (s.aim) dt = rdt * 0.3; else if (inp.drag) dt = rdt * 0.45;
       s.t += dt;
@@ -7499,6 +7764,10 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       if (s.aim && (want("roll") || inp.cancel)) { inp.roll = 0; s.aim = null; }
       inp.cancel = false;
 
+      if (dodgeMeter.current) {
+        const rune = s.tele.find(z=>z.kind==="rune");
+        if (rune) dodgeMeter.current.style.transform = `scaleX(${Math.max(0,(rune.until-s.t)/rune.wind)})`;
+      }
       // ---- Trainer
       for (const k of ["rollCd", "inv", "stun", "throwT"]) if (tr[k] > 0) tr[k] = Math.max(0, tr[k] - dt);
       tr.x += tr.kx * dt; tr.y += tr.ky * dt; const fr = Math.exp(-8 * dt); tr.kx *= fr; tr.ky *= fr;
@@ -7513,10 +7782,10 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       }
       else if (inp.walkTo) { const vx = inp.walkTo.x - tr.x, vy = inp.walkTo.y - tr.y, l = Math.hypot(vx, vy); if (l < 9) inp.walkTo = null; else { dx = vx / l; dy = vy / l; mag = Math.min(1, l / 40); } }
       if (inp.walkTo?.talk && !B && dist(tr, CAMP_GUIDE) < 68) { campTalk(true); return; }
-      tr.running = mag > 0 && (inp.run || (inp.stick && mag > 0.86) || (inp.walkTo && inp.walkTo.run));
+      tr.running = journey?.shoes && mag > 0 && (inp.run || (inp.stick && mag > 0.86) || (inp.walkTo && inp.walkTo.run));
       // Steps speed up and slow down instead of snapping; the jump carries you forward and leaves you open for a beat on landing.
       let tvx = 0, tvy = 0;
-      if (!s.black && dt > 0 && !tr.jump && tr.stun <= 0 && mag > 0 && !s.aim) { const sp = tr.running ? LF.run : LF.walk * Math.max(0.55, mag); tvx = dx * sp; tvy = dy * sp; tr.dir = lfFace(dx, dy); }
+      if (!s.black && dt > 0 && !tr.jump && tr.stun <= 0 && mag > 0 && !s.aim) { const sp = tr.running ? LF.run : (journey?.shoes ? LF.walk : LF.startingWalk) * Math.max(0.55, mag); tvx = dx * sp; tvy = dy * sp; tr.dir = lfFace(dx, dy); }
       const ease = Math.min(1, dt * (mag > 0 ? 6.5 : 9)); tr.vx += (tvx - tr.vx) * ease; tr.vy += (tvy - tr.vy) * ease;
       const footX = tr.x, footY = tr.y;
       if (tr.jump) { const J = tr.jump; J.t += dt; const k = Math.min(1, J.t / J.dur); tr.x += J.rx * 250 * dt * (1 - k * 0.5); tr.y += J.ry * 250 * dt * (1 - k * 0.5); tr.z = Math.sin(k * Math.PI) * 34; if (k >= 1) { tr.jump = null; tr.z = 0; tr.land = s.t + 0.16; addFx({ kind: "dust", at: { x: tr.x, y: tr.y } }, 0.5); } }
@@ -7795,13 +8064,17 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
         else say("Wait for your turn to switch.");
       }
       if (s.aim) target = s.wild.find((w) => w.id === s.aim.sel) || target;
-      if (want("recall") && B && (B.phase === "choose" || B.phase === "reserve") && !s.throws.length && !s.ground) { inp.recall = 0; endBattle("fled"); }
-      if (inp.move >= 0) { const move = lfMoves(pt.c, journey?.practice, pt.power, pt.m.equipped)[inp.move]; inp.move = -1; if (move && B && B.phase === "choose" && !s.throws.length && !s.ground && !s.aim) doMove(pt, B.w, move, styleRef.current, "P"); }
+      if (want("recall") && B && !B.over && !s.throws.length && !s.ground) {
+        inp.recall = 0;
+        s.aim = null; inp.move = -1;
+        if (B.phase === "reserve" || (pt.hp > 0 && B.w.hp > 0)) endBattle("fled");
+      }
+      if (inp.move >= 0) { const move = lfMoves(pt.c, journey?.practice, pt.power, pt.m.equipped)[inp.move]; inp.move = -1; if (move && B && B.phase === "choose" && lfCanUse(move,pt,B.guardP) && !s.throws.length && !s.ground && !s.aim) doMove(pt, B.w, move, styleRef.current, "P"); }
       for (const th of s.throws) { th.t += dt; th.trail -= dt; if (th.trail <= 0 && dt > 0) { th.trail = 0.03; const k = th.t / th.dur; addFx({ kind: "spark", at: lift({x:th.from.x+(th.to.x-th.from.x)*k,y:th.from.y+(th.to.y-th.from.y)*k},Math.sin(k*Math.PI)*th.h), col: th.kind === "partner" ? dimOf(pt.c.dim).color : "#FFFFFF" }, 0.3); } if (th.t >= th.dur) { s.throws = s.throws.filter((q) => q !== th); land(th); } }
 
       moveCast(dt);
       // ---- Camera: follows you; in battle it frames both fighters and zooms in
-      const cw = sizeRef.current.w, ch = sizeRef.current.h, fighting = B && !B.over && pt.out;
+      const cw = sizeRef.current.w, ch = sizeRef.current.h, fighting = B && pt.out;
       let zT=Math.min(1.32,Math.max(.92,cw/710)), fxp=tr.x, fyp=tr.y;
       const targets=fighting||focus&&B ? [tr,pt,B.w,...(s.coach?[s.coach]:[])]:[];
       if(s.cast && s.formationPhase!=="ready")targets.push(...spectators);
@@ -7859,7 +8132,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       if(B)B.w.battleHeading=facingRival ? isoHeading(B.w,pt) : null;
       FieldActors.move(tr, dt); FieldActors.move(pt, dt);
       place("tr", tr); if (pt.out || s.follow) place("pt", pt); for (const w of s.wild) { place(w.id,w); FieldActors.move(w, dt); }
-      for (const [key, e] of [["pt", pt], ...s.wild.map((w) => [w.id, w])]) { const el = els.current[key + "f"]; if (el) { const base = e.grassDepth > 6 ? "brightness(.88)" : ""; el.style.filter = e.flash > s.t ? "brightness(2.6) saturate(.2)" : e.cast > s.t ? `drop-shadow(0 0 10px ${lfCol(e.c.dim)[1]}) drop-shadow(0 0 3px ${lfCol(e.c.dim)[0]}) ${base}` : base; el.style.transform = e.squash > s.t ? "scale(1.16, .84)" : e.cast > s.t ? "scale(.94, 1.05)" : ""; } }
+      for (const [key, e] of [["pt", pt], ...s.wild.map((w) => [w.id, w])]) { const el = els.current[key + "f"]; if (el) { const base = e.grassDepth > 6 ? "brightness(.88)" : ""; el.style.filter = e.flash > s.t ? "brightness(1.2)" : e.cast > s.t ? `drop-shadow(0 0 10px ${lfCol(e.c.dim)[1]}) drop-shadow(0 0 3px ${lfCol(e.c.dim)[0]}) ${base}` : base; el.style.transform = e.squash > s.t ? "scale(1.16, .84)" : e.cast > s.t ? "scale(.94, 1.05)" : ""; } }
       for (const th of s.throws) { const el = els.current["th" + th.id]; if (el) { const k = th.t / th.dur, x = th.from.x + (th.to.x - th.from.x) * k, y = th.from.y + (th.to.y - th.from.y) * k, p=lift({x,y},Math.sin(k*Math.PI)*th.h); el.style.transformOrigin="0 0";el.style.transform = ValeIso.upright(p.x,p.y)+` rotate(${k * 900}deg) translate(-12px,-12px)`; } }
       const trI = els.current.trz; if (trI) trI.style.transform = `translateY(${-(tr.z || 0)}px)` + (tr.land > s.t ? " scale(1.08, .9)" : tr.jump ? " scale(.95, 1.05)" : "");
       const trS = els.current.trs; if (trS) trS.style.transform = `scale(${1 - (tr.z || 0) / 80})`;
@@ -7869,7 +8142,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
           const d=ValeIso.project(e.x-tr.x,e.y-tr.y);
           return Math.abs(d.x)<17 && d.y<1 && d.y>-FIELD_RIDER_HEIGHT*.8;
         });
-        trEl.style.opacity=screened || (tr.inv>0 && tr.roll<=0 && Math.floor(s.t*16)%2) ? ".49" : "1";
+        trEl.style.opacity=screened ? ".49" : tr.inv>0 && tr.roll<=0 ? ".84" : "1";
       }
       // aiming arc (follows your finger while you drag the ball)
       if (arc.current) {
@@ -7943,7 +8216,11 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
   const tgt = hud.target, tgtW = tgt && s.wild.find((w) => w.id === tgt.id);
   const wv = Object.fromEntries((view.w || []).map((a) => [a[0], a]));
   const inBattle = !!bat && !bat.over;
-  const myTurn = bat && bat.phase === "choose";
+  const myTurn = bat && !bat.over && bat.phase === "choose";
+  const canCommand = myTurn && !aim && !view.ground && !s.throws.length && !sheetOpen.current;
+  const danger = inBattle && tele.find(z=>z.kind==="rune");
+  const canLeave = bat && !bat.over && !view.ground && !s.throws.length &&
+    (bat.phase==="reserve" || (bat.p.hp>0 && bat.w.hp>0));
   const airEffects=useMemo(()=>fx.map(ValeIso.projectEffect),[fx]);
   const campStyle={left:0,top:0,transformOrigin:"0 0",transform:ValeIso.upright(CAMP_GUIDE.x,CAMP_GUIDE.y)+" translate(-50%,-100%)",zIndex:ValeIso.depth(CAMP_GUIDE.x,CAMP_GUIDE.y)};
 
@@ -8014,7 +8291,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
           <div ref={(el) => (els.current.tr = el)} className="absolute left-0 top-0 pointer-events-none" style={{ willChange: "transform" }}>
             <div ref={(el) => (els.current.trs = el)} className="absolute rounded-[50%]" style={{ left: -20, top: -7, width: 40, height: 14, background: "radial-gradient(ellipse, rgba(20,40,20,.42), rgba(20,40,20,0) 70%)" }} />
             <div ref={(el) => (els.current.trz = el)} className="absolute" style={{ left: -24, top: -64, width: 48, transformOrigin: "50% 100%" }}>
-              <div className={view.tr && view.tr[6] ? "lf-throw" : ""}><FieldActors.Sprite id="rider" entity={s.tr} size={48} height={64} artHeight={FIELD_RIDER_HEIGHT} foot={63} /></div>
+              <div className={view.tr && view.tr[6] ? "lf-throw" : ""}><FieldActors.Sprite id="rider" shoes={journey?.shoes} entity={s.tr} size={48} height={64} artHeight={FIELD_RIDER_HEIGHT} foot={63} /></div>
             </div>
             {view.tr && view.tr[5] && !bat && <div className="absolute -translate-x-1/2 flex items-center gap-1 px-1.5 py-[1px] rounded-full text-[9.5px] font-bold text-white whitespace-nowrap" style={{ left: 0, top: -84, background: "rgba(20,40,30,.6)" }}><svg width="11" height="8" viewBox="0 0 22 14" aria-hidden="true"><path d="M1 7 C6 0 16 0 21 7 C16 14 6 14 1 7 Z" fill="none" stroke="#fff" strokeWidth="2" /><path d="M3 12 L19 2" stroke="#fff" strokeWidth="2" /></svg>hidden</div>}
           </div>
@@ -8084,10 +8361,10 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
           </div>
         </div></ValeIso.Context.Provider>
         {/* light and colour: warm sun from the top left, a soft vignette, darker in battle */}
-        <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 40, background: focus ? journey.tint : "radial-gradient(ellipse at 12% -10%, rgba(255,236,180,.28), rgba(255,236,180,0) 55%), radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 55%, rgba(10,20,30,.42))" }} />
-        <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 41, background: "radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 40%, rgba(5,8,16,.5))", opacity: inBattle ? (focus ? .27 : 1) : 0, transition: "opacity .5s" }} />
-        {focus && arena.map.kind==="out" && <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{zIndex:4,background:"var(--route-light)"}}/>}
-        {!focus && today.evening && <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 38, background: "linear-gradient(180deg, rgba(70,40,120,.34), rgba(255,130,70,.16) 70%, rgba(40,30,80,.28))" }} />}
+        <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 40, background: focus ? undefined : "radial-gradient(ellipse at 12% -10%, rgba(255,236,180,.28), rgba(255,236,180,0) 55%), radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 55%, rgba(10,20,30,.42))" }} />
+        <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 41, background: "radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 40%, rgba(5,8,16,.5))", opacity: inBattle && !focus ? 1 : 0, transition: "opacity .5s" }} />
+        {focus && !stadium && <div aria-hidden="true" className="route-atmosphere absolute inset-0 pointer-events-none" style={{zIndex:40}}/>}
+        {!focus && today.evening && <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 38, background: "linear-gradient(180deg, rgba(86,122,185,.13), rgba(255,169,96,.065) 70%, rgba(62,82,140,.12))" }} />}
         <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 39, background: view.weather === "rain" ? "linear-gradient(180deg, rgba(40,60,90,.32), rgba(30,50,80,.22))" : "linear-gradient(180deg, rgba(60,70,90,.18), rgba(60,70,90,.08))", opacity: view.weather && view.weather !== "sun" ? 1 : 0, transition: "opacity 3s" }} />
         {view.weather === "rain" && <div className="absolute inset-0 pointer-events-none overflow-hidden" style={{ zIndex: 43 }}>{Array.from({ length: 60 }, (_, i) => <span key={i} className="absolute" style={{ left: `${lfHash(i) * 110 - 5}%`, top: -30, width: 1.6, height: 18, background: "linear-gradient(180deg, rgba(220,235,255,0), rgba(220,235,255,.75))", transform: "rotate(12deg)", animation: `lf-rain ${0.5 + lfHash(i + 3) * 0.35}s ${-lfHash(i + 7)}s linear infinite` }} />)}</div>}
         <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 41, background: "radial-gradient(ellipse at 50% 55%, rgba(10,30,60,0) 35%, rgba(10,20,45,.55))", opacity: aim ? 1 : 0, transition: "opacity .2s" }} />
@@ -8148,18 +8425,12 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
         </div>}
         {card && <div key={card.id} className="absolute left-3 right-3 z-[69] rounded-[20px] p-3 anim-pop cursor-pointer" onPointerDown={(e) => { e.preventDefault(); setCard(null); }} style={{ bottom: 12, background: "linear-gradient(160deg, rgba(34,40,58,.96), rgba(16,19,28,.96))", border: `1.5px solid ${card.kind === "won" ? "#F2C94C" : dimOf(card.c.dim).color}`, boxShadow: "0 14px 32px rgba(0,0,0,.5)" }}>
           <div className="flex items-center gap-3">
-            <span className="relative w-[64px] h-[64px] rounded-2xl grid place-items-center shrink-0" style={{ background: `radial-gradient(circle at 40% 35%, ${dimOf(card.c.dim).color}66, rgba(255,255,255,.04))` }}><CreatureArt c={card.c} size={56} />{card.kind === "caught" && <span className="absolute -right-1 -bottom-1"><PokeBall size={20} lit /></span>}</span>
+            <span className="relative w-[64px] h-[64px] rounded-2xl grid place-items-center shrink-0" style={{ background: `radial-gradient(circle at 40% 35%, ${dimOf(card.c.dim).color}66, rgba(255,255,255,.04))` }}><CreatureArt c={card.c} size={56} /><span className="absolute -right-1 -bottom-1"><PokeBall size={20} lit /></span></span>
             <div className="flex-1 min-w-0 text-white">
-              <div className="field-sheet-title">{card.kind === "won" ? "Victory" : "Caught!"}</div>
-              {card.kind === "won" ? <>
-                <div className="text-[12.5px] font-semibold leading-4">{card.c.name} beat {duel ? duel.name+"’s " : card.elder ? "the elder " : "the wild "}{card.foe.name}.</div>
-                <div className="flex items-center gap-2 mt-1.5"><span className="text-[10.5px] font-bold text-white/60 w-[34px]">Bond</span><span className="flex-1 h-[7px] rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,.12)" }}><span className="block h-full rounded-full" style={{ background: "linear-gradient(90deg,#F2C94C,#FFE89A)", animation: "lf-fillbar 1.2s .2s ease-out both", width: `${30 + card.bond * 18}%` }} /></span><span className="text-[11px] font-extrabold text-[#F2C94C]">+{card.bond}</span></div>
-                <div className="text-[11px] text-white/60 mt-1">HP {card.hp}/{card.max}{card.found ? " · You found a Poké Ball in the grass!" : ""}</div>
-              </> : <>
+              <div className="field-sheet-title">Caught!</div>
                 <div className="text-[12.5px] font-semibold leading-4">{card.shiny ? "Rare " : ""}{card.elder ? "Elder " : ""}{card.c.name} · {dimOf(card.c.dim).emoji} {dimOf(card.c.dim).label} · Power {card.power}</div>
                 <div className="text-[11px] text-white/65 mt-1">{card.joined ? `Joined your team (${card.size}/6). Tap Team to send it out.` : "Your team is full, so it went to your Companidex."}{card.sneaky ? " Sneaky catch!" : ""}</div>
                 <div className="flex items-center gap-1.5 mt-1.5"><span className="text-[10px] font-bold text-white/55">📓 Research</span>{LF_RTASKS.map((_, i) => <span key={i} className="w-[14px] h-[5px] rounded-full" style={{ background: i < lfResLevel(s.research[card.c.id]) ? "#9FE3FF" : "rgba(255,255,255,.14)" }} />)}<span className="text-[10px] font-bold" style={{ color: "#9FE3FF" }}>{lfResLevel(s.research[card.c.id])}/6</span></div>
-              </>}
             </div>
           </div>
         </div>}
@@ -8209,7 +8480,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
           <div role="dialog" aria-label="Your team" className="vale-field-sheet w-full max-h-full overflow-y-auto px-3 pt-3 pb-4">
             <div className="flex items-center mb-2"><span className="text-[15px] font-extrabold text-white flex-1">Your team</span><span className="text-[11px] text-white/55 mr-2">{bat && !bat.over ? "Switching uses your turn" : "Pick who you'll throw"}</span><button type="button" aria-label="Close team" onClick={()=>setTeam(false)} className="w-7 h-7 rounded-full text-white/80 font-bold" style={{ background: "rgba(255,255,255,.1)" }}>✕</button></div>
             <div className="grid grid-cols-3 gap-2">{(hud.team || []).map(([key, cid, hp, max, pw, act, rare], i) => { const c = creature(cid), p = hp / max, tired = p < 0.15; return (
-              <button key={key} type="button" disabled={act || tired} onPointerDown={(e) => { e.preventDefault(); abSfx.unlock(); input.current.swap = i; setTeam(false); }} className="rounded-2xl p-1.5 flex flex-col items-center text-white relative" style={{ background: act ? `linear-gradient(180deg, ${dimOf(c.dim).color}66, rgba(255,255,255,.04))` : "rgba(255,255,255,.05)", boxShadow: act ? `0 0 0 2px ${dimOf(c.dim).color}` : "0 0 0 1px rgba(255,255,255,.08)", opacity: tired ? 0.45 : 1 }}>
+              <button key={key} type="button" disabled={act || tired} onClick={() => { abSfx.unlock(); input.current.swap = i; setTeam(false); }} className="rounded-2xl p-1.5 flex flex-col items-center text-white relative" style={{ background: act ? `linear-gradient(180deg, ${dimOf(c.dim).color}66, rgba(255,255,255,.04))` : "rgba(255,255,255,.05)", boxShadow: act ? `0 0 0 2px ${dimOf(c.dim).color}` : "0 0 0 1px rgba(255,255,255,.08)", opacity: tired ? 0.45 : 1 }}>
                 {act && <span className="absolute top-1 left-1.5 text-[8.5px] font-extrabold px-1 rounded bg-white text-[#12151F]">{bat && !bat.over ? "OUT" : "LEAD"}</span>}
                 <span className="w-[54px] h-[54px] grid place-items-center"><CreatureArt c={c} size={50} /></span>
                 <span className="text-[12px] font-extrabold leading-4">{c.name}</span>
@@ -8220,6 +8491,11 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
             </div>
           </div>
         </div>}
+        {leaving && <section role="dialog" aria-label="Leave battle" className="route-dialog battle-exit">
+          <strong className="speaker-name">Leave this battle?</strong>
+          <footer><button type="button" className="dialog-choice" onClick={()=>setLeaving(false)}>Stay</button>
+            <button type="button" className="dialog-choice" data-primary="true" disabled={!canLeave} onClick={()=>{setLeaving(false);input.current.recall=-1;}}>{duel ? "Withdraw" : "Run away"}</button></footer>
+        </section>}
         {talking && <aside role="dialog" aria-label={journey.guide.name} className="camp-dialog" onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}>
           <div><Person look={journey.guide.look} size={44} portrait /><strong>{journey.guide.name}</strong></div>
           <p>{journey.camp ? campStage===2 ? "Shellby bask by those stones. I’ve marked the spot in our field notes." : "I’m mapping the pond. Check the lookout on the north bank, then meet me here." : journey.objective}</p>
@@ -8228,24 +8504,23 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
         </aside>}
         {black && <div className="absolute inset-0 z-[90] bg-black grid place-items-center anim-fade"><span className="font-retro text-white text-[28px]">{journey ? "BACK TO THE REST HOUSE…" : "BACK TO CAMP…"}</span></div>}
         <div className="absolute inset-0 z-[80] pointer-events-none" style={{ boxShadow: "inset 0 0 0 4px rgba(255,60,60,.0)" }} />
-        {fx.some((f) => f.kind === "hitme") && <div className="absolute inset-0 z-[80] pointer-events-none" style={{ background: "radial-gradient(ellipse at center, rgba(255,0,0,0) 45%, rgba(255,40,40,.45))", animation: "ab-tint .5s ease-out forwards" }} />}
+        {fx.some((f) => f.kind === "hitme") && <div className="absolute inset-0 z-[80] pointer-events-none" style={{ background: "radial-gradient(ellipse at center, rgba(255,0,0,0) 45%, rgba(214,94,72,.17))", animation: "ab-tint .5s ease-out forwards" }} />}
       </div>
 
       {/* Battle panel */}
-      {bat && (!bat.over || focus) && <div className={cx("battle-commands rounded-[18px] p-2", myTurn ? "choosing" : bat.phase === "reserve" ? "reserve" : "acting")}>
-        <div role="status" className="text-[12.5px] font-bold leading-4 text-white px-1 pb-1.5">{focus && msg && !bat.over ? <span className={msg.tone==="bad" ? "text-[#ffb7a1]" : undefined}>{msg.text}</span> : bat.log}</div>
-        {bat.phase !== "reserve" ? <fieldset disabled={!myTurn} className="battle-choices" aria-label="Battle commands">
-          <div className="battle-style-row">
-            <div className="battle-styles">
-              {["swift", "normal", "heavy"].map((k) => { const v = LF_STYLE[k], on = style === k; return <button key={k} type="button" onClick={() => setStyle(k)} className="battle-style" aria-pressed={on}><span className="text-[11px]">{v.icon}</span>{v.label}</button>; })}
-            </div>
-            <button type="button" onClick={() => { input.current.recall = -1; }} className="h-8 px-2.5 rounded-full text-[11.5px] font-bold text-white/70" aria-label={duel ? "Withdraw" : focus ? "Run away" : "Recall partner"} style={{ background: "rgba(255,255,255,.07)" }}>{duel ? "Withdraw" : focus ? "Run away" : "Recall"}</button>
-          </div>
-          <div className="battle-hint text-[10.5px] mt-1 mb-1.5 px-1">
-            <span>{LF_STYLE[style].note}{myTurn && nextMine > 0 && (nextMine === 1 ? " · You move again first" : ` · About ${nextMine-1} foe turn${nextMine===2 ? "" : "s"} until yours`)}</span>
-            {effectiveness !== 0 && <span>{effectiveness > 0 ? "Elemental advantage" : "Elemental attacks resisted"}</span>}
-          </div>
-          <div className="move-grid grid grid-cols-6">{moves.map((mv, i) => {
+      {bat && <div ref={panel} style={bat.over && panelHeight.current ? {height:panelHeight.current} : undefined} className={cx("battle-commands rounded-[18px] p-2", bat.over && "finished", myTurn ? "choosing" : bat.phase === "reserve" ? "reserve" : "acting")}>
+        <div className="command-heading">
+          <strong>{bat.over ? (resultNote?.title || "Battle result") : bat.phase==="reserve" ? "Choose a partner" : myTurn ? "Your move" : danger ? "Dodge now" : bat.phase==="wild" ? "Their move" : "In play"}</strong>
+          {!bat.over && <span>{bat.p.c.name}</span>}
+        </div>
+        <div role="status" className="command-log">{resultNote?.text || (focus && msg && myTurn ? msg.text : bat.log)}</div>
+        {bat.over && resultNote?.recap && <dl className="battle-recap" aria-label="Battle recap">
+          <div><dt>Moves used</dt><dd>{resultNote.recap.moves}</dd></div>
+          <div><dt>Damage dealt</dt><dd>{resultNote.recap.damage}</dd></div>
+          <div><dt>Dodges</dt><dd>{resultNote.recap.targets ? resultNote.recap.dodges + "/" + resultNote.recap.targets : "—"}</dd></div>
+        </dl>}
+        {!bat.over && (bat.phase !== "reserve" ? <fieldset className="battle-choices" aria-label="Battle commands">
+          <div className="move-grid">{moves.map((mv, i) => {
             let detail;
             if (mv.kind === "hit") {
               const damage = variance => lfDmg(mv,style,bat.p,bat.w,bat.guardW,s.weather,variance);
@@ -8255,19 +8530,34 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
             } else {
               detail = lfHeal(bat.p) ? `Restore ${lfHeal(bat.p)} HP` : "Full health";
             }
-            return <button key={mv.name} type="button" className={moves.length === 6 || i < 3 ? "col-span-2" : "col-span-3"}
-              onClick={() => { abSfx.unlock(); input.current.move = i; }}>
+            return <button key={mv.name} type="button" data-kind={mv.kind} data-playing={bat.phase==="you" && bat.move===mv.name || undefined}
+              disabled={!canCommand || !lfCanUse(mv,bat.p,bat.guardP)}
+              onClick={() => moveRequest(i)}>
               <strong>{mv.name}</strong><span className="move-data">{detail}</span>
               <kbd aria-hidden="true">{i + 1}</kbd>
             </button>;
           })}</div>
-        </fieldset> : <div className="field-battle-tools"><button onClick={() => setTeam(true)}>Choose partner</button><button onClick={() => { input.current.recall = -1; }}>{duel ? "Withdraw" : "Run away"}</button></div>}
+          <div className="command-options">
+            <div className="battle-styles" role="group" aria-label="Attack style">
+              {["swift","normal","heavy"].map(k=><button key={k} type="button" className="battle-style" disabled={!canCommand}
+                aria-pressed={style===k} onClick={()=>setStyle(k)}>{LF_STYLE[k].label}</button>)}
+            </div>
+            <button type="button" className="command-leave" disabled={!canLeave || sheetOpen.current} onClick={()=>setLeaving(true)}>{duel ? "Withdraw" : focus ? "Run away" : "Recall"}</button>
+          </div>
+          <div className="battle-hint"><span>{myTurn && nextMine>0 ? (nextMine===1 ? "You move again first" : `Foe moves ${nextMine===2 ? "once" : (nextMine-1)+" times"} next`) : LF_STYLE[style].note}</span>
+            {effectiveness!==0 && <span>{effectiveness>0 ? "Type advantage" : "Type resisted"}</span>}</div>
+        </fieldset> : <div className="field-battle-tools"><button onClick={() => setTeam(true)}>Choose partner</button><button onClick={() => { input.current.recall = -1; }}>{duel ? "Withdraw" : "Run away"}</button></div>)}
       </div>}
 
-      {bat ? <div className="field-battle-tools">
-        <button type="button" onPointerDown={press("roll")}>{aim ? "Cancel aim" : "Dodge"}</button>
-        <button type="button" disabled={focus && !(myTurn || bat.phase === "reserve")} onClick={() => setTeam(true)}>Team</button>
-        {!duel && <button type="button" disabled={!myTurn || !hud.balls} aria-label={aim ? "Release ball" : "Aim ball"} onPointerDown={startDrag} onClick={e => { if (e.detail === 0) { abSfx.unlock(); input.current.throw = -1; } }}><PokeBall size={16} />{aim ? "Release" : "Aim ball"} · {hud.balls}</button>}
+      {bat ? <div className={cx("field-battle-tools", bat.over && "finished")}>
+        {bat.over && resultNote && <button className="battle-return" type="button" disabled={resultNote.leaving} onClick={continueResult}>{resultNote.leaving ? "Returning…" : "Continue"}</button>}
+        <button type="button" className="battle-dodge" data-danger={danger ? true : undefined}
+          disabled={sheetOpen.current || bat.over} onClick={()=>{abSfx.unlock(); if (aim) input.current.cancel=true; else input.current.roll=-1;}}>
+          <I.Wind size={15}/>{aim ? "Cancel aim" : "Dodge"}
+          {danger && <span aria-hidden="true" ref={dodgeMeter}/>}
+        </button>
+        <button type="button" disabled={sheetOpen.current || (focus && !(myTurn || bat.phase === "reserve"))} onClick={() => setTeam(true)}>Team</button>
+        {!duel && <button type="button" disabled={!myTurn || !hud.balls || sheetOpen.current} aria-label={aim ? "Release ball" : "Aim ball"} onPointerDown={startDrag} onClick={e => { if (e.detail === 0) { abSfx.unlock(); input.current.throw = -1; } }}><PokeBall size={16} />{aim ? "Release" : "Aim ball"} · {hud.balls}</button>}
       </div> : !focus && <div className="meadow-dock select-none">
         <div className="flex items-center justify-between">
           <AbStick input={input} />
@@ -8285,7 +8575,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
               <PokeBall size={20}/>{aim ? "Release" : "Throw"}</button>
           </div>
         </div>
-        <p>Tap the field to walk · Double-tap to run · Drag the ball to aim</p>
+        <p>Tap the field to walk · {journey?.shoes ? "Push the stick to the rim to run" : "Drag the stick to walk"} · Drag the ball to aim</p>
       </div>}
     </div>
   );

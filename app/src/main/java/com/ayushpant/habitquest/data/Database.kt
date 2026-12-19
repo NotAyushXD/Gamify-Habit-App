@@ -381,6 +381,9 @@ interface CreatureDao {
     @Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
     suspend fun insertBond(row: BondEvent)
 
+    @Query("SELECT * FROM bond_event WHERE session_id IN (:sessions)")
+    suspend fun forSessions(sessions: List<Long>): List<BondEvent>
+
     @Query("DELETE FROM bond_event WHERE session_id = :sessionId")
     suspend fun deleteBond(sessionId: Long)
 

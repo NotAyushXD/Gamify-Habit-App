@@ -1,14 +1,43 @@
 package com.ayushpant.habitquest.ui
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.platform.testTag
+import com.ayushpant.habitquest.data.CampaignSave
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import com.ayushpant.habitquest.data.JournalLog
+import com.ayushpant.habitquest.data.JournalEntry
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.performClick
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -23,10 +52,12 @@ import com.ayushpant.habitquest.data.HabitRepository
 import com.ayushpant.habitquest.data.OwnedCreature
 import com.ayushpant.habitquest.data.Task
 import com.ayushpant.habitquest.scoring.EVERY_DAY_MASK
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancel
 import androidx.lifecycle.viewModelScope
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,6 +138,439 @@ class SummaryRenderTest {
         // The Today view model runs the day-close task in the background: stop it before closing the database.
         todayVm.viewModelScope.cancel()
         runBlocking { delay(300) }
+        db.close()
+    }
+
+    @Test
+    fun journalGridEditsCheckInsAndReflections() {
+        val day = LocalDate.of(2026, 12, 18)
+        val zone = ZoneId.of("Asia/Kolkata")
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val repo = HabitRepository(db, Clock.fixed(day.atTime(12, 0).atZone(zone).toInstant(), zone))
+        val habitId = runBlocking {
+            repo.saveHabit(Habit(name = "Read", windowStart = LocalTime.of(8, 0), windowEnd = LocalTime.of(20, 0),
+                basePoints = 10, creatureLine = CreatureLine.CALM, daysMask = EVERY_DAY_MASK, createdDate = day))
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val log = JournalLog(db.journal(), repo, scope)
+        val mounted = mutableStateOf(true)
+        compose.setContent { HabitQuestTheme {
+            if (mounted.value) JournalScreen(repo, log, false, {}, {}, {}, {}, summary = {})
+        } }
+        fun awaitCell(state: String) = compose.waitUntil(5_000) {
+            compose.onAllNodes(hasContentDescription("Read, $day, $state") and isEnabled()).fetchSemanticsNodes().size == 1
+        }
+        awaitCell("not done")
+        compose.onNodeWithContentDescription("Read, $day, not done").performClick()
+        awaitCell("done")
+        assertEquals(1, runBlocking { db.sessions().getConfirmed(habitId, day).size })
+        val original = runBlocking { db.sessions().getConfirmed(habitId, day) }
+        compose.onNodeWithContentDescription("Read, $day, done").performClick()
+        awaitCell("not done")
+        compose.onNodeWithContentDescription("Read, $day, not done").performClick()
+        awaitCell("done")
+        assertEquals(original, runBlocking { db.sessions().getConfirmed(habitId, day) })
+        compose.onNodeWithContentDescription("Read, $day, done").performClick()
+        awaitCell("not done")
+        compose.onNodeWithContentDescription("4 of 5, Good").performClick()
+        val note = compose.onNodeWithContentDescription("Note for $day")
+        note.performTextReplacement("Finished a chapter")
+        compose.runOnIdle { mounted.value = false }
+        fun entry(date: LocalDate) = runBlocking { db.journal().observeAll().first() }.find { it.day == date }
+        compose.waitUntil(5_000) { entry(day) == JournalEntry(day, 4, "Finished a chapter") }
+        compose.runOnIdle { mounted.value = true }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Finished a chapter").fetchSemanticsNodes().isNotEmpty() }
+        val previousNote = compose.onNodeWithContentDescription("Note for ${day.minusDays(1)}")
+        previousNote.performClick()
+        previousNote.assertIsFocused()
+        previousNote.performTextReplacement("An evening walk")
+        compose.waitUntil(5_000) { entry(day.minusDays(1))?.note == "An evening walk" }
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            day.minusDays(1) !in log.state.value.pendingWrites
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("✓ Saved").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("✓ Saved").assertIsDisplayed()
+        assertEquals(JournalEntry(day, 4, "Finished a chapter"), entry(day))
+        previousNote.performTextReplacement("")
+        compose.waitUntil(5_000) { entry(day.minusDays(1)) == null }
+        compose.runOnIdle { mounted.value = false }
+        compose.waitForIdle()
+        scope.cancel()
+        db.close()
+    }
+
+    @Test
+    fun openingJournalUsesTheCurrentLocalDateAfterBrowsingAndAcrossMidnight() {
+        val lastDay = LocalDate.of(2026, 12, 31)
+        val zone = ZoneId.of("Asia/Kolkata")
+        val clock = StepClock(lastDay.atTime(23, 58).atZone(zone).toInstant(), zone)
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val repo = HabitRepository(db, clock)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val log = JournalLog(db.journal(), repo, scope)
+        val visit = mutableStateOf(0)
+        val write = mutableStateOf(false)
+        val mounted = mutableStateOf(true)
+        compose.setContent { HabitQuestTheme {
+            if (mounted.value) JournalScreen(repo, log, false, {}, {}, {}, {}, summary = {}, visit = visit.value,
+                openToday = write.value, onTodayOpened = { write.value = false })
+        } }
+        val format = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)
+            .withLocale(context.resources.configuration.locales[0])
+        fun waitForDay(day: LocalDate) {
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithContentDescription("Note for $day").fetchSemanticsNodes().isNotEmpty() &&
+                    compose.onAllNodesWithText(day.format(format)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithContentDescription("Note for $day").assertIsDisplayed()
+        }
+        waitForDay(lastDay)
+        compose.onNodeWithContentDescription("Previous month").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("November").fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { visit.value++ }
+        waitForDay(lastDay)
+        compose.onNodeWithText("30").performClick()
+        compose.onNodeWithContentDescription("Note for ${lastDay.minusDays(1)}").assertIsFocused()
+        compose.runOnIdle {
+            clock.now = lastDay.plusDays(1).atStartOfDay(zone).toInstant()
+            write.value = true
+            visit.value++
+        }
+        waitForDay(lastDay.plusDays(1))
+        compose.onNodeWithContentDescription("Note for ${lastDay.plusDays(1)}").assertIsFocused()
+        compose.runOnIdle { mounted.value = false }
+        compose.waitForIdle()
+        scope.cancel()
+        db.close()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun compactJournalKeepsTheWritingLineBesideScrollableHabits() {
+        val day = LocalDate.of(2026, 12, 31)
+        val zone = ZoneId.of("Asia/Kolkata")
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val repo = HabitRepository(db, Clock.fixed(day.atTime(12, 0).atZone(zone).toInstant(), zone))
+        val ids = runBlocking {
+            (1..12).map { index ->
+                repo.saveHabit(Habit(name = "Habit $index", windowStart = LocalTime.of(index, 0),
+                    windowEnd = LocalTime.of(22, 0), basePoints = 10, creatureLine = CreatureLine.CALM,
+                    daysMask = EVERY_DAY_MASK, createdDate = day.minusMonths(1)))
+            }
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val log = JournalLog(db.journal(), repo, scope)
+        val mounted = mutableStateOf(true)
+        compose.setContent { HabitQuestTheme {
+            if (mounted.value) JournalScreen(repo, log, false, {}, {}, {}, {}, summary = {})
+        } }
+        val note = "Note for $day"
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(note).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription(note).assertIsDisplayed()
+        repeat(5) {
+            compose.onNodeWithContentDescription("Habit columns", useUnmergedTree = true).performTouchInput { swipeLeft() }
+            compose.waitForIdle()
+        }
+        compose.onNodeWithContentDescription("Habit 12, $day, not done").assertIsDisplayed()
+        compose.onNodeWithContentDescription(note).assertIsDisplayed()
+        compose.onNodeWithContentDescription("4 of 5, Good").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Habit 12, $day, not done").assertIsEnabled().performClick()
+        compose.runOnIdle { mounted.value = false }
+        compose.waitUntil(5_000) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            log.pendingChecks.value.isEmpty()
+        }
+        assertEquals(1, runBlocking { db.sessions().getConfirmed(ids.last(), day).size })
+        scope.cancel()
+        compose.waitForIdle()
+        db.close()
+    }
+
+    @Test
+    fun quickTaskAddsCompletesAndReopensFromToday() {
+        val day = LocalDate.of(2026, 12, 18)
+        val zone = ZoneId.of("Asia/Kolkata")
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val repo = HabitRepository(db, Clock.fixed(day.atTime(12, 0).atZone(zone).toInstant(), zone))
+        val vm = TodayViewModel(repo)
+        val mounted = mutableStateOf(true)
+        var editedId: Long? = null
+        compose.setContent { HabitQuestTheme {
+            if (mounted.value) TodayScreen(vm, onAdd = {}, onEditHabit = {}, onEditTask = { editedId = it })
+        } }
+        fun awaitAction(label: String) = compose.waitUntil(5_000) {
+            compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
+        }
+        val label = "Add a task for today"
+        awaitAction(label)
+        val input = compose.onNodeWithContentDescription(label)
+        input.performClick()
+        input.performTextReplacement("  Pack lunch  ")
+        input.performImeAction()
+        fun tasks() = runBlocking { db.tasks().observeForDay(day).first() }
+        input.assertIsFocused()
+        input.performTextReplacement("Walk outside")
+        compose.onNodeWithContentDescription("Save task").performClick()
+        compose.waitUntil(5_000) { tasks().size == 2 }
+        val task = tasks().first()
+        assertEquals(listOf("Pack lunch", "Walk outside"), tasks().map { it.name })
+        assertEquals(day, task.dueDate)
+        assertEquals(null, task.dueTime)
+        val row = compose.onNodeWithText("Pack lunch")
+        row.performClick()
+        compose.waitUntil(5_000) { tasks().first { it.id == task.id }.doneDay == day }
+        row.performClick()
+        compose.waitUntil(5_000) { tasks().first { it.id == task.id }.doneDay == null }
+        row.performSemanticsAction(SemanticsActions.OnLongClick)
+        assertEquals(task.id, editedId)
+        assertEquals(null, tasks().first { it.id == task.id }.doneDay)
+        compose.runOnIdle { mounted.value = false }
+        compose.waitForIdle()
+        vm.viewModelScope.cancel()
+        db.close()
+    }
+
+    @Test
+    fun dailyHabitRowsLogInPlaceAndKeepOptionsSeparate() {
+        val date = LocalDate.of(2026, 12, 18)
+        val zone = ZoneId.of("Asia/Kolkata")
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val repo = HabitRepository(db, Clock.fixed(date.atTime(10, 0).atZone(zone).toInstant(), zone))
+        val vm = TodayViewModel(repo)
+        val mounted = mutableStateOf(true)
+        var edited: Long? = null
+        compose.setContent { HabitQuestTheme {
+            if (mounted.value) TodayScreen(vm, onAdd = {}, onEditHabit = { edited = it }, onEditTask = {})
+        } }
+        fun awaitText(label: String) = compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+        }
+        awaitText("Add your first habit")
+        val ids = runBlocking {
+            listOf("Read", "Walk").mapIndexed { i, name ->
+                repo.saveHabit(Habit(name = name, windowStart = LocalTime.of(8 + i, 0), windowEnd = LocalTime.of(20, 0),
+                    basePoints = 10, creatureLine = CreatureLine.CALM, daysMask = EVERY_DAY_MASK, createdDate = date))
+            }
+        }
+        awaitText("Walk")
+        compose.onNodeWithContentDescription("Options for Read").performClick()
+        compose.onNodeWithText("✏️  Edit habit").performClick()
+        assertEquals(ids.first(), edited)
+        assertEquals(0, runBlocking { db.sessions().getConfirmed(ids.first(), date).size })
+        compose.onNodeWithText("Read").performClick()
+        awaitText("1 of 2")
+        awaitText("Undo")
+        compose.onNodeWithText("Undo").performClick()
+        awaitText("0 of 2")
+        assertEquals(0, runBlocking { db.sessions().getConfirmed(ids.first(), date).size })
+        compose.onNodeWithText("Read").performClick()
+        awaitText("1 of 2")
+        val readRow = compose.onNodeWithText("Read")
+        val walkRow = compose.onNodeWithText("Walk")
+        org.junit.Assert.assertTrue(readRow.fetchSemanticsNode().boundsInRoot.top < walkRow.fetchSemanticsNode().boundsInRoot.top)
+        compose.runOnIdle { vm.tick(ids.first()) }
+        walkRow.performClick()
+        awaitText("Habits complete")
+        assertEquals(1, runBlocking { db.sessions().getConfirmed(ids.first(), date).size })
+        assertEquals(1, runBlocking { db.sessions().getConfirmed(ids.last(), date).size })
+        compose.runOnIdle { mounted.value = false }
+        compose.waitForIdle()
+        vm.viewModelScope.cancel()
+        db.close()
+    }
+
+    @Test
+    fun companionMoodFollowsTodaysPlanAndSelectedPartner() {
+        val day = LocalDate.of(2026, 12, 18)
+        val zone = ZoneId.systemDefault()
+        val clock = StepClock(day.atTime(8, 0).atZone(zone).toInstant(), zone)
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val repo = HabitRepository(db, clock)
+        fun selectPartner(id: String) = runBlocking {
+            db.campaign().put(CampaignSave(revision = id, payload = """{"db":{"companion":"$id"}}"""))
+        }
+        selectPartner("cindle")
+        val vm = TodayViewModel(repo)
+        try {
+            compose.setContent { HabitQuestTheme {
+                TodayScreen(vm, onAdd = {}, onEditHabit = {}, onEditTask = {}, campaign = db.campaign())
+            } }
+            fun expect(name: String, mood: String) = compose.waitUntil(5_000) {
+                compose.onAllNodes(hasText(name) and hasText(mood)).fetchSemanticsNodes().size == 1 &&
+                    compose.onAllNodesWithTag("partner-portrait", useUnmergedTree = true).fetchSemanticsNodes().size == 1
+            }
+            expect("Cindle", "Steady")
+            val ids = runBlocking {
+                listOf("Walk", "Read", "Stretch").map { name -> repo.saveHabit(Habit(name = name,
+                    windowStart = LocalTime.of(8, 0), windowEnd = LocalTime.of(9, 0), basePoints = 10,
+                    creatureLine = CreatureLine.CALM, daysMask = EVERY_DAY_MASK, createdDate = day.minusDays(1))) }
+            }
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("0 of 3").fetchSemanticsNodes().isNotEmpty() }
+            expect("Cindle", "Steady")
+            clock.now = day.atTime(9, 1).atZone(zone).toInstant()
+            compose.runOnIdle { vm.refresh() }
+            expect("Cindle", "Quiet")
+            runBlocking { ids.forEach { repo.skipToday(it, promised = false) } }
+            expect("Cindle", "Steady")
+            runBlocking { ids.forEach { repo.undoSkip(it, day) } }
+            expect("Cindle", "Quiet")
+            compose.onNode(hasText("Walk") and hasText("Check in")).performClick()
+            expect("Cindle", "Steady")
+            selectPartner("shellby")
+            expect("Shellby", "Steady")
+            compose.onNode(hasText("Read") and hasText("Check in")).performClick()
+            expect("Shellby", "Happy")
+            selectPartner("breezlet")
+            expect("Breezlet", "Happy")
+            assertEquals(1, runBlocking { db.sessions().getConfirmed(ids[0], day).size })
+            assertEquals(1, runBlocking { db.sessions().getConfirmed(ids[1], day).size })
+        } finally {
+            vm.viewModelScope.cancel()
+            runBlocking { delay(150) }
+            db.close()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun sixHabitsOnToday() {
+        val day = LocalDate.of(2026, 12, 18)
+        val zone = ZoneId.systemDefault()
+        val clock = StepClock(day.atTime(7, 0).atZone(zone).toInstant(), zone)
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val repo = HabitRepository(db, clock)
+        runBlocking {
+            val schedule = listOf("Meditate" to 7, "Drink water" to 8, "Walk" to 12,
+                "Gym" to 18, "Read" to 20, "Journal" to 21)
+            schedule.forEachIndexed { i, (name, hour) ->
+                val id = repo.saveHabit(Habit(name = name, windowStart = LocalTime.of(hour, 0),
+                    windowEnd = LocalTime.of(hour + 1, 0), basePoints = 10, creatureLine = CreatureLine.CALM,
+                    daysMask = EVERY_DAY_MASK, createdDate = day.minusDays(7)))
+                if (i < 3) {
+                    clock.now = day.atTime(hour, 10).atZone(zone).toInstant()
+                    repo.tickHabit(id)
+                }
+            }
+            clock.now = day.atTime(18, 15).atZone(zone).toInstant()
+            db.campaign().put(CampaignSave(revision = "preview", payload = """{"db":{"companion":"cindle"}}"""))
+        }
+        val vm = TodayViewModel(repo)
+        var requestedTab: String? = null
+        try {
+            compose.setContent { HabitQuestTheme {
+                Scaffold(Modifier.fillMaxSize().testTag("today-phone"), bottomBar = { PaperNavigation("today") { requestedTab = it } }) { pad ->
+                    Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
+                        TodayScreen(vm, onAdd = {}, onEditHabit = {}, onEditTask = {}, campaign = db.campaign())
+                    }
+                }
+            } }
+            compose.waitUntil(8_000) { compose.onAllNodesWithText("Gym").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(8_000) { compose.onAllNodesWithTag("partner-portrait", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+            val gym = compose.onNode(hasText("Gym") and hasText("Check in") and hasText("Open now", substring = true))
+            gym.assertIsDisplayed()
+            compose.onNodeWithText("Write in Journal").assertDoesNotExist()
+            val out = File("build/render").apply { mkdirs() }
+            val image = compose.onNodeWithTag("today-phone").captureToImage().asAndroidBitmap()
+            File(out, "today-six-habits.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            gym.performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("4 of 6").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasText("Read") and hasText("Check in") and hasText("Up next", substring = true)).assertIsDisplayed()
+            // A user can name a habit "Journal". Its row still logs it and the tab still navigates.
+            compose.onNode(hasText("Journal") and hasText("21:00–22:00")).performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("5 of 6").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(null, requestedTab)
+            compose.onNode(hasText("Journal") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+            assertEquals("journal", requestedTab)
+        } finally {
+            vm.viewModelScope.cancel()
+            runBlocking { delay(150) }
+            db.close()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-night-xhdpi")
+    fun paperJournalAndTodayPreview() {
+        val first = LocalDate.of(2026, 12, 1)
+        val zone = ZoneId.of("Asia/Kolkata")
+        val clock = StepClock(first.atTime(9, 0).atZone(zone).toInstant(), zone)
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val repo = HabitRepository(db, clock)
+        runBlocking {
+            val ids = listOf("Meditate", "Drink water", "Gym", "Read 20 pages", "Journal").mapIndexed { i, name ->
+                val days = if (i in listOf(0, 3)) EVERY_DAY_MASK else EVERY_DAY_MASK xor (1 shl 3)
+                repo.saveHabit(Habit(name = name, windowStart = LocalTime.of(7 + i, 0),
+                    windowEnd = LocalTime.of(20, 0), basePoints = 10, creatureLine = CreatureLine.CALM,
+                    daysMask = days, createdDate = first))
+            }
+            val marks = listOf("0134", "01234", "0134", "0124", "0134", "0134", "01", "013", "01234", "0")
+            val notes = listOf("Cooked something new", "Helped a neighbour", "", "", "Laughed at dinner",
+                "Tidy desk, calm mind", "Rain while reading", "", "")
+            marks.forEachIndexed { i, row ->
+                val date = first.plusDays(i.toLong())
+                clock.now = date.atTime(9, 0).atZone(zone).toInstant()
+                row.forEach { repo.tickHabit(ids[it.digitToInt()]) }
+                if (i < notes.size && i != 2) {
+                    db.journal().save(JournalEntry(date, listOf(4, 5, 3, 4, 4, 4, 3, 3, 5)[i], notes[i]))
+                }
+            }
+            repo.saveTask(Task(name = "Water the plants", dueDate = repo.today(), createdDate = repo.today(), basePoints = 10))
+            db.campaign().put(CampaignSave(revision = "preview", payload = """{"db":{"companion":"cindle"}}"""))
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val log = JournalLog(db.journal(), repo, scope)
+        val screen = mutableStateOf("journal")
+        var destination = ""
+        var paperBackground = androidx.compose.ui.graphics.Color.Transparent
+        val todayVm = TodayViewModel(repo)
+        compose.setContent {
+            HabitQuestTheme {
+                paperBackground = androidx.compose.material3.MaterialTheme.colorScheme.background
+                Scaffold(Modifier.fillMaxSize().testTag("paper-screen"), bottomBar = {
+                    PaperNavigation(screen.value) { screen.value = it }
+                }) { padding ->
+                    Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                        if (screen.value == "journal") JournalScreen(repo, log, false, {}, {}, {}, {}, summary = {})
+                        else TodayScreen(todayVm, onAdd = {}, onEditHabit = {}, onEditTask = {}, campaign = db.campaign(),
+                            onWorld = { destination = "world" }, onCollection = { destination = "companions" })
+                    }
+                }
+            }
+        }
+        val out = File("build/render").apply { mkdirs() }
+        fun shot(name: String) {
+            val image = compose.onNodeWithTag("paper-screen").captureToImage().asAndroidBitmap()
+            File(out, name).outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription("Note for ${repo.today()}").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFF5F4ED), paperBackground)
+        shot("paper-journal.png")
+        compose.onNode(hasText("Today") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("partner-portrait", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        shot("paper-today.png")
+        compose.onNodeWithText("Stone Crest").performClick()
+        assertEquals("world", destination)
+        compose.onNodeWithText("Cindle").performClick()
+        assertEquals("companions", destination)
+        compose.onNodeWithText("Read 20 pages").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithText("Habits complete").fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.waitForIdle()
+        shot("paper-today-complete.png")
+        scope.cancel()
+        todayVm.viewModelScope.cancel()
+        runBlocking { delay(150) }
         db.close()
     }
 

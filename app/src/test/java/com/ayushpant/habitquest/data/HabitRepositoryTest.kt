@@ -457,11 +457,13 @@ class HabitRepositoryTest {
         val afterOne = today()
         val first = celebrationFor(start, afterOne)!!
         assertFalse(first.big)
-        assertEquals("+10 points · 🪙 +10", first.subtitle) // coins come with points (5a)
+        assertEquals("Meditate logged", first.title)
+        assertEquals("+10 points · +10 coins", first.subtitle) // coins come with points (5a)
 
         repo.tickHabit(b)
         val perfect = celebrationFor(afterOne, today())!!
-        assertEquals("🌟 Perfect day!", perfect.title)
+        assertFalse(perfect.big)
+        assertEquals("Daily habit bonus", perfect.title)
         assertNull(celebrationFor(today(), today())) // nothing new: nothing to celebrate
     }
 
@@ -1065,4 +1067,29 @@ class HabitRepositoryTest {
         assertNull(h.zoneId)
         assertTrue(repo.watchedZones().isEmpty())
     }
+    @Test fun journalCellRestoresEveryOriginalSessionAndScore() = runBlocking {
+        val id = newHabit()
+        repo.addSession(id, monday, LocalTime.of(6, 31), SessionSource.CHECKLIST)
+        repo.addSession(id, monday, LocalTime.of(7, 8), SessionSource.MANUAL)
+        val original = db.sessions().getConfirmed(id, monday).sortedBy { it.id }
+        val total = today().totalPoints
+        val edit = requireNotNull(repo.setJournalDone(id, monday, false))
+        assertTrue(db.sessions().getConfirmed(id, monday).isEmpty())
+        assertTrue(repo.undoJournalChange(edit))
+        assertEquals(original, db.sessions().getConfirmed(id, monday).sortedBy { it.id })
+        assertEquals(total, today().totalPoints)
+        assertFalse(repo.undoJournalChange(edit))
+    }
+
+    @Test fun journalRetriesAndNewerSessionsDoNotDuplicateOrEraseAnotherCheckIn() = runBlocking {
+        val id = newHabit()
+        val edit = requireNotNull(repo.setJournalDone(id, monday, true))
+        assertNull(repo.setJournalDone(id, monday, true))
+        repo.addSession(id, monday, LocalTime.of(7, 9), SessionSource.MANUAL)
+        assertTrue(repo.undoJournalChange(edit))
+        assertEquals(1, db.sessions().getConfirmed(id, monday).size)
+        assertNull(repo.setJournalDone(id, monday.minusDays(1), true))
+        assertNull(repo.setJournalDone(id, monday.plusDays(1), true))
+    }
+
 }

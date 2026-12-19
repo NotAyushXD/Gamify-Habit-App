@@ -32,6 +32,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -78,6 +83,7 @@ fun SettingsScreen(
     onShowWelcome: () -> Unit = {},
     onGuide: () -> Unit = {},
     backup: @Composable () -> Unit = {},
+    onBack: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -121,11 +127,22 @@ fun SettingsScreen(
         ).show()
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Settings") }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Settings") }, navigationIcon = {
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+    }) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text("Appearance", style = MaterialTheme.typography.titleLarge)
+            androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                Appearance.entries.forEachIndexed { index, choice ->
+                    SegmentedButton(
+                        selected = LocalAppearance.current == choice, onClick = { context.chooseAppearance(choice) },
+                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index, Appearance.entries.size),
+                    ) { Text(choice.label) }
+                }
+            }
             // The guide first: what every feature does and how to use it.
             Card(
                 Modifier.fillMaxWidth().clickable(onClick = onGuide),

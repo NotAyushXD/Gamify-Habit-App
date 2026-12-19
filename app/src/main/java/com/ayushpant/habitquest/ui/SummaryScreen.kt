@@ -138,12 +138,12 @@ private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy")
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SummaryScreen(vm: SummaryViewModel) {
+fun SummaryScreen(vm: SummaryViewModel, embedded: Boolean = false) {
     val period by vm.period.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     var showBadges by remember { mutableStateOf(false) }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Your progress") }) }) { padding ->
+    Scaffold(topBar = { if (!embedded) TopAppBar(title = { Text("Your progress") }) }) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = 16.dp),

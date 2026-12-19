@@ -2,6 +2,7 @@ package com.ayushpant.habitquest
 
 import android.app.Application
 import com.ayushpant.habitquest.data.AppDatabase
+import com.ayushpant.habitquest.data.JournalLog
 import com.ayushpant.habitquest.data.HabitRepository
 import com.ayushpant.habitquest.detect.CatchUp
 import com.ayushpant.habitquest.detect.Geofences
@@ -23,6 +24,7 @@ class HabitQuestApp : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val database by lazy { AppDatabase.create(this) }
+    val journalLog by lazy { JournalLog(database.journal(), repository, appScope) }
     val repository by lazy { HabitRepository(database, onChange = ::rescheduleReminders) }
     val reminders by lazy { ReminderRepository(database, repository, onChange = ::rescheduleReminders) }
 

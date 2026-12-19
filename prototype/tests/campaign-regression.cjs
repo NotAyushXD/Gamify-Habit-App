@@ -15,6 +15,7 @@ async function run() {
   const context = await browser.newContext({offline:true, reducedMotion:"reduce", viewport:{width:1050,height:900}});
   const page = await context.newPage();
   page.setDefaultTimeout(9000);
+  page.setDefaultNavigationTimeout(45000);
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   const button = name => page.getByRole("button",{name,exact:true});
@@ -119,6 +120,10 @@ async function run() {
       await close();
       return line;
     }
+    const supplies = page.getByRole("button",{name:/^Trail supplies,/});
+    await supplies.click();
+    assert.match(await dialog.innerText(),/first habit check-in today earns 20 steps/);
+    await close();
     assert.match(await bramGoal(),/0 of 1 check-in day/);
     await button("Today").click();
     await page.locator(".device-tools summary").click();
@@ -135,6 +140,10 @@ async function run() {
     await page.locator(".device-tools summary").click();
     await button("World").click();
     assert.match(await bramGoal(),/1 of 1 check-in day/);
+    await supplies.focus();
+    await page.keyboard.press("Enter");
+    assert.match(await dialog.innerText(),/You earned (20|50) steps and 1 Poké Ball today/);
+    await close();
     console.log("One habit qualified for Stone, with additional pre-crest days held out of Spark");
     await page.waitForTimeout(350);
     const baseline = await read();
@@ -154,6 +163,153 @@ async function run() {
       await page.reload();
       await button("Today").waitFor();
     }
+    const stick=page.getByRole("group",{name:"Movement joystick"});
+    async function stickPoint(dx,dy) {
+      const r=await stick.boundingBox();
+      return [r.x+r.width/2+dx,r.y+r.height/2+dy];
+    }
+    await checkpoint("willowby",8,17,"right",[]);
+    await page.locator('.trail-controls[data-shoes="locked"]').waitFor();
+    await page.mouse.move(...await stickPoint(0,0)); await page.mouse.down();
+    await page.mouse.move(...await stickPoint(40,23));
+    await nextTile(9,17);
+    assert.equal(await page.locator(".route-run-hint").count(),0);
+    await page.mouse.up();
+    assert.deepEqual(await page.evaluate(()=>[routeStrideMs(false,true),routeStrideMs(false,false)]),[500,500]);
+    await page.waitForTimeout(700); // Let the last walking checkpoint reach storage before loading another save.
+    await checkpoint("willowby",8,17,"right",["c1","c2"]);
+    await page.locator('.trail-controls[data-shoes="equipped"]').waitFor();
+    // Dead zone, buffered short gestures, straight screen travel, run, and release.
+    await page.mouse.click(...await stickPoint(1,2));
+    await nextTile(8,17);
+    await page.mouse.dblclick(...await stickPoint(15,9),{delay:20});
+    await nextTile(10,17);
+    await page.waitForTimeout(450);
+    await nextTile(10,17);
+    await page.mouse.move(...await stickPoint(0,0)); await page.mouse.down();
+    await page.mouse.move(...await stickPoint(-44,0));
+    await page.locator(".route-run-hint").waitFor();
+    await page.mouse.up();
+    await nextTile(9,18);
+    await page.waitForTimeout(500);
+    await nextTile(9,18);
+    await page.mouse.move(...await stickPoint(0,0)); await page.mouse.down();
+    await page.mouse.move(...await stickPoint(14,8));
+    await nextTile(10,18);
+    await page.mouse.move(...await stickPoint(-14,8));
+    await nextTile(10,19); // Turn without lifting the same pointer.
+    await stick.dispatchEvent("pointercancel",{pointerId:1});
+    await page.mouse.up();
+    await page.waitForTimeout(650);
+    await nextTile(10,19);
+    await checkpoint("willowby",5,12,"down",["c1","c2"]);
+    await page.mouse.click(...await stickPoint(0,32));
+    await page.waitForTimeout(650);
+    await nextTile(5,12); // The diagonal corner crosses the pond.
+    for (const [screenX,screenY,heading] of [[0,-1,"north"],[1,-.57,"up"],[1,0,"east"],[1,.57,"right"],[0,1,"south"],[-1,.57,"down"],[-1,0,"west"],[-1,-.57,"left"]]) {
+      assert.equal(await page.evaluate(([x,y])=>stickHeading(x,y,null),[screenX,screenY]),heading);
+    }
+    const route = page.locator(".journey-map");
+    for (const minutes of [720,1260]) {
+      const seed = structuredClone(baseline);
+      seed.now.min = minutes;
+      await checkpoint("willowby",10,17,"right",["c1","c2"],{},"willowby",seed);
+      await page.locator("canvas[data-route-plane]").first().waitFor();
+      const sky = await route.getAttribute("data-iso-sky");
+      assert.equal(sky,minutes===720 ? "day" : "night");
+      await page.locator(".trail-actions").getByRole("button",{name:"Map",exact:true}).click();
+      await page.locator(".route-atlas").waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator(".route-atlas").waitFor({state:"detached"});
+      await nextTile(10,17);
+      await interact();
+      await button("Battle!").click();
+      const encounter = page.locator('.focus-field[aria-label="Trainer battle"]');
+      const ground = encounter.locator('[data-battle-map="willowby"] image').first();
+      await ground.waitFor({state:"attached"});
+      assert.equal(await ground.getAttribute("href"),"art/willowby/"+sky+"-open.webp");
+      assert.equal(await encounter.locator(".focus-viewport").getAttribute("data-iso-sky"),sky);
+      const atmosphere = overlay => overlay.evaluate(el=>getComputedStyle(el).backgroundImage);
+      assert.equal(await atmosphere(encounter.locator(".route-atmosphere")),await atmosphere(route.locator(".route-atmosphere")));
+      const attacks = encounter.locator(".move-grid button");
+      const attack = attacks.first();
+      await encounter.locator(".move-grid button:enabled").first().waitFor({timeout:20000});
+      await page.keyboard.press("Escape");
+      const leave = encounter.getByRole("dialog",{name:"Leave battle"});
+      await leave.waitFor();
+      assert.equal(await attack.isDisabled(),true);
+      await leave.getByRole("button",{name:"Stay"}).click();
+      await attack.evaluate(el=>{ el.click(); el.click(); });
+      await encounter.locator(".battle-commands.acting").waitFor();
+      assert.equal(await encounter.locator(".move-grid button:enabled").count(),0);
+    }
+    console.log("Joystick dead zone, steering, sprint, stop and corner collision passed, along with Map, battle Back, repeat attacks and both lighting states");
+
+    // Training must protect the player’s real resources even when a turn is interrupted.
+    await checkpoint("willowby",8,17,"right",[],{hp:65});
+    const practiceSave = (await read()).db;
+    await button("Journey menu").click();
+    await page.getByRole("menuitem",{name:"Practice match",exact:true}).click();
+    await button("Practice").click();
+    const practice = page.locator(".focus-field");
+    const firstMove = practice.locator('.move-grid button[data-kind="hit"]:enabled').first();
+    // Shellby can move second. Check initial HP before the opponent has a chance to hit.
+    const heal = practice.locator('[data-kind="heal"]');
+    await heal.getByText("Full health").waitFor();
+    await firstMove.waitFor({timeout:30000}).catch(async err => {
+      console.error("Practice did not reach a turn", await practice.locator(".battle-commands").innerText(), errors);
+      throw err;
+    });
+    assert.equal(await heal.isDisabled(),(await heal.innerText()).includes("Full health"));
+    await firstMove.click();
+    await practice.locator(".move-grid [data-playing]").waitFor();
+    await page.keyboard.press("Escape");
+    await practice.getByRole("dialog",{name:"Leave battle"}).getByRole("button",{name:"Withdraw"}).click();
+    await practice.waitFor({state:"detached"});
+    assert.deepEqual((await read()).db,practiceSave);
+    console.log("Practice withdrawal protected the campaign, party health and supplies");
+
+    // Start at a meadow grass edge with the real single-starter party and earned balls.
+    assert.deepEqual(baseline.db.owned.map(o => o.id), ["shellby"]);
+    const catchTrip = structuredClone(baseline);
+    Object.assign(catchTrip.db.world, { map:"willowby", x:5, y:9, dir:"up", badges:crests.slice(0,2), seen:chapters });
+    catchTrip.tab = "world";
+    await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[key,catchTrip]);
+    await page.reload();
+    await map("willowby").waitFor();
+    assert.deepEqual(await page.evaluate(() => STARTERS.map(id => whereToFind(id).some(h => /tall grass/.test(h)))),[true,true,true]);
+    await page.waitForTimeout(650);
+    // Fix only the grass encounter, dodge and catch rolls. Movement, inventory, battle and storage are live.
+    await page.evaluate(() => {
+      const rng = Math.random;
+      Math.random = () => {
+        const caller = new Error().stack.split("\n")[2] || "";
+        if (/\b(tryStep|land)\b/.test(caller)) return .01;
+        if (/\bthrowAt\b/.test(caller)) return .9;
+        return rng();
+      };
+    });
+    await page.keyboard.press("ArrowUp");
+    await page.locator('.focus-field [data-model="sprigby"]').first().waitFor();
+    await page.locator('[aria-label="Aim ball"]:enabled').click({timeout:20000});
+    await page.locator('[aria-label="Release ball"]:enabled').click();
+    await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).db.owned.some(o=>o.id==="sprigby"),key,{timeout:20000});
+    assert.equal((await read()).db.companion,"shellby");
+    await page.locator(".battle-return").click();
+    await page.locator(".focus-field").waitFor({state:"detached"});
+    await page.reload();
+    await button("Companidex").click();
+    await button("Switch").click();
+    await page.getByRole("button",{name:/Sprigby.*power/i}).click();
+    await page.locator(".vale-partner-name").filter({hasText:"Sprigby"}).waitFor();
+    assert.ok(await page.locator('.vale-feature img[src$="sprigby.webp"]').isVisible());
+    await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).db.companion==="sprigby",key);
+    await page.reload();
+    await button("World").click();
+    await page.locator('.trail-scenery [data-model="sprigby"]').waitFor();
+    assert.deepEqual((await read()).db.owned.map(o=>o.id).sort(),["shellby","sprigby"]);
+    console.log("One chosen starter, a meadow capture, and a switched main partner persisted across reload");
+
     const pupil = structuredClone(baseline);
     pupil.tab = "companion";
     pupil.db.companion = "sprigby";
@@ -314,9 +470,10 @@ async function run() {
     await button("Battle!").click();
     await page.locator(".focus-field .move-grid button").first().waitFor();
     const playTurns = await page.evaluate(() => setInterval(() => {
-      [...document.querySelectorAll(".focus-field .move-grid button:enabled")].find(b=>b.textContent.includes("Guard Up"))?.click();
+      const moves = [...document.querySelectorAll(".focus-field .move-grid button:enabled")];
+      (moves.find(b=>b.textContent.includes("Guard Up")) || moves[0])?.click();
     }, 250));
-    try { await map("rest-summit").waitFor({timeout:90000}); }
+    try { await page.locator(".battle-return").click({timeout:90000}); await map("rest-summit").waitFor(); }
     finally { await page.evaluate(timer => clearInterval(timer),playTurns); }
     await dialog.waitFor();
     assert.match(await dialog.innerText(),/whole party/);
@@ -340,6 +497,14 @@ async function run() {
     await checkpoint("rest-frost",6,5,"right",crests.slice(0,6));
     await interact(); assert.match(await dialog.innerText(),/Rhea.*cocoa/);
     await checkpoint("willowby",3,28,"up",crests,{seen:[...chapters,"end"]});
+    await page.waitForFunction(()=>document.querySelector('[data-route-plane="0"]')?.width>1);
+    await button("Map").click();
+    const atlas = page.locator(".route-atlas img");
+    await atlas.evaluate(img=>img.decode());
+    assert.ok((await atlas.getAttribute("src")).endsWith("atlas-open.webp"));
+    assert.equal(await page.locator(".route-atlas .atlas-crest").count(),3);
+    await page.locator(".map-close").click();
+    await nextTile(3,28);
     await interact(); assert.match(await dialog.innerText(),/seat of your own/);
     await checkpoint("ridge",10,4,"right",crests,{seen:[...chapters,"end"]});
     await interact(); assert.match(await dialog.innerText(),/taught me, Keeper/);

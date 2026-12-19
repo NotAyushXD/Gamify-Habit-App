@@ -17,6 +17,8 @@ data class CampaignSave(@PrimaryKey val id: Int = 1, val revision: String, val p
 @Dao
 interface CampaignDao {
     @Query("SELECT * FROM campaign_save WHERE id = 1") fun get(): CampaignSave?
+    @Query("SELECT payload FROM campaign_save WHERE id = 1")
+    fun observePayload(): kotlinx.coroutines.flow.Flow<String?>
     @Upsert fun put(save: CampaignSave)
     @Query("UPDATE campaign_save SET payload = :payload WHERE id = 1 AND revision = :revision")
     fun save(revision: String, payload: String): Int

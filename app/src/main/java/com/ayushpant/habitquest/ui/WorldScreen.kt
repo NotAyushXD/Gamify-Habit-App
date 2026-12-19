@@ -17,6 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -44,7 +47,7 @@ private const val ORIGIN = "https://appassets.androidplatform.net"
 private const val GAME = "$ORIGIN/vale/habit-quest.html"
 private const val ATLAS = "$ORIGIN/vale/habit-quest-characters.html"
 private val destinations = mapOf(
-    "today" to "today", "journal" to "journal", "history" to "history", "habit" to "habit/0",
+    "world" to "world", "companion" to "companion", "insights" to "insights", "today" to "today", "journal" to "journal", "history" to "history", "habit" to "habit/0",
     "task" to "task/0", "settings" to "settings", "zones" to "zones",
 )
 
@@ -91,10 +94,31 @@ private class WorldPersistence(private val store: CampaignStore) {
 
 private class CampaignClient(
     private val context: Context,
+    private var section: String,
+    private var appearance: String,
     private val navigate: (String) -> Unit,
 ) : WebViewClient() {
     private var snapshot: String? = null
     private var loaded = false
+    fun startUrl() = "$GAME?appearance=$appearance#$section"
+
+    fun appearance(view: WebView, value: String) {
+        if (appearance == value) return
+        appearance = value
+        if (loaded) applyAppearance(view)
+    }
+
+    private fun applyAppearance(view: WebView) {
+        view.evaluateJavascript("window.dispatchEvent(new CustomEvent('habitquest-appearance',{detail:'$appearance'}))", null)
+    }
+
+    fun select(view: WebView, next: String) {
+        if (section == next) return
+        section = next
+        if (view.url?.substringBefore('#')?.substringBefore('?') == GAME) {
+            view.evaluateJavascript("location.replace('#$next')", null)
+        } else view.loadUrl(startUrl())
+    }
 
     fun update(view: WebView, next: String?) {
         if (snapshot == next) return
@@ -111,14 +135,14 @@ private class CampaignClient(
     }
 
     override fun onPageFinished(view: WebView, url: String) {
-        loaded = url.substringBefore('#') == GAME
-        if (loaded) publish(view)
+        loaded = url.substringBefore('#').substringBefore('?') == GAME
+        if (loaded) { applyAppearance(view); publish(view) }
     }
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         val uri = request.url
         if (request.isForMainFrame && local(uri)) {
-            if (uri.toString().substringBefore('#') in setOf(ATLAS, GAME)) return false
+            if (uri.toString().substringBefore('#').substringBefore('?') in setOf(ATLAS, GAME)) return false
             if (uri.path.orEmpty().startsWith("/native/")) destinations[uri.lastPathSegment]?.let(navigate)
         }
         return true
@@ -146,10 +170,13 @@ private class CampaignClient(
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun WorldScreen(db: AppDatabase, onNavigate: (String) -> Unit, onExit: () -> Unit) {
+fun WorldScreen(db: AppDatabase, section: String, onNavigate: (String) -> Unit, onExit: () -> Unit) {
     val context = LocalContext.current
     val navigate by rememberUpdatedState(onNavigate)
-    val client = remember(context) { CampaignClient(context) { navigate(it) } }
+    val exit by rememberUpdatedState(onExit)
+    val background = MaterialTheme.colorScheme.background
+    val appearance = if (background.luminance() > .5f) "light" else "dark"
+    val client = remember(context) { CampaignClient(context, section, appearance) { navigate(it) } }
     val data by remember(db) {
         combine(db.habits().observeAll(),
             db.sessions().observeConfirmedBetween(LocalDate.of(1970, 1, 1), LocalDate.of(9999, 12, 31)),
@@ -164,7 +191,8 @@ fun WorldScreen(db: AppDatabase, onNavigate: (String) -> Unit, onExit: () -> Uni
             settings.blockNetworkLoads = true
             addJavascriptInterface(WorldPersistence(CampaignStore(db)), "ValeCampaign")
             webViewClient = client
-            loadUrl("$GAME#world")
+            setBackgroundColor(background.toArgb())
+            loadUrl(client.startUrl())
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -183,11 +211,19 @@ fun WorldScreen(db: AppDatabase, onNavigate: (String) -> Unit, onExit: () -> Uni
         onDispose { lifecycle.removeObserver(observer) }
     }
     BackHandler {
-        if (view.url?.substringBefore('#') == ATLAS) view.loadUrl("$GAME#world")
+        if (view.url?.substringBefore('#')?.substringBefore('?') == ATLAS) {
+            val history = view.copyBackForwardList()
+            val previous = if (history.currentIndex > 0) history.getItemAtIndex(history.currentIndex - 1).url else null
+            if (previous?.substringBefore('#')?.substringBefore('?') == GAME) view.goBack()
+            else view.loadUrl(client.startUrl())
+        }
         else view.evaluateJavascript("Boolean(window.habitQuestBack && window.habitQuestBack())") {
-            if (it != "true") onExit()
+            if (it != "true" && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) exit()
         }
     }
     AndroidView(factory = { view }, modifier = Modifier.fillMaxSize(),
-        onRelease = { it.destroy() }, update = { client.update(it, data) })
+        onRelease = { it.destroy() }, update = {
+            it.setBackgroundColor(background.toArgb())
+            client.appearance(it, appearance); client.select(it, section); client.update(it, data)
+        })
 }

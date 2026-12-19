@@ -60,7 +60,7 @@ private val REDEEMED_DAY = DateTimeFormatter.ofPattern("EEE d MMM")
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RewardsScreen(repo: HabitRepository, onBack: () -> Unit) {
+fun RewardsScreen(repo: HabitRepository, onBack: () -> Unit, onCollection: () -> Unit = {}) {
     val today by repo.observeToday(repo.today()).collectAsStateWithLifecycle(initialValue = null)
     val rewards by repo.observeRewards().collectAsStateWithLifecycle(initialValue = emptyList())
     val redeemed by repo.observeRedemptions().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -75,6 +75,7 @@ fun RewardsScreen(repo: HabitRepository, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("Rewards") },
+                actions = { TextButton(onClick = onCollection) { Text("Reward collection") } },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
             )
         },

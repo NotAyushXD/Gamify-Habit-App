@@ -1,10 +1,16 @@
 # Habit Quest for Android
 
-[Download the v0.18.0 Android APK](https://github.com/NotAyushXD/Gamify-Habit-App/releases/download/v0.18.0/habit-quest-v0.18.0.apk) · [Release notes](https://github.com/NotAyushXD/Gamify-Habit-App/releases/tag/v0.18.0) · [Alternate APK download from this repository](downloads/habit-quest-v0.18.0.apk?raw=true)
+[Download the v0.19.0 Android APK](https://github.com/NotAyushXD/Gamify-Habit-App/releases/download/v0.19.0/habit-quest-v0.19.0.apk) · [Release notes](https://github.com/NotAyushXD/Gamify-Habit-App/releases/tag/v0.19.0) · [Alternate APK download](downloads/habit-quest-v0.19.0.apk?raw=true)
 
-Open the downloaded file on your Android phone to install it. This is a debug-signed build for sideloading.
+Open the APK on a phone running Android 10 or later. This is a debug-signed build for sideloading. If you installed [v0.18.0](https://github.com/NotAyushXD/Gamify-Habit-App/releases/tag/v0.18.0) from this project, install v0.19.0 over it to keep your data. Both versions use the same signing certificate.
 
-Check off a habit on **Today**, open **World** to use the steps it earned, and use **Journal** to record a happiness score, a short note, or both. Tap a previous entry to edit it. **Journal → Habit history** opens the check-in history. The desk at home and the Journal action inside World open the same daily journal.
+## Get started
+
+- **Today** shows your week and highlights the next habit that fits your schedule. Tap a habit to log it, then tap **Undo** if you made a mistake. Use its menu for timers, skips and edits. Settings is in the header.
+- **Tasks** live at the bottom of Today. Type a task and tap the checkmark or the keyboard’s send key. Tap a task to finish or reopen it, or hold it to edit the date and reminder.
+- **Journal** opens on today’s row. Tap a habit square to toggle it, choose a happiness score, or write directly in a note cell. Notes and scores save as you go. Open **Journal → Insights** for your summary and history.
+- **World** turns check-ins into trail supplies. Tap the crest on Today to enter, then tap the steps and balls to see your earnings. Try **Menu → Practice match** to learn attacks and dodges without spending supplies or changing your campaign progress.
+- **Companidex** shows your partners. Tap the companion on Today to open it.
 
 ## Save or move your progress
 
@@ -19,7 +25,7 @@ Android requires matching signing certificates for an in-place update. A compati
 1. Keep v0.17.0 installed. Open **World**, wait for your map to appear, and leave it open.
 2. Connect the phone to a trusted computer using USB debugging. The computer needs Android platform-tools (`adb` on PATH) and Node.js 22.13 or later. Authorize the phone when prompted.
 3. From this repository run `node tools/export-v017.mjs habit-quest-backup.json`. Wait for **Backup saved**, then copy the JSON to the phone's Downloads or another private folder. The tool reads the old debug app and reopens it after export.
-4. Once you have the file, uninstall the old app, install v0.18.0, and restore the JSON in **Settings → Progress backup**. Open Today and World to confirm your habit and partner are back.
+4. Once you have the file, uninstall the old app, install v0.19.0, and restore the JSON in **Settings → Progress backup**. Open Today and World to confirm your habit and partner are back.
 
 ## Project documents
 

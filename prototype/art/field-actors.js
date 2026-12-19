@@ -3,7 +3,7 @@
 const FieldActors = (() => {
   const directions = ["down", "right", "up", "left"];
   const actors = {
-    rider: {file: "comet-rider", width: 40, height: 52, foot: 43, standingHeight: 40, stride: 18, rows: 30},
+    rider: {file: "comet-rider", width: 40, height: 52, foot: 43, standingHeight: 40, stride: 26, rows: 30},
     cindle: {file: "cindle", width: 42, height: 31, foot: 24, standingHeight: 59/3, stride: 14.4},
     sprigby: {file: "sprigby", width: 42, height: 31, foot: 24, standingHeight: 58/3, stride: 12},
     shellby: {file: "shellby", width: 42, height: 31, foot: 24, standingHeight: 59/3, stride: 12},
@@ -117,21 +117,20 @@ const FieldActors = (() => {
   }
 
   function Sprite({id, size, height = size, artHeight, foot = height * .93, facing = "right", rest = false,
-                   attack, entity, track, tileX, tileY, scene, duration = 0, running = false, className, style}) {
+                   attack, entity, track, tileX, tileY, scene, duration = 0, running = false, shoes = false, className, style}) {
     const el = React.useRef(null), state = React.useRef(null);
-    const field=typeof ValeIso!=="undefined" && React.useContext(ValeIso.Context);
-    const iso=field || (id==="rider" && typeof ValeIso!=="undefined");
+    const iso=typeof ValeIso!=="undefined";
     const model=React.useRef(null);
     const actor = actors[id];
     const scale = (artHeight ?? (id === "rider" ? size * 1.12 : size * .60)) / actor.standingHeight;
     const width = actor.width * scale, frameHeight = actor.height * scale;
     React.useLayoutEffect(() => {
-      const sprite = {el: el.current, id, model:model.current, actor, scale, frame: -1, phase: 0, x: entity?.x, y: entity?.y};
+      const sprite = {el: el.current, id, shoes, model:model.current, actor, scale, frame: -1, phase: 0, x: entity?.x, y: entity?.y};
       state.current = sprite;
       show(sprite, entity?.dir || entity?.face || facing, 0, false, rest);
       if (entity) fieldSprites.set(entity, sprite);
       return () => { if (entity && fieldSprites.get(entity) === sprite) fieldSprites.delete(entity); };
-    }, [id, scale, entity, iso]);
+    }, [id, scale, entity, iso, shoes]);
     React.useLayoutEffect(() => {
       if (entity) return;
       const sprite = state.current;
@@ -160,7 +159,9 @@ const FieldActors = (() => {
       if (sprite.x == null) { sprite.x = start.e; sprite.y = start.f; }
       const arrived = xy => Math.hypot(xy.e - tileX, xy.f - tileY) < .15;
       if (scene !== sprite.scene || !duration || arrived(start)) {
+        if (sprite.scene!==scene || sprite.routeFacing!==facing || !duration) {sprite.heading=null;sprite.frame=-1;}
         sprite.scene = scene;
+        sprite.routeFacing=facing;
         sprite.x = start.e;
         sprite.y = start.f;
         show(sprite, facing, 0, false);
@@ -170,16 +171,25 @@ const FieldActors = (() => {
       let request;
       const deadline = performance.now() + duration + 100;
       const tick = now => {
-        const xy = position(), distance = Math.hypot(xy.e - sprite.x, xy.f - sprite.y);
+        const xy = position(), dx = xy.e-sprite.x, dy = xy.f-sprite.y, distance = Math.hypot(dx,dy);
+        if (id==="rider" && distance>.05) {
+          const heading=Math.round(Math.atan2(-dx,dy)*4/Math.PI);
+          if(sprite.heading!==heading)sprite.frame=-1;
+          sprite.heading=heading;sprite.routeFacing=facing;
+        }
         sprite.x = xy.e;
         sprite.y = xy.f;
-        show(sprite, facing, distance, running);
-        if (arrived(xy) || now >= deadline) show(sprite, facing, 0, false);
+        if (distance>.005) show(sprite, facing, distance, running);
+        if (arrived(xy) || now >= deadline) {
+          // A held direction schedules the next tile on the next paint. Let that
+          // update cancel the rest pose so a continuous walk has no idle frames.
+          request = requestAnimationFrame(() => show(sprite, facing, 0, false));
+        }
         else request = requestAnimationFrame(tick);
       };
       request = requestAnimationFrame(tick);
       return () => cancelAnimationFrame(request);
-    }, [attack, entity, id, facing, scale, rest, track, tileX, tileY, scene, duration, running]);
+    }, [attack, entity, id, facing, scale, rest, track, tileX, tileY, scene, duration, running, shoes]);
     return React.createElement("span", {
       "aria-hidden": true, "data-actor": id, "data-art-height": actor.standingHeight * scale, className,
       style: {display: "inline-block", verticalAlign: "middle", position: "relative", width: size, height, ...style},

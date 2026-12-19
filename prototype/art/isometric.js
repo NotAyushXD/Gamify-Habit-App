@@ -107,7 +107,7 @@ const ValeIso = (() => {
       const groups=[{faces:this.faces,y:0,depth:0}];
       if(this.head)groups.push(this.head);
       for(const group of groups)for(const f of group.faces)for(const p of f.p){
-        x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y+group.y);y1=Math.max(y1,p.y+group.y);
+        x0=Math.min(x0,p.x+(group.x||0));x1=Math.max(x1,p.x+(group.x||0));y0=Math.min(y0,p.y+group.y);y1=Math.max(y1,p.y+group.y);
       }
       x0=Math.floor(x0)-1;y0=Math.floor(y0)-1;
       const w=Math.ceil(x1)-x0+1,h=Math.ceil(y1)-y0+1;
@@ -118,7 +118,7 @@ const ValeIso = (() => {
       const bitmap=ctx.createImageData(width,height),pixels=new Uint32Array(bitmap.data.buffer);
       const depths=new Float32Array(width*height);depths.fill(-Infinity);
       for(const group of groups)for(const f of group.faces) {
-        const pts=f.p.map(p=>({x:(p.x-x0)*width/w,y:(p.y+group.y-y0)*height/h,z:p.depth+group.depth}));
+        const pts=f.p.map(p=>({x:(p.x+(group.x||0)-x0)*width/w,y:(p.y+group.y-y0)*height/h,z:p.depth+group.depth}));
         for(let i=1;i<pts.length-1;i++) {
           const a=pts[0],b=pts[i],k=pts[i+1],dx1=b.x-a.x,dy1=b.y-a.y,dx2=k.x-a.x,dy2=k.y-a.y;
           const det=dx1*dy2-dy1*dx2;if(Math.abs(det)<.00001)continue;
@@ -513,6 +513,7 @@ const ValeIso = (() => {
       label && React.createElement('span',{className:'iso-landmark-label',style:{top:art.y-6}},label));
   }
   const rider={shirt:'#805a86',coat:'#73527c',stripe:'#f28065',skin:'#cb997b',hair:'#393549',pants:'#454057',shoes:'#594652',pack:'#976a53',rider:true};
+  const shodRider={...rider,shoes:'#514b60',soles:'#ead3ae',fastShoes:true};
   const humanDefaults={hair:'#503e3e',skin:'#d6a07b',shirt:'#7b9e92',pants:'#475463',shoes:'#443c40',style:'short'};
   const heads=new Map();
   function ovalRow(x,y,z,rx,ry) {
@@ -563,6 +564,10 @@ const ValeIso = (() => {
       m.sculpt([a=>rim(a,0,0),a=>rim(a,.65,.22),ovalRow(-.10,-.40,40.9,5.17,4.95),
         ovalRow(-.27,-.57,42.2,4.35,4.2),ovalRow(-.53,-.64,43.18,2.89,2.65),
         ovalRow(-.58,-.66,43.58,.76,.70)],L.hair);
+      if(!tied && L.style!=='long')for(const side of [-1,1]){
+        rows([[side*4.54,1.54,35.92,.16,.24],[side*4.61,1.47,36.91,.43,.59],
+          [side*4.70,1.06,38.17,.56,.91],[side*4.37,.69,39.75,.65,1.12]],L.hair,10);
+      }
       if(L.style==='bun')B(.45,-4.12,41.8,2.73,2.65,2.65,L.hair,14);
       if(L.style==='ponytail')rows([[1.95,-6.15,30.55,.38,.56],[2.02,-7.09,32.85,1.28,1.33],
         [1.25,-6.96,35.58,1.73,1.91],[.64,-5.78,38.35,1.46,1.62],[0,-4.42,39.65,1.07,.97]],L.hair,14);
@@ -605,19 +610,47 @@ const ValeIso = (() => {
   }
   function human(m,L,t,pose) {
     const B=(...v)=>m.ball(...v), bone=(...v)=>m.limb(...v);
-    const walk=pose==='walk'||pose==='run', stride=walk?Math.sin(t)*(pose==='run'?1.3:1):0;
+    const walk=pose==='walk'||pose==='run', run=pose==='run';
+    const stride=walk?Math.cos(t)*(run?1.18:1):0;
     const command=!walk && pose!=='idle' && pose!=='rest';
-    const gesture=command?(.36+.64*Math.sin(t*.5)**2):0,bob=walk?Math.abs(Math.cos(t))*.8:command?Math.sin(t)*.34:0;
+    const gesture=command?(.36+.64*Math.sin(t*.5)**2):0;
+    // The body is lowest on heel strike. Each planted foot travels back at
+    // constant speed, then clears the ground on its way to the next contact.
+    const bob=walk?(1-Math.cos(t*2))*(run?.45:.28):command?Math.sin(t)*.18:0;
+    const shift=walk?.46*Math.sin(t+.3):.26;
+    const lean=run?1.45:walk?.68:L.face==='elder'?.46:.12;
     for(const side of [-1,1]) {
-      const footY=side*stride*4.6, footZ=1+Math.max(0,-side*Math.cos(t))*(walk?2.6:0);
-      const hip=[side*2.7,0,17+bob],knee=[side*2.8,footY*.65+1.3,9+footZ*.5],ankle=[side*2.9,footY,footZ+1.7];
-      bone(hip,knee,2.32,1.80,L.pants);bone(knee,ankle,1.80,1.35,L.pants);
-      bone(ankle,[ankle[0],ankle[1],ankle[2]+2.1],1.52,1.65,L.shoes);
-      B(side*2.9,footY+.85,footZ+.84,1.82,2.95,1.42,L.shoes,10);
+      const phase=(t/TAU+(side===1?0:.5))%1, stance=run?.46:.57;
+      const swing=clamp((phase-stance)/(1-stance),0,1);
+      const reach=run?7.65:6.25;
+      const footY=walk ? reach*(phase<stance ? 1-2*phase/stance : -1+2*swing*swing*(3-2*swing)) : side*.62;
+      const lift=walk ? Math.sin(Math.PI*swing)*(run?4.25:2.65) : 0;
+      const roll=walk && phase<stance ? Math.max(0,phase/stance-.70)*3.3 : 0;
+      const hip=[side*2.42+shift,side*stride*.65,17+bob];
+      const knee=[side*2.43+shift*.4,footY*.53+1.4+lift*.66,9+.44*(bob+lift)];
+      const ankle=[side*2.48,footY,2.05+lift+roll];
+      bone(hip,knee,2.44,1.76,L.pants,9);bone(knee,ankle,1.77,1.20,L.pants,9);
+      B(...knee,1.77,1.74,1.65,L.pants,8);
+      bone(ankle,[ankle[0],ankle[1]-.16,ankle[2]+1.35],1.42,1.52,L.shoes,9);
+      const toe=footY+.89;
+      B(ankle[0],toe,1.52+lift+.4*roll,1.66,2.68,1.24,L.shoes,12);
+      B(ankle[0],toe+.08,.68+lift+.23*roll,1.71,2.72,.43,L.soles||'#756d69',12);
+      if(L.fastShoes)bone([ankle[0]+side*1.45,toe-.74,1.65+lift],[ankle[0]+side*1.48,toe+1.24,1.37+lift],.26,.18,L.stripe);
     }
     const torso=[[0,0,16+bob,4.65,3.05],[0,0,17+bob,4.90,3.35],[0,0,20.3+bob,4.32,3.02],
       [0,.10,25.5+bob,5.05,3.53],[0,0,28.55+bob,5.00,3.30],[0,0,30+bob,3.61,2.55],[0,0,30.55+bob,2.3,1.9]];
-    m.sculpt(torso.map(v=>ovalRow(...v)),L.coat||L.shirt,14);
+    for (const row of torso) {
+      const height=(row[2]-16-bob)/15;
+      row[0]+=shift*(1-.55*height);row[1]+=lean*height;
+    }
+    const cloth=L.coat||L.shirt;
+    m.sculpt(torso.map(v=>ovalRow(...v)),cloth,16);
+    // A visible hem and collar give the clothes an edge at walking scale.
+    m.sculpt([[shift,0,16.3+bob,4.74,3.15],[shift,.03,17.05+bob,4.98,3.44]].map(v=>ovalRow(...v)),cloth,16);
+    for(const side of [-1,1]) {
+      bone([side*2.0+shift*.45,1.26+lean,30.35+bob],[side*2.85+shift*.45,2.78+lean,28.75+bob],.53,.34,cloth,8);
+      bone([side*2.85+shift*.45,2.78+lean,28.75+bob],[side*1.18+shift*.45,3.34+lean,27.7+bob],.34,.20,L.stripe||cloth,8);
+    }
     if(L.coat){
       // Inset shirt between the two lapels of the open jacket.
       m.sculpt(torso.slice(1,-1).map(([x,y,z,rx,ry],i)=>a=>[x+(i===4?1.48:1.15)*Math.cos(a),y+ry-.14+.37*Math.sin(a),z]),L.shirt,10);
@@ -635,7 +668,10 @@ const ValeIso = (() => {
     for(const side of [-1,1]) {
       const active=command && (side===1 || ['brace','rally','cross','release'].includes(pose));
       const reach=active?gesture*(pose==='brace'?4:8):0, raise=active?gesture*(pose==='rally'?16:pose==='aside'?11:8):0;
-      const sh=[side*4.8,0,28.3+bob],el=[side*(6+reach*.2),-side*stride*2+reach*.5,23.1+bob+raise*.5],hand=[side*(6+reach*.28),1-side*stride*4+reach,18.8+bob+raise];
+      const swing=side*stride;
+      const sh=[side*4.55+shift*.45,lean-swing*.44,28.25+bob];
+      const el=[side*(5.38+reach*.2),lean-.74-swing*(run?3:1.72)+reach*.5,23.3+bob+raise*.5];
+      const hand=[side*(5.10+reach*.28),lean+.9-swing*(run?4.8:3.12)+reach,19.1+bob+(run?1.9:0)+raise];
       if(active) {
         if(pose==='cross'){hand[0]=side*(5-9*gesture);hand[1]=4;hand[2]=23+5*gesture;}
         if(pose==='salute'){hand[0]=4.8;hand[1]=1+3*gesture;hand[2]=23+14*gesture;}
@@ -645,9 +681,10 @@ const ValeIso = (() => {
       }
       const sleeve=L.coat||L.shirt;
       m.sleeve(sh,el,sleeve);bone(el,hand,1.49,1.03,L.coat||L.skin);
-      B(...hand,1.16,1.28,1.46,L.gloves||L.skin);
+      B(...hand,1.01,1.14,1.40,L.gloves||L.skin);
+      B(hand[0]-side*.70,hand[1]+.35,hand[2]+.26,.55,.61,.87,L.gloves||L.skin,8);
     }
-    B(0,0,31.55+bob,2.16,2.05,2.53,L.skin);
+    B(shift*.45,lean*.64,31.3+bob,1.94,1.81,2.49,L.skin);
     // A stride moves the head as a single rigid part. Reuse its projected
     // geometry across walk and coaching frames, with the same depth test as the body.
     const key=JSON.stringify(L)+'|'+m.rotation+'|'+m.pitch;
@@ -658,7 +695,9 @@ const ValeIso = (() => {
       if(heads.size>=32)heads.delete(heads.keys().next().value);
       heads.set(key,faces);
     }
-    m.head={faces,y:-m.up*bob,depth:m.pitch*bob};
+    const hx=shift*.45*m.cos-lean*.64*m.sin,hy=shift*.45*m.sin+lean*.64*m.cos;
+    const ahead=s*hx+c*hy;
+    m.head={faces,x:c*hx-s*hy,y:m.pitch*ahead-m.up*bob,depth:m.up*ahead+m.pitch*bob};
     if(L.rider) {
       m.sculpt([a=>[3.96*Math.cos(a),3.18*Math.sin(a),29.90+bob-.81*Math.sin(a+.45)],
         a=>[4.18*Math.cos(a),.12+3.43*Math.sin(a),30.84+bob-.44*Math.sin(a+.45)],
@@ -744,9 +783,9 @@ const ValeIso = (() => {
     const costume=L?JSON.stringify(L):id, key=[costume,dir,pose,frame].join('|');
     if(poses.has(key))return poses.get(key);
     const angle=typeof dir==='number'?dir*Math.PI/4:-Math.max(0,directions.indexOf(dir))*Math.PI/2,m=new Mesh(angle);
-    if(L||id==='rider')human(m,L||rider,frame*TAU/10,pose);
+    if(L||id==='rider')human(m,L||rider,frame*TAU/(pose==='walk'||pose==='run'?16:10),pose);
     else {const cols=palette.get(id)||['#74b7a0','#99ab6c'];critter(m,id,...cols,frame*TAU/10,pose);}
-    const art=(L||id==='rider')?m.bake(2.7,.62):m.bake(2.15);
+    const art=(L||id==='rider')?m.bake(2.7,.56):m.bake(2.15);
     if(poses.size>880)poses.delete(poses.keys().next().value);
     poses.set(key,art);return art;
   }
@@ -764,12 +803,12 @@ const ValeIso = (() => {
       const slot=Math.floor((frame-340)/16);
       direction=slot%4;pose=['ready','point','brace','rally'][Math.floor(slot/4)]||'ready';index=Math.floor((frame-340)%16*10/16);
     } else if(frame<idle) {
-      const row=Math.floor(frame/n);direction=row%4;pose=row>=4?'run':'walk';index=Math.floor((frame%n)*10/n);
+      const row=Math.floor(frame/n);direction=row%4;pose=row>=4?'run':'walk';index=Math.floor((frame%n)*(id==='rider'?16:10)/n);
     } else if(frame<idle+8) {direction=(frame-idle)%4;pose=frame>=idle+4?'rest':'idle';}
     else {direction=Math.floor((frame-idle-8)/16)%4;index=Math.floor((frame-idle-8)%16*10/16);pose='cast';}
     const facing=sprite.heading??directions[direction],key=pose+facing+'-'+index;
     if(key===sprite.modelFrame)return;
-    sprite.modelFrame=key;drawActor(model,id,null,facing,pose,index,model.height*.64);
+    sprite.modelFrame=key;drawActor(model,id,id==="rider"&&sprite.shoes?shodRider:null,facing,pose,index,model.height*.64);
   }
   const portraits=new Map();
   function drawPortrait(canvas,L) {
@@ -799,7 +838,8 @@ const ValeIso = (() => {
       const draw=i=>drawActor(el,'human',L,dir,pose,i,el.height*.64);
       draw(0);
       if(pose==='idle'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-      let frame=0;const timer=setInterval(()=>draw(++frame%10),1000*(walking?cycle:cueSeconds)/10);
+      const frames=walking?16:10;
+      let frame=0;const timer=setInterval(()=>draw(++frame%frames),1000*(walking?cycle:cueSeconds)/frames);
       return ()=>clearInterval(timer);
     },[look,dir,walking,coaching,cycle,cueSeconds,portrait]);
     if(portrait)return React.createElement('canvas',{ref,width:160,height:160,'aria-hidden':true,'data-model':'person-portrait',style:{display:'block',width:size,height:size,maxWidth:'100%',objectFit:'contain'}});

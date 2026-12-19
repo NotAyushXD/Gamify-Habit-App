@@ -4,45 +4,43 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ayushpant.habitquest.data.PromiseStatus
 import com.ayushpant.habitquest.data.TodayData
 import com.ayushpant.habitquest.stats.streakMilestone
-import kotlinx.coroutines.launch
 import kotlin.math.sin
 import kotlin.random.Random
 
 /** What to celebrate. [big] = a milestone, a perfect day, a kept promise or a new level. */
-data class Celebration(val id: Long, val title: String, val subtitle: String, val big: Boolean)
-
-private val CHEERS = listOf("Nice!", "Well done!", "That's the way!", "Keep going!", "Yes!", "Another win!")
+data class Celebration(
+    val id: Long, val title: String, val subtitle: String, val big: Boolean,
+    val sessionId: Long? = null, val completedTaskId: Long? = null
+)
 
 /**
  * Compares Today before and after a change, and returns what to celebrate when something was
@@ -58,7 +56,7 @@ fun celebrationFor(before: TodayData, after: TodayData): Celebration? {
 
     val points = habit?.points ?: task!!.points
     val coins = after.coins - before.coins
-    val gain = "+$points points" + if (coins > 0) " · 🪙 +$coins" else ""
+    val gain = "+$points points" + if (coins > 0) " · +$coins coins" else ""
     val id = System.nanoTime()
     val level = after.level
     val milestone = habit?.let { streakMilestone(it.streakDays) }
@@ -68,16 +66,44 @@ fun celebrationFor(before: TodayData, after: TodayData): Celebration? {
     val eggBefore = before.rewards.egg?.number
     val eggDone = eggBefore != null && (after.rewards.egg?.number ?: 0) > eggBefore
     val starterNow = after.rewards.starterChoices.isNotEmpty() && before.rewards.starterChoices.isEmpty()
-    return when {
+    val result = when {
         starterNow -> Celebration(id, "🥚 It hatched!", "Choose your starter! $gain", big = true)
         hatched != null -> Celebration(id, "🥚 It hatched!", after.rewards.theme.text.hatched(hatched.def.name, hatched.def.dimension) + " $gain", big = true)
         eggDone -> Celebration(id, "🎉 It hatched!", "${after.rewards.theme.text.fullCollection} $gain", big = true)
         level.number > before.level.number -> Celebration(id, "Level ${level.number}!", "You are now: ${level.title}", big = true)
         milestone != null -> Celebration(id, "🔥 $milestone-day streak!", "${habit.habit.name}, $milestone days in a row. Incredible.", big = true)
-        after.dailyBonus > 0 && before.dailyBonus == 0 -> Celebration(id, "🌟 Perfect day!", "Everything planned is done. +${after.dailyBonus} bonus", big = true)
         habit?.promise?.status == PromiseStatus.KEPT -> Celebration(id, "🤝 Promise kept!", "You did what you said you would. $gain", big = true)
-        task != null && task.daysLate <= 0 -> Celebration(id, "On time! ✅", "${task.task.name} · $gain", big = false)
-        else -> Celebration(id, CHEERS[Random.nextInt(CHEERS.size)], gain, big = false)
+        after.dailyBonus > 0 && before.dailyBonus == 0 -> Celebration(id, "Daily habit bonus", "$gain · ${after.dailyBonus} bonus points", big = false)
+        else -> Celebration(id, "${habit?.habit?.name ?: task!!.task.name} logged", gain, big = false)
+    }
+    return result.copy(
+        sessionId = habit?.done?.singleOrNull()?.id,
+        completedTaskId = if (habit == null) task?.task?.id else null
+    )
+}
+
+@Composable
+internal fun CheckInReceipt(c: Celebration, onUndo: (() -> Unit)?, onDone: () -> Unit) {
+    val accessibility = LocalAccessibilityManager.current
+    val view = LocalView.current
+    LaunchedEffect(c.id) {
+        view.performHapticFeedback(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS)
+        val duration = if (onUndo != null) 5200L else if (c.big) 3800L else 2400L
+        kotlinx.coroutines.delay(accessibility?.calculateRecommendedTimeoutMillis(duration, containsText = true, containsControls = onUndo != null) ?: duration)
+        onDone()
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp).glass(selected = true, radius = 16)
+        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("✓", color = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f)) {
+            Text(c.title, style = MaterialTheme.typography.labelLarge)
+            Text(c.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (onUndo != null) {
+            TextButton(onClick = { onUndo(); onDone() }) { Text("Undo") }
+        }
     }
 }
 
@@ -88,50 +114,28 @@ private val CONFETTI_COLORS = listOf(
     Color(0xFFBF5AF2), Color(0xFFFFD60A), Color(0xFF40C8E0),
 )
 
-/** Confetti falling over the screen and a card with the message. It never blocks taps. */
+/** Leave the list and its undo action visible while celebrating a milestone. */
 @Composable
-fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
-    val view = LocalView.current
-    val particles = remember(c.id) {
-        List(if (c.big) 120 else 50) {
+internal fun MilestoneConfetti(id: Long) {
+    val particles = remember(id) {
+        List(48) {
             Particle(
                 x = Random.nextFloat(), speed = 0.7f + Random.nextFloat() * 0.8f, drift = (Random.nextFloat() - 0.5f) * 0.15f,
                 size = 6f + Random.nextFloat() * 10f, spin = Random.nextFloat() * 720f,
-                color = CONFETTI_COLORS[Random.nextInt(CONFETTI_COLORS.size)], delay = Random.nextFloat() * 0.25f,
+                color = CONFETTI_COLORS.random(), delay = Random.nextFloat() * 0.25f,
             )
         }
     }
-    val fall = remember(c.id) { Animatable(0f) }
-    val pop = remember(c.id) { Animatable(0.5f) }
-    LaunchedEffect(c.id) {
-        view.performHapticFeedback(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
-        )
-        launch { pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy)) }
-        fall.animateTo(1f, tween(durationMillis = if (c.big) 2800 else 1800, easing = LinearEasing))
-        onDone()
-    }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            for (p in particles) {
-                val t = ((fall.value - p.delay) / (1f - p.delay)).coerceIn(0f, 1f)
-                if (t <= 0f) continue
-                val y = -0.05f * size.height + t * p.speed * size.height * 1.1f
-                val x = (p.x + p.drift * sin(t * 12f)) * size.width
-                rotate(p.spin * t, pivot = Offset(x, y)) {
-                    drawRect(p.color.copy(alpha = 1f - t * 0.6f), topLeft = Offset(x, y), size = Size(p.size, p.size * 0.6f))
-                }
-            }
-        }
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shadowElevation = 12.dp,
-            modifier = Modifier.scale(pop.value).alpha((1.6f - fall.value * 1.2f).coerceIn(0f, 1f)),
-        ) {
-            Column(Modifier.padding(horizontal = 28.dp, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(c.title, fontSize = if (c.big) 30.sp else 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text(c.subtitle, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+    val fall = remember(id) { Animatable(0f) }
+    LaunchedEffect(id) { fall.animateTo(1f, tween(durationMillis = 1800, easing = LinearEasing)) }
+    Canvas(Modifier.fillMaxSize()) {
+        for (p in particles) {
+            val t = ((fall.value - p.delay) / (1f - p.delay)).coerceIn(0f, 1f)
+            if (t <= 0f) continue
+            val y = -0.05f * size.height + t * p.speed * size.height * 1.1f
+            val x = (p.x + p.drift * sin(t * 12f)) * size.width
+            rotate(p.spin * t, pivot = Offset(x, y)) {
+                drawRect(p.color.copy(alpha = 1f - t * 0.6f), topLeft = Offset(x, y), size = Size(p.size, p.size * 0.6f))
             }
         }
     }
