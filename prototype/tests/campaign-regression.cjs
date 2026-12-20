@@ -205,7 +205,8 @@ async function run() {
     await checkpoint("willowby",5,12,"down",["c1","c2"]);
     await page.mouse.click(...await stickPoint(0,32));
     await page.waitForTimeout(650);
-    await nextTile(5,12); // The diagonal corner crosses the pond.
+    // The diagonal would cut the pond's corner, so the player slides one straight tile instead of stopping.
+    await Promise.race([nextTile(6,12),nextTile(5,13)]);
     for (const [screenX,screenY,heading] of [[0,-1,"north"],[1,-.57,"up"],[1,0,"east"],[1,.57,"right"],[0,1,"south"],[-1,.57,"down"],[-1,0,"west"],[-1,-.57,"left"]]) {
       assert.equal(await page.evaluate(([x,y])=>stickHeading(x,y,null),[screenX,screenY]),heading);
     }
@@ -463,7 +464,7 @@ async function run() {
       await button("Journey menu").click();
       await page.getByRole("menuitem",{name:"Party",exact:true}).click();
       await page.getByRole("button",{name:/Sprigby/}).click();
-      await page.locator('.trail-resources [aria-label="Sprigby energy 100 of 100"]').waitFor();
+      await page.locator('.trail-resources').getByLabel(/^Sprigby health (\d+) of \1$/).waitFor();
     }
     await checkpoint("gym-c8",4,8,"left",crests.slice(0,7),{hp:18,fieldHealth:{sprigby:0}});
     await interact();
@@ -483,7 +484,7 @@ async function run() {
     await button("Journey menu").click();
     await page.getByRole("menuitem",{name:"Party",exact:true}).click();
     await page.getByRole("button",{name:/Sprigby/}).click();
-    await page.locator('.trail-resources [aria-label="Sprigby energy 100 of 100"]').waitFor();
+    await page.locator('.trail-resources').getByLabel(/^Sprigby health (\d+) of \1$/).waitFor();
     for (const [id,x,y,n,mesh,label] of [
       ["coast",2,12,3,"ferry","Inspect ferry"],["ridge",6,10,4,"forge","Inspect forge"],
       ["woods",4,10,5,"ranger-log","Read ranger log"],["frost",3,17,6,"cairn","Inspect cairn"]

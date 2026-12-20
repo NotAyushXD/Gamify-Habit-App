@@ -4669,10 +4669,23 @@ function WorldScreen({ db, D, act, nav, now }) {
   const takeStep = (dir, now) => {
     if (now < readyAt.current || blocked.current) return;
     const fast = shoes && !!(runRef.current || drive.current.runPath || drive.current.stickFast);
-    const ms = routeStrideMs(shoes,fast) * (STICK_DIAGONALS[dir] ? Math.SQRT2 : 1);
+    let ms = routeStrideMs(shoes,fast) * (STICK_DIAGONALS[dir] ? Math.SQRT2 : 1);
     setStrideRunning(fast);
     drive.current.queued = null;
-    const moved = stepRef.current(dir);
+    let moved = stepRef.current(dir);
+    // A diagonal stick push needs both side tiles open, so a one-tile gap in a fence stops it.
+    // Slide along the obstacle instead: take the straight half of the diagonal that leads furthest
+    // (looking four tiles ahead), alternating on a tie so the player zig-zags through gaps.
+    const diagonal = STICK_DIAGONALS[dir];
+    if (!moved && diagonal && drive.current.fromStick && !blocked.current) {
+      const p = posRef.current, h = diagonal.dx > 0 ? "right" : "left", v = diagonal.dy > 0 ? "down" : "up";
+      const open = (x,y,s) => openForCompanion(m, x + DIRS[s][0], y + DIRS[s][1]);
+      const reach = (x,y,depth) => depth ? Math.max(0, ...[h,v].map(s => open(x,y,s) ? 1 + reach(x + DIRS[s][0], y + DIRS[s][1], depth - 1) : 0)) : 0;
+      const score = s => open(p.x,p.y,s) ? 1 + reach(p.x + DIRS[s][0], p.y + DIRS[s][1], 3) : 0;
+      const [a, b] = drive.current.slide === h ? [v, h] : [h, v];
+      const side = score(b) > score(a) ? b : score(a) ? a : null;
+      if (side && stepRef.current(side)) { moved = true; drive.current.slide = side; ms = routeStrideMs(shoes,fast); }
+    }
     // A blocked step should not cost a whole stride before the player can turn.
     readyAt.current = moved ? now + ms : now + 75;
     setStrideMs(ms);
@@ -4729,6 +4742,26 @@ function WorldScreen({ db, D, act, nav, now }) {
     window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", clear);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", clear); };
   }, []);
+
+  // Keep building labels readable: when a label is cut off by the left or right edge, slide it back inside. Checked a few times a second, as the camera glides.
+  useEffect(() => {
+    const id = setInterval(() => {
+      const root = mapEl.current, box = vp.current?.getBoundingClientRect();
+      if (!root || !box) return;
+      for (const el of root.querySelectorAll(".iso-landmark-label")) {
+        const r = el.getBoundingClientRect(), scale = el.offsetWidth ? r.width / el.offsetWidth : 1, prev = +(el.dataset.nudge || 0);
+        const left = r.left - prev * scale, right = r.right - prev * scale, edge = 6;
+        let shift = 0;
+        if (right > box.left && left < box.right) {
+          if (left < box.left + edge) shift = box.left + edge - left;
+          else if (right > box.right - edge) shift = box.right - edge - right;
+        }
+        const next = shift / scale;
+        if (Math.abs(next - prev) > .5) { el.dataset.nudge = next; el.style.translate = next ? next + "px 0" : ""; }
+      }
+    }, 150);
+    return () => clearInterval(id);
+  }, [m.id]);
 
   const lastMapTap = useRef(-Infinity);
   const onMapClick = (e) => {
@@ -4792,17 +4825,31 @@ function WorldScreen({ db, D, act, nav, now }) {
     transform:ValeIso.upright(x*T+dx,y*T+dy),zIndex:ValeIso.depth((x+.5)*T,y*T+T-2)+(z||0),transition:glide,willChange:"transform"});
   useEffect(()=>{ValeIso.clearSight(mapEl.current,[routeFoot,...(comp?[{x:(companionX+.5)*T,y:(trail.y+.9375)*T}]:[])]);},[m,gateOpen,pos.x,pos.y,companionX,trail.y,comp]);
   const actionLabel = townMap ? "Close map" : msg || starter || menu != null || shop != null || party != null ? "Confirm" : facingAction(pos)?.label || "Interact";
+  // Low health: a Rest button walks to this town's Rest House door, or explains where to find one.
+  const restHouse = !indoor && (m.buildings || []).find(b => b.kind === "REST");
+  const goRest = () => {
+    if (!restHouse) return say({who:"Rest", icon:"💚", text:`${comp.name} has ${hpNow} of ${hpMax} health. Every town has a Rest House, where the nurse heals your whole party for free. Take the trail back to town to rest.`});
+    const stand = {x: Math.floor(restHouse.x + restHouse.w / 2), y: restHouse.y + restHouse.h};
+    const path = findPathIn(m, posRef.current, stand, gateOpen, false) || findPathIn(m, posRef.current, stand, gateOpen, true);
+    stop();
+    if (!path) return;
+    drive.current = {hold: null, path: [...path, "up"]};
+    setDestination(stand);
+  };
+  // Show health in the same points a battle uses (stored as a percentage of the partner's maximum).
+  const partner = partyOf(db)[0], hpMax = partner ? lfHp(partner.power, partner.form) : 100, hpNow = Math.round(hpMax * w.hp / 100);
   const hpColor = w.hp > 50 ? "rgb(var(--primary))" : w.hp > 20 ? "rgb(var(--amber))" : "rgb(var(--coral))";
   const tm = Math.min((size.w - 28) / mapW, (size.h - (m.id === "willowby" ? 136 : 88)) / mapH);
   const th = THEMES[m.theme] || THEMES.meadow;
   const atlas = RouteScenery.atlasUrl("atlas",gateOpen);
   useEffect(()=>{if(m.id==="willowby"){const image=new Image();image.src=atlas;image.decode().catch(()=>{});}},[m.id,atlas]);
-  const chapter = chapterAt(m,pos.y);
+  // The header follows the story (the next Keeper to face), not the area you stand in; a dojo shows its own chapter.
+  const chapter = chapterAt(m,pos.y), storyChapter = m.gym ? gymOf(m.gym).n : GYMS.find(g => !w.badges.includes(g.id))?.n ?? GYMS.length;
   const marker = (n) => ((n.kind === "TRAINER" || n.kind === "RIVAL") && w.beaten[n.id] !== D.today) || (n.kind === "LEADER" && !w.badges.includes(n.gym));
 
   return (
     <div className="journey-world" data-region={indoor ? "interior" : m.theme} data-chapter={chapter} style={{...chapterStyles[chapter],"--route-light":tint}}>
-      <header className="trail-header"><div><small>{encounter?.kind==="practice" ? "Practice match" : `Chapter ${chapter} · ${GYMS[chapter-1].lesson}`}</small>
+      <header className="trail-header"><div><small>{encounter?.kind==="practice" ? "Practice match" : `Chapter ${storyChapter} · ${GYMS[storyChapter-1].lesson}`}</small>
         <strong>{encounter?.kind==="practice" ? encounter.area : areaIn(m, pos.y).name}</strong></div>
         <SoundControls/>
         <button type="button" disabled={!!encounter || !!msg || !!starter || flash || !!fade} onClick={() => ui.current.pressStart()} aria-label="Journey menu"><I.Menu size={18} /> Menu</button>
@@ -4835,9 +4882,13 @@ function WorldScreen({ db, D, act, nav, now }) {
 
 
             <div className="trail-resources absolute left-2 right-2 top-2 flex items-center gap-1 pointer-events-none z-20">
-              {comp && <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] pl-1 pr-2.5 h-8 flex items-center gap-1.5" aria-label={`${comp.name} energy ${w.hp} of 100`}>
-                <CreatureArt c={comp} size={26} /><div className="w-10"><Progress value={w.hp / 100} color={hpColor} className="h-2" /></div><span className="font-retro text-[17px] leading-none tabular-nums text-fg">{w.hp}</span>
+              {comp && <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] pl-1 pr-2.5 h-8 flex items-center gap-1.5" aria-label={`${comp.name} health ${hpNow} of ${hpMax}`}>
+                <CreatureArt c={comp} size={26} /><div className="w-10"><Progress value={w.hp / 100} color={hpColor} className="h-2" /></div><span className="font-retro text-[15px] leading-none tabular-nums text-fg">{hpNow}<span className="text-onsv">/{hpMax}</span></span>
               </div>}
+              {comp && w.hp < 50 && !indoor && <button type="button" className="trail-rest pointer-events-auto rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] h-8 px-2.5 flex items-center gap-1 text-[12px] font-bold text-coral"
+                disabled={!!encounter || !!msg || flash || menu != null || townMap || shop != null || party != null || fade > 0 || !!starter}
+                onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); goRest(); }}
+                aria-label={`${comp.name} is tired. ${restHouse ? "Walk to the Rest House" : "How to rest"}`}><I.Plus size={14}/>Rest</button>}
               <div className="flex-1" />
               <button type="button" className="trail-supplies rounded-full px-2 flex items-center gap-1.5 tabular-nums"
                 aria-label={`Trail supplies, ${D.steps} steps and ${D.balls} Poké Balls. View today’s earnings`}
@@ -8560,10 +8611,11 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
             </button>;
           })}</div>
           <div className="command-options">
-            <div className="battle-styles" role="group" aria-label="Attack style">
+            {/* Attack styles arrive with the first crest, so Chapter 1 battles start with moves and Dodge only. */}
+            {(!journey || journey.shoes || style !== "normal") && <div className="battle-styles" role="group" aria-label="Attack style">
               {["swift","normal","heavy"].map(k=><button key={k} type="button" className="battle-style" disabled={!canCommand}
                 aria-pressed={style===k} onClick={()=>setStyle(k)}>{LF_STYLE[k].label}</button>)}
-            </div>
+            </div>}
             <button type="button" className="command-leave" disabled={!canLeave || sheetOpen.current} onClick={()=>setLeaving(true)}>{duel ? "Withdraw" : focus ? "Run away" : "Recall"}</button>
           </div>
           <div className="battle-hint"><span>{myTurn && nextMine>0 ? (nextMine===1 ? "You move again first" : `Foe moves ${nextMine===2 ? "once" : (nextMine-1)+" times"} next`) : LF_STYLE[style].note}</span>
@@ -8578,7 +8630,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
           <I.Wind size={15}/>{aim ? "Cancel aim" : "Dodge"}
           {danger && <span aria-hidden="true" ref={dodgeMeter}/>}
         </button>
-        <button type="button" disabled={sheetOpen.current || (focus && !(myTurn || bat.phase === "reserve"))} onClick={() => setTeam(true)}>Team</button>
+        {!(s.party?.length <= 1) && <button type="button" disabled={sheetOpen.current || (focus && !(myTurn || bat.phase === "reserve"))} onClick={() => setTeam(true)}>Team</button>}
         {!duel && <button type="button" disabled={!myTurn || !hud.balls || sheetOpen.current} aria-label={aim ? "Release ball" : "Aim ball"} onPointerDown={startDrag} onClick={e => { if (e.detail === 0) { abSfx.unlock(); input.current.throw = -1; } }}><PokeBall size={16} />{aim ? "Release" : "Aim ball"} · {hud.balls}</button>}
       </div> : !focus && <div className="meadow-dock select-none">
         <div className="flex items-center justify-between">
