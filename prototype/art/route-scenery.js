@@ -7,8 +7,8 @@ const RouteScenery = (() => {
     return Array.from(root.querySelectorAll('[data-mesh]'), el => {
       const foot = ValeIso.project(+el.dataset.footX, +el.dataset.footY);
       const [dx,dy,w,h] = el.dataset.meshBounds.split(',').map(Number);
-      return {el, img:el.firstElementChild, x:foot.x+dx, y:foot.y+dy, w,h, foot,
-        depth:+el.style.zIndex, label:el.querySelector('.iso-landmark-label')?.textContent};
+      return {el, img:el.firstElementChild, scale:w/parseFloat(el.firstElementChild.style.width), x:foot.x+dx, y:foot.y+dy, w,h, foot,
+        depth:+el.style.zIndex, labelNode:el.querySelector('.iso-landmark-label'),label:el.querySelector('.iso-landmark-label')?.textContent};
     }).sort((a,b)=>a.depth-b.depth);
   }
   function paintLabel(ctx, text, x, y, zoom) {
@@ -21,32 +21,160 @@ const RouteScenery = (() => {
     ctx.fillStyle='#fff7de';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText(text,x,y-height/2);
   }
-  function World({map, worldRef, width,height, view, matrix, glide, gateOpen, night, children}) {
+  // The live model already has a transparent background. Use that exact
+  // silhouette as the stencil, preserving roof tiles, branches and lamp posts
+  // right up to the character. Leave a trace of the foreground for depth.
+  function reveal(ctx,a) {
+    if(!a.model)return;
+    ctx.save();
+    ctx.globalCompositeOperation="destination-out";
+    ctx.globalAlpha=.82;
+    ctx.drawImage(a.model,a.x-a.span/2,a.foot-.81*a.span,a.span,a.span);
+    ctx.restore();
+  }
+  // Only the current scene and one neighbour exist. Keep the old camera and
+  // actors alive during the blend, then drop them (including their canvases).
+  // A waiting scene prepares static artwork and the shopkeeper, never another controller.
+  function Layers({children,standby,leaving,nearby,prepared,onFinish}) {
+    const last=useRef(null), cover=useRef(null);
+    useLayoutEffect(()=>{ if(!leaving && !prepared)last.current=children; },[children,leaving,prepared]);
+    useLayoutEffect(()=>{
+      if(!leaving)return;
+      // A cold WebView may need a paint to upload the new textures. Give it
+      // that frame with the previous scene still covering the viewport.
+      const el=cover.current;
+      let frame=requestAnimationFrame(()=>{
+        frame=requestAnimationFrame(()=>{el.dataset.blending="true"});
+      });
+      return ()=>{cancelAnimationFrame(frame);delete el.dataset.blending};
+    },[leaving]);
+    function layer(node,mode) {
+      if(!node)return null;
+      const {map,night}=node.props, live=mode==="live", departing=mode==="leaving";
+      const inside=map.kind==="in";
+      return h("div",{key:map.id,ref:departing?cover:null,className:live?"trail-scenery route-layer":"route-layer",
+        "data-blending":departing && prepared ? "true" : undefined,
+        "data-layer":mode, "data-room":inside?map.theme:undefined,
+        "data-border":mode==="waiting" && nearby && !inside ? "" : undefined,
+        "data-shop-door":mode==="waiting" && nearby && map.theme==="MART" ? "" : undefined,
+        // Inheriting the active chapter would repaint the outgoing sky
+        // halfway through a region change and invalidate its raster tiles.
+        style:node.props.chapterStyle,
+        "data-iso-sky":inside?"inside":night?"night":"day",
+        "aria-hidden":!live||undefined,inert:live?undefined:"",
+        onAnimationEnd:departing?e=>{if(e.target===e.currentTarget)onFinish()}:undefined
+      }, React.cloneElement(node,{mode}));
+    }
+    // Keep both surfaces in DOM order until the fade finishes. Moving the
+    // outgoing node discards WebView's raster tiles for a frame on Android.
+    // The final auto-walk step removes a destination marker and changes
+    // the canvas depth bands. Preserve the frame that still owns those bands.
+    if(prepared)return [layer(last.current,"leaving"),layer(standby,"live")];
+    return leaving ? [layer(last.current,"leaving"),layer(children,"live")]
+      : [layer(children,"live"),layer(standby,"waiting")];
+  }
+  function World({map, sight=[], worldRef, width,height, view, matrix, glide, gateOpen, night, children, mode, onReady}) {
     const planes=useRef([]), animation=useRef(0);
     const [scene,setScene]=useState(null);
     const enabled=map.id==='willowby';
     const floor=atlasUrl(night?'night':'day',gateOpen);
-    const active=enabled && scene?.floor===floor;
+    const waiting=mode==="waiting";
+    const decoded=scene?.floor===floor;
+    const painted=enabled && decoded && !!scene.groundImage;
+    const active=painted && !waiting;
     const items=React.Children.toArray(children);
     const [ground,landscape,...sprites]=items;
+    const dressing=enabled ? landscape.props.campStage+":"+landscape.props.campFamily : "";
     const style={width,height,transformOrigin:'0 0',transform:matrix,transition:glide};
     const live=sprites.map(child=>({child, depth:child.props.style?.zIndex ??
       (child.props.className==='route-destination'?1:90)}));
     const depths=[...new Set(live.map(s=>s.depth))].sort((a,b)=>a-b);
     useLayoutEffect(()=>{
-      if(!enabled)return;
       let cancelled=false;
-      const groundImage=new Image();groundImage.src=floor;
-      const props=readProps(worldRef.current);
-      Promise.all([groundImage.decode(),...Array.from(new Set(props.map(p=>p.img)),img=>img.decode())])
-        .then(()=>{if(!cancelled)setScene({floor,groundImage,props})}).catch(()=>{});
-      return ()=>{cancelled=true};
-    },[enabled,floor,map]);
+      const root=worldRef.current;
+      const props=enabled?readProps(root):[];
+      const groundImage=enabled ? new Image() : null;
+      if(groundImage)groundImage.src=floor;
+      // A patch of grass can repeat the same picture hundreds of times.
+      // Decode each distinct source once, before exposing the destination.
+      const images=new Map();
+      for(const img of root.querySelectorAll('[data-mesh] > img'))images.set(img.src,img);
+      const settle=value=>{if(!cancelled)setScene(value)};
+      const fallback=()=>settle({floor});
+      const timer=setTimeout(fallback,900);
+      if(groundImage)images.set(floor,groundImage);
+      Promise.all(Array.from(images.values(),img=>img.decode()))
+        .then(()=>settle({floor,groundImage,props}),fallback)
+        .finally(()=>clearTimeout(timer));
+      return ()=>{cancelled=true;clearTimeout(timer)};
+    },[enabled,floor,map,dressing]);
+    // Pre-bake the idle poses off the crossing frame. Reuse the same
+    // bounded pose cache as walking and battles. Never warm a whole town at once.
+    React.useEffect(()=>{
+      if(!waiting || !map.npcs.length || map.theme==="MART")return;
+      let i=0,frame;
+      const prepare=()=>{
+        const npc=map.npcs[i++];
+        ValeIso.preparePerson(npc.look,npc.dir);
+        if(i<map.npcs.length)frame=requestAnimationFrame(prepare);
+      };
+      frame=requestAnimationFrame(prepare);
+      return ()=>cancelAnimationFrame(frame);
+    },[map,waiting]);
+    // decode() alone leaves GPU uploads until the first visible frame on
+    // Android. Keep the painted room ready only at an adjacent shop door,
+    // as we do for the terrain at regional crossings.
+    const primed=useRef(null);
+    useLayoutEffect(()=>{
+      if(!waiting || !decoded)return;
+      // Willowby uses the decoded atlas on canvas. Uploading the whole
+      // hidden DOM town here would stall the first frame inside a shop.
+      if(painted){primed.current=scene;return}
+      const root=worldRef.current,layer=root.parentElement;
+      const shop=map.theme==="MART";
+      if(!shop && primed.current===scene)return;
+      layer.dataset.prime="true";
+      let frame=requestAnimationFrame(()=>{
+        frame=requestAnimationFrame(()=>{
+          primed.current=scene;
+          if(shop)root.dataset.readyMart=map.id;
+          delete layer.dataset.prime;
+        });
+      });
+      return ()=>{
+        cancelAnimationFrame(frame);
+        delete layer.dataset.prime;
+        if(shop)delete root.dataset.readyMart;
+      };
+    },[waiting,decoded,scene,map,painted]);
+    React.useEffect(()=>{
+      if(!onReady || !decoded)return;
+      let frame;
+      const enter=()=>{
+        if(primed.current===scene)onReady();
+        else frame=requestAnimationFrame(enter);
+      };
+      frame=requestAnimationFrame(enter);
+      return ()=>cancelAnimationFrame(frame);
+    },[onReady,decoded,scene]);
     const draw=()=>{
       if(!active || !worldRef.current)return;
       const cm=new DOMMatrixReadOnly(getComputedStyle(worldRef.current).transform);
       const zoom=Math.hypot(cm.a,cm.c), ratio=Math.min(2,devicePixelRatio||1);
       const {w,h}=view, bw=Math.round(w*ratio), bh=Math.round(h*ratio);
+      const actors=sight.map(p=>{
+        const tracked=p.track?.current;
+        const t=tracked && new DOMMatrixReadOnly(getComputedStyle(tracked).transform);
+        const x=t?t.e+p.ox:p.x, y=t?t.f+p.oy:p.y;
+        const foot=ValeIso.project(x,y);
+        const cx=cm.e+foot.x*zoom,cy=cm.f+foot.y*zoom;
+        if(cx+32*zoom<0 || cx-32*zoom>w || cy+10*zoom<0 || cy-(p.height+8)*zoom>h)return null;
+        const model=tracked ? tracked.querySelector("canvas[data-model]") :
+          worldRef.current.parentElement.querySelector('[data-neighbor="'+p.neighbor+'"] canvas');
+        const span=model ? parseFloat(model.style.width)*zoom : 0;
+        return {x:cx,foot:cy,top:cy-p.height*zoom,half:p.half*zoom,model,span,
+          depth:tracked?Number(tracked.style.zIndex):ValeIso.depth(x,y)};
+      }).filter(Boolean);
       const layers=[];
       const layer=i=>{
         if(layers[i])return layers[i];
@@ -66,22 +194,41 @@ const RouteScenery = (() => {
         const x=cm.e+p.x*zoom,y=cm.f+p.y*zoom,pw=p.w*zoom,ph=p.h*zoom;
         if(x+pw<0 || x>w || y+ph<0 || y-(p.label?22*zoom:0)>h)continue;
         const ctx=layer(band);
-        // clearSight eases occluding roofs and trees. Sample that transition only
-        // while the painted alpha is catching up with its new target.
-        const targetAlpha=Number(p.el.style.opacity||1);
-        if((p.alpha??1)!==targetAlpha || p.el.style.opacity!==p.lastOpacity){
-          p.alpha=Number(getComputedStyle(p.el).opacity);
-          p.lastOpacity=p.el.style.opacity;
-        }
-        ctx.globalAlpha=p.alpha??1;
         if(p.el.dataset.grassTile && p.img.getAnimations().length){
           const t=new DOMMatrixReadOnly(getComputedStyle(p.img).transform);
           ctx.save();ctx.translate(x+pw/2,y+ph/2);ctx.transform(t.a,t.b,t.c,t.d,0,0);
           ctx.drawImage(p.img,-pw/2,-ph/2,pw,ph);ctx.restore();
         }else ctx.drawImage(p.img,x,y,pw,ph);
-        if(p.label)paintLabel(ctx,p.label,cm.e+p.foot.x*zoom,y-6*zoom,zoom);
-        ctx.globalAlpha=1;
+        if(p.label){
+          // Set the trail name beside its post, clear of the lantern below it.
+          // Avoid the entire pair, not just the first actor to reach the label.
+          const post=p.el.dataset.mesh==="sign";
+          const half=(p.label.length*2.8+6)*zoom;
+          const shift=post?-(half+12*zoom):0;
+          const cx=cm.e+p.foot.x*zoom+shift;
+          const anchor=post?y+ph*.65:y-6*zoom;
+          let above=anchor,below=anchor;
+          for(const a of actors){
+            const distance=Math.abs(cx-a.x)-half-a.half;
+            if(distance>14*zoom || anchor<a.top-6*zoom || anchor>a.foot+22*zoom)continue;
+            const edge=Math.min(1,1-distance/(14*zoom));
+            above=Math.min(above,anchor+(a.top-6*zoom-anchor)*edge);
+            below=Math.max(below,anchor+(a.foot+22*zoom-anchor)*edge);
+          }
+          const bottom=post?below:above;
+          const scale=p.scale||1;
+          const offset=Math.round((bottom-y+6*zoom)/(zoom*scale));
+          if(p.offset!==offset){
+            p.offset=offset;
+            p.labelNode.style.translate=(offset||shift)?(shift/(zoom*scale)+"px "+offset+"px"):"";
+          }
+          paintLabel(ctx,p.label,cx,bottom,zoom);
+        }
       }
+      layers.forEach((ctx,i)=>{
+        if(!i)return;
+        for(const actor of actors)if(actor.depth<=depths[i-1])reveal(ctx,actor);
+      });
       planes.current.forEach((canvas,i)=>{
         if(canvas && !layers[i] && canvas.width!==1){canvas.width=1;canvas.height=1;}
       });
@@ -90,15 +237,15 @@ const RouteScenery = (() => {
     // Stop painting when the camera and the brief foliage animation have settled.
     const latest=useRef(draw);latest.current=draw;
     useLayoutEffect(()=>{
-      if(!active)return;
-      const end=performance.now()+Math.max(400,(parseFloat(glide.split(' ')[1])||0)*1000+40);
+      if(!active || mode==="leaving")return;
+      const end=performance.now()+(glide==="none" ? 0 : Math.max(400,(parseFloat(glide.split(' ')[1])||0)*1000+40));
       const tick=now=>{latest.current();if(now<end)animation.current=requestAnimationFrame(tick)};
       tick(performance.now());
       return ()=>cancelAnimationFrame(animation.current);
-    },[active,scene,matrix,glide,view.w,view.h,depths.join(',')]);
+    },[active,mode,scene,matrix,glide,view.w,view.h,depths.join(','),sight.map(p=>p.x+':'+p.y).join(',')]);
     return h(React.Fragment,null,
-      h('div',{'data-iso-world':map.id,ref:worldRef,className:'absolute left-0 top-0',
-        style:{...style,opacity:active?0:undefined}},!active && ground,landscape,!active && sprites),
+      h('div',{'data-iso-world':mode==='live'?map.id:undefined,'data-prepared-map':waiting&&decoded?map.id:undefined,'data-painted':active?'yes':undefined,'data-dressing':dressing,ref:worldRef,className:'absolute left-0 top-0',
+        style:{...style,opacity:painted?0:undefined}},(!enabled || (decoded && !scene.groundImage)) && ground,landscape,!active && sprites),
       active && depths.concat(Infinity).map((next,i)=>h('canvas',{key:'plane'+i,
         ref:el=>{planes.current[i]=el},'aria-hidden':true,'data-route-plane':i,
         style:{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',
@@ -106,5 +253,5 @@ const RouteScenery = (() => {
       active && live.map(({child,depth})=>h('div',{key:child.key,className:'absolute left-0 top-0',
         style:{...style,zIndex:2*depth,pointerEvents:'none'}},child)));
   }
-  return {World,atlasUrl};
+  return {World,Layers,atlasUrl};
 })();

@@ -79,7 +79,7 @@ private val PAGES = ScoringConfig.DEFAULT.let { cfg ->
     )
 }
 
-/** The first-run tour: five short pages, swipe or tap Next. [onFinish] gets true to add a habit now. */
+/** Optional tour in Settings: five short pages, swipe or tap Next. [onFinish] gets true to add a habit now. */
 @Composable
 fun WelcomeScreen(onFinish: (addHabit: Boolean) -> Unit) {
     val pager = rememberPagerState { PAGES.size }

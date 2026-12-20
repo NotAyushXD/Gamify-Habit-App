@@ -19,6 +19,16 @@ interface CampaignDao {
     @Query("SELECT * FROM campaign_save WHERE id = 1") fun get(): CampaignSave?
     @Query("SELECT payload FROM campaign_save WHERE id = 1")
     fun observePayload(): kotlinx.coroutines.flow.Flow<String?>
+    // A paid, still-confirmed check-in can start a new adventure before the first WebView visit.
+    // Use the ledger timestamp, since a Journal edit can carry a much older session date.
+    @Query("""
+        SELECT MIN(s.day) FROM session AS s
+        JOIN coin_ledger AS c ON c.source_key = 'habit:' || s.habit_id || ':' || s.day
+        WHERE s.status = 'CONFIRMED' AND s.points > 0 AND c.reason = 'HABIT' AND c.amount > 0
+          AND date(c.time / 1000, 'unixepoch', 'localtime') BETWEEN s.day AND date(s.day, '+1 day')
+    """)
+    fun firstRewardDay(): LocalDate?
+
     @Upsert fun put(save: CampaignSave)
     @Query("UPDATE campaign_save SET payload = :payload WHERE id = 1 AND revision = :revision")
     fun save(revision: String, payload: String): Int
@@ -30,6 +40,9 @@ class CampaignStore(private val db: AppDatabase) {
         val current = checkNotNull(db.campaign().get())
         current.copy(revision = UUID.randomUUID().toString()).also(db.campaign()::put)
     })
+
+    fun firstRewardDay(save: CampaignSave): LocalDate? =
+        if (save.payload == null) db.campaign().firstRewardDay() else null
 
     fun migrateLegacy(raw: String?) = db.runInTransaction {
         if (db.campaign().get() != null) return@runInTransaction

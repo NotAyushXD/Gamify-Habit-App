@@ -91,21 +91,29 @@ enum class ItemKind { HABIT, TASK }
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone: () -> Unit, startType: HabitType? = null) {
+fun EditorScreen(
+    repo: HabitRepository, initialKind: ItemKind, id: Long, onDone: () -> Unit,
+    startType: HabitType? = null, firstHabit: String? = null, onSaved: () -> Unit = onDone,
+) {
     val cfg = ScoringConfig.DEFAULT
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val isNew = id == 0L
+    val starting = isNew && initialKind == ItemKind.HABIT && firstHabit != null
+    val preset = if (starting) QUICK_HABITS.find { it.name == firstHabit } else null
+    var saving by remember { mutableStateOf(false) }
+    var showOptions by remember { mutableStateOf(!starting) }
 
     // `remember { mutableStateOf(...) }` is a variable that redraws the screen when it changes.
     var kind by remember { mutableStateOf(initialKind) }
-    var name by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf(preset?.name.orEmpty()) }
+    var cue by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
 
     // Habit fields
     var loadedHabit by remember { mutableStateOf<Habit?>(null) }
-    var windowStart by remember { mutableStateOf(LocalTime.of(7, 0)) }
-    var windowEnd by remember { mutableStateOf(LocalTime.of(8, 0)) }
+    var windowStart by remember { mutableStateOf(preset?.from ?: LocalTime.of(7, 0)) }
+    var windowEnd by remember { mutableStateOf(preset?.to ?: LocalTime.of(8, 0)) }
     var daysMask by remember { mutableStateOf(EVERY_DAY_MASK) }
     // App habit (Step 3): opens and watches an app, e.g. a meditation app.
     var habitType by remember { mutableStateOf(startType ?: HabitType.MANUAL) }
@@ -121,7 +129,7 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
     }
 
     // Mind / Body / Soul: suggested from the name until the user taps a chip.
-    var dims by remember { mutableStateOf(emptySet<Dimension>()) }
+    var dims by remember { mutableStateOf(preset?.let { suggestDimensions(it.name) } ?: emptySet<Dimension>()) }
     var dimsTouched by remember { mutableStateOf(false) }
 
     // Early reminder before the window (minutes; null = off)
@@ -138,6 +146,7 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
         when (initialKind) {
             ItemKind.HABIT -> repo.getHabit(id)?.let { h ->
                 loadedHabit = h
+                cue = h.cueLine.orEmpty()
                 name = h.name
                 windowStart = h.windowStart
                 windowEnd = h.windowEnd
@@ -181,7 +190,7 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
     }
 
     val windowValid = windowStart < windowEnd
-    val canSave = name.isNotBlank() && when (kind) {
+    val canSave = !saving && name.isNotBlank() && when (kind) {
         ItemKind.HABIT -> windowValid && daysMask != 0 && when (habitType) {
             HabitType.MANUAL -> true
             HabitType.APP -> sourcePackage != null
@@ -192,6 +201,8 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
     val noun = if (kind == ItemKind.HABIT) "habit" else "task"
 
     fun save() {
+        if (!canSave || saving) return
+        saving = true
         scope.launch {
             when (kind) {
                 ItemKind.HABIT -> {
@@ -206,6 +217,7 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
                             type = habitType, sourcePackage = if (habitType == HabitType.APP) sourcePackage else null,
                             zoneId = if (habitType == HabitType.ZONE) zoneId else null,
                             remindBefore = habitRemindBefore,
+                            cueLine = cue.trim().ifBlank { null },
                         )
                     )
                 }
@@ -221,7 +233,7 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
                     )
                 }
             }
-            onDone()
+            onSaved()
         }
     }
 
@@ -252,7 +264,7 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (isNew) {
+            if (isNew && !starting) {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     ItemKind.entries.forEachIndexed { i, k ->
                         SegmentedButton(
@@ -280,7 +292,15 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
                     placeholder = { Text(if (kind == ItemKind.HABIT) "e.g. Meditate" else "e.g. Renew passport") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
-                if (isNew && kind == ItemKind.HABIT && name.isBlank()) {
+                if (kind == ItemKind.HABIT) {
+                    OutlinedTextField(
+                        value = cue, onValueChange = { cue = it },
+                        label = { Text("Link to a routine (optional)") },
+                        placeholder = { Text("After breakfast") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (isNew && kind == ItemKind.HABIT && name.isBlank() && !starting) {
                     Text("Or pick one:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ChipFlow {
                         for (q in QUICK_HABITS) {
@@ -297,8 +317,8 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
 
             when (kind) {
                 // ---- When (habit) -------------------------------------------------------------------
-                ItemKind.HABIT -> FormCard("When", "Doing it in this time gives full points.") {
-                    ChipFlow {
+                ItemKind.HABIT -> FormCard("When", if (starting) null else "Doing it in this time gives full points.") {
+                    if (showOptions) ChipFlow {
                         for (preset in TIME_PRESETS) {
                             FilterChip(
                                 selected = windowStart == preset.from && windowEnd == preset.to,
@@ -322,25 +342,6 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
                             QuietClash.ALL -> QuietNote("🌙 This time is in your quiet hours ($quiet), so no reminder will pop up. Pick another time, or change quiet hours in Settings.")
                         }
                     }
-                    Text("Early reminder", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    ChipFlow {
-                        FilterChip(selected = habitRemindBefore == null, onClick = { habitRemindBefore = null }, label = { Text("Off") })
-                        for (m in ReminderConfig.DEFAULT.habitEarlyChoices) {
-                            FilterChip(selected = habitRemindBefore == m, onClick = { habitRemindBefore = m }, label = { Text("${beforeLabel(m)} before") })
-                        }
-                    }
-                    habitRemindBefore?.takeIf { windowValid }?.let { m ->
-                        if (windowStart.toSecondOfDay() < m * 60) {
-                            QuietNote("This would be before midnight, so there is no early reminder. Pick a shorter time.")
-                        } else {
-                            val early = windowStart.minusMinutes(m.toLong())
-                            if (reminderRules?.let { inQuietHours(early, it) } == true) {
-                                QuietNote("🌙 ${early.format(HHMM)} is in your quiet hours, so the early reminder won't pop up.")
-                            } else {
-                                Hint("A heads-up at ${early.format(HHMM)}, plus the usual reminder at ${windowStart.format(HHMM)}.")
-                            }
-                        }
-                    }
                     ChipFlow {
                         for ((label, mask) in DAY_PRESETS) {
                             FilterChip(selected = daysMask == mask, onClick = { daysMask = mask }, label = { Text(label) })
@@ -358,6 +359,27 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(letter, style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    if (showOptions) {
+                        Text("Early reminder", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        ChipFlow {
+                            FilterChip(selected = habitRemindBefore == null, onClick = { habitRemindBefore = null }, label = { Text("Off") })
+                            for (m in ReminderConfig.DEFAULT.habitEarlyChoices) {
+                                FilterChip(selected = habitRemindBefore == m, onClick = { habitRemindBefore = m }, label = { Text("${beforeLabel(m)} before") })
+                            }
+                        }
+                        habitRemindBefore?.takeIf { windowValid }?.let { m ->
+                            if (windowStart.toSecondOfDay() < m * 60) {
+                                QuietNote("This would be before midnight, so there is no early reminder. Pick a shorter time.")
+                            } else {
+                                val early = windowStart.minusMinutes(m.toLong())
+                                if (reminderRules?.let { inQuietHours(early, it) } == true) {
+                                    QuietNote("🌙 ${early.format(HHMM)} is in your quiet hours, so the early reminder won't pop up.")
+                                } else {
+                                    Hint("A heads-up at ${early.format(HHMM)}, plus the usual reminder at ${windowStart.format(HHMM)}.")
+                                }
                             }
                         }
                     }
@@ -396,8 +418,13 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
                 }
             }
 
+            if (!showOptions) {
+                TextButton(onClick = { showOptions = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Reminders and more options")
+                }
+            }
             // ---- How (habits) -------------------------------------------------------------------------
-            if (kind == ItemKind.HABIT) {
+            if (showOptions && kind == ItemKind.HABIT) {
                 FormCard("How") {
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         SegmentedButton(selected = habitType == HabitType.MANUAL, onClick = { habitType = HabitType.MANUAL }, shape = SegmentedButtonDefaults.itemShape(0, 3)) {
@@ -430,7 +457,7 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
             }
 
             // ---- Good for -----------------------------------------------------------------------------
-            FormCard("Good for", if (dims.isNotEmpty() && !dimsTouched) "Suggested from the name. Tap to change." else "Its points fill these meters.") {
+            if (showOptions) FormCard("Good for", if (dims.isNotEmpty() && !dimsTouched) "Suggested from the name. Tap to change." else "Its points fill these meters.") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Dimension.entries.forEach { d ->
                         FilterChip(
@@ -445,7 +472,7 @@ fun EditorScreen(repo: HabitRepository, initialKind: ItemKind, id: Long, onDone:
                 }
             }
 
-            Hint("Every ${noun} is worth ${cfg.basePoints} points. Being on time, streaks and bonuses add more.")
+            if (showOptions) Hint("Every ${noun} is worth ${cfg.basePoints} points. Being on time, streaks and bonuses add more.")
         }
     }
 
@@ -517,10 +544,10 @@ private fun ChipFlow(content: @Composable () -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
-private data class QuickHabit(val emoji: String, val name: String, val from: LocalTime, val to: LocalTime)
+internal data class QuickHabit(val emoji: String, val name: String, val from: LocalTime, val to: LocalTime)
 
 /** One tap fills the name, a usual time and the Mind / Body / Soul suggestion. */
-private val QUICK_HABITS = listOf(
+internal val QUICK_HABITS = listOf(
     QuickHabit("🧘", "Meditate", LocalTime.of(7, 0), LocalTime.of(7, 30)),
     QuickHabit("🏋️", "Gym", LocalTime.of(18, 0), LocalTime.of(19, 30)),
     QuickHabit("📖", "Read", LocalTime.of(21, 0), LocalTime.of(21, 30)),

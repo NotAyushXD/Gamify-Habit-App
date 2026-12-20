@@ -71,6 +71,35 @@ class HabitRepositoryTest {
     fun tearDown() = db.close()
 
     @Test
+    fun `first World visit retains an earned check-in but never restarts a saved adventure`() = runBlocking {
+        val store = CampaignStore(db)
+        store.migrateLegacy(null)
+        val habit = newHabit()
+        assertNull(store.firstRewardDay(store.open()))
+        setTime(monday, 14, 0)
+        repo.tickHabit(habit)
+        setTime(monday.plusDays(5), 14, 0)
+        repo.tickHabit(habit)
+        val fresh = store.open()
+        assertEquals(monday, store.firstRewardDay(fresh))
+        assertNull(store.firstRewardDay(fresh.copy(payload = "{}")))
+        repo.setJournalDone(habit, monday, false)
+        assertEquals(monday.plusDays(5), store.firstRewardDay(fresh))
+        repo.setJournalDone(habit, monday.plusDays(5), false)
+        assertNull(store.firstRewardDay(fresh))
+    }
+
+    @Test
+    fun `journal history cannot start the game but a one-day catch-up can`() = runBlocking {
+        val habit = newHabit()
+        setTime(monday.plusDays(5), 14, 0)
+        repo.setJournalDone(habit, monday, true)
+        assertNull(db.campaign().firstRewardDay())
+        repo.setJournalDone(habit, monday.plusDays(4), true)
+        assertEquals(monday.plusDays(4), db.campaign().firstRewardDay())
+    }
+
+    @Test
     fun `eight days in the window - day 7 and 8 get the 1_2 streak multiplier`() = runBlocking {
         val id = newHabit()
         val points = (0L until 8).map { d ->
@@ -98,11 +127,51 @@ class HabitRepositoryTest {
         assertEquals(2, streak.bestDays)
         assertTrue(streak.comebackPending)
 
-        setTime(monday.plusDays(5), 7, 0); repo.tickHabit(id)
+        setTime(monday.plusDays(5), 7, 0)
+        val beforeReturn = today()
+        repo.tickHabit(id)
+        val receipt = celebrationFor(beforeReturn, today())!!
+        assertEquals("Level 2!", receipt.title)
+        assertTrue(receipt.subtitle.contains("Includes 5 comeback points"))
         assertEquals(1, habitToday(id).streakDays) // starts again
         // streak 1 → 1.0; comeback +5
         assertEquals(15, habitToday(id).points)
         assertEquals(5, habitToday(id).done.single().bonusPoints)
+    }
+
+    @Test
+    fun `returning after a missed window acknowledges the existing bonus only once`() = runBlocking {
+        val id = newHabit()
+        setTime(monday.plusDays(2), 7, 0)
+        repo.closePendingDays()
+        val before = today()
+        repo.tickHabit(id)
+        val after = today()
+        val receipt = celebrationFor(before, after)!!
+        assertEquals("Welcome back", receipt.title)
+        assertTrue(receipt.subtitle.contains("Includes 5 comeback points"))
+        assertEquals(15, after.habits.single().points)
+        assertNull(celebrationFor(after, today()))
+    }
+
+    @Test
+    fun `future promise on a rest day becomes an actionable habit when that day arrives`() = runBlocking {
+        val id = newHabit(daysMask = 1) // Mondays only
+        val tomorrow = monday.plusDays(1)
+        val due = tomorrow.atTime(11, 30)
+        repo.makePromise(id, due, OathMethod.TAP, null)
+        val plan = today()
+        assertNull(plan.habits.single().promise)
+        assertEquals(due.toLocalTime(), plan.next?.time)
+        assertEquals(tomorrow, plan.next?.date)
+        setTime(tomorrow, 11, 30)
+        val promised = habitToday(id)
+        assertFalse(promised.scheduledToday)
+        assertTrue(promised.plannedToday)
+        repo.tickHabit(id)
+        val done = today()
+        assertEquals(PromiseStatus.KEPT, done.habits.single().promise?.status)
+        assertEquals(monday.plusWeeks(1), done.next?.date)
     }
 
     @Test

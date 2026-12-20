@@ -8,15 +8,23 @@ A short [Forge Dojo battle with Sprigby](previews/sprigby-forge-dojo.mp4) shows 
 
 `habit-quest-characters.html` is a companion page: every person, Keeper and creature as drawn in the game, each creature's powers, the type chart and the full story.
 
-Nana Rue introduces Sprigby, Cindle and Shellby with illustrated partner cards. Story dialogue shows the next action immediately, with longer chapter text available to expand.
+On moving day, three couriers deliver a postcard from the Summit. Meet Nana Rue, choose Sprigby, Cindle or Shellby, and follow June’s directions to the lake. Before your first check-in you can read Rue’s notebook there. If you’ve already checked in, your tent is waiting. The Story menu keeps the longer chapter text available to read later.
+
+At home, Mum and the Journal desk are waiting. **See Ivy** in the clinic walks you to the counter for free healing for your whole party. Drag from the thumb pad or rim to steer. Tap a rim marker to move one tile. Your partner keeps to one side when you reverse direction. The arrow at your feet shows the direction on the ground and turns amber at a blocked path. Lift to finish the current step. Once you earn running shoes, push toward the outer edge to run. You can also open **Map** and tap a building to walk to its door.
 
 The playable browser world uses a fixed isometric camera. Routes, interiors and battles share tile coordinates, depth-tested scenery and posed character meshes. The meadow guardian stands by the pond. Tap a floor tile to walk there. Tap a person, doorway, sign or furnishing to walk up and interact. The ground ring marks your destination, and the action button shows what you are facing. During free movement in the field, keyboard and stick directions follow the screen. The route map and tracker menus use their overhead and journal views.
+
+## Your campsite in Willowby
+
+Follow the street south between home and the shop. Tap the **Camp trail** sign, choose the tent on the map, or use **Menu → Your campsite** to walk there along safe paths. Steer to interrupt the walk. From another region or behind a closed gate, the menu gives directions. The clearing is part of Willowby, so walking, calling your partner, saving and returning all use the usual World controls. Inspect the tent for milestones.
+
+One scheduled habit check-in per day is enough. Days can be spread out, and switching partners keeps your progress. The tent arrives on day 1, wildflowers on day 3, and a campfire, berry garden or lily pond on day 7. Your partner gets a den on day 14. On day 30 lanterns light up the clearing and a telescope appears. The northern Meadow Camp expedition still has its own trail and crest requirement.
 
 ## What it shows
 
 - **Today**: your scheduled habits come first, followed by the next field letter and an optional return to the world. Rest days show the next scheduled habit.
 - **Journal**: a bullet-journal tracker (habits as columns, days as rows, marker squares, happiness score, "what made me happy"), plus Insights. **Edit** mode lets you tap squares to mark done or not done (with Undo), open a habit's editor from its name, and add a new habit.
-- **World**: eight chapters across the Vale, each a region with a gym, two gym trainers and a Keeper (leader). Enterable buildings (home, Rest House, Poké Mart, gyms), touch and keyboard controls, and meadow expeditions with your current party. Walk with WASD or the arrows, hold Shift to run, press E to interact and M for the map.
+- **World**: eight chapters across the Vale, each a region with a gym, two gym trainers and a Keeper (leader). Enterable buildings (home, Ivy’s Clinic, Poké Mart, gyms), touch and keyboard controls, and meadow expeditions with your current party. Walk with WASD or the arrows, hold Shift to run, press E to interact and M for the map.
 - **Story**: prologue, a page per chapter and an ending, told through the player, Mum, Nana Rue and the rival June. Each chapter reveals a field letter per scheduled check-in day. The eight chapters ask for 1, 2, 2, 2, 3, 3, 3 and 4 new dates respectively. A gap preserves progress. Beat the two students and the Keeper to collect the crest and begin the next chapter’s count. The first field letter teaches Shell Bump, Shoulder Feint or Rootbound Ram according to your starter. These neutral attacks work against every type. At personal Power 12, signature accuracy rises from 88% to 93%. After the Grove Crest, open a compatible partner’s Companidex to teach or restore its second attack for free. Vine Snare delays the opponent, Ember Step speeds up Cindle’s next turn, and Tide Guard shields Shellby. Each effect requires a hit.
 - **Creatures**: 38 original creatures (including evolved forms and three legendaries) across eight types (Fire, Water, Grass, Electric, Flying, Bug, Rock, Ice) in the spirit of the first-generation games. Starters Cindle, Shellby and Sprigby evolve visibly over three stages. Each creature has a signature move, an ability, four stats (Power, Guard, Speed, Stamina) and type strengths and weaknesses that change how it battles.
 - **Battles**: spar, wild, trainer, Keeper and Battle Tower battles. All five use field movement, Dodge and the same move controls. Attack buttons show the damage range on a hit and its accuracy for the selected style. The recovery button shows how much health your partner can regain. Spar tickets and Tower floor rewards carry over between visits. Catch wild creatures with Poké Balls (one per finished habit, or buy them at the Poké Mart); losing only means a rest.
@@ -54,6 +62,14 @@ Old meadow bookmarks open the World tab of the campaign.
 - Steps, coins and crests come only from real habits, tasks, perfect days and reflections.
 - Each Keeper can be challenged only once that chapter's habit goal is met; crest gates between regions open with the previous crest.
 - Original creatures only; no fainting, no shaming. Undo takes back the coins it earned.
+
+## Navigation checks
+
+With Playwright and Chrome available, run `BROWSER_CHANNEL=chrome node prototype/tests/wayfinding.cjs` from the repository root. To check the exact assets staged for Android, append `app/build/generated/campaignAssets/vale` after a debug build. The test uses a temporary save. It also walks into Lantern Path grass, checks that the terrain loads and both fighters stay upright during Ember Nip, then verifies the recap and return to the original tile.
+
+Use the same command with `prototype/tests/interactions.cjs` to check purchases, healing, menus, returning to the field and recovery from a broken panel. Run `prototype/tests/world-contacts.cjs` the same way to check conversations, signs and room fixtures across the maps. Both tests use isolated saves and accept the same Android assets path.
+
+Run `BROWSER_CHANNEL=chrome node prototype/tests/map-transitions.cjs` to enter and leave each building and cross each regional border both ways. It checks the rider, the outgoing scene, the saved arrival tile and the first available input frame. Both Poké Marts are tested twice, once on an immediate tap and once after preloading. The second visit verifies that the shop reuses the clerk, rider and companion canvases. This test also accepts the Android assets path.
 
 ## Android persistence
 

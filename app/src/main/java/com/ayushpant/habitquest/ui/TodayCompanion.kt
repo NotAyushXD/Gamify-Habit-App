@@ -40,7 +40,7 @@ internal enum class CompanionMood(val label: String) {
 }
 
 internal fun companionMood(habits: List<HabitToday>, time: LocalTime): CompanionMood {
-    val planned = habits.filter { it.scheduledToday && (it.isDone || it.skip == null) }
+    val planned = habits.filter { it.plannedToday && (it.isDone || it.skip == null) }
     val logged = planned.count { it.isDone }
     return when {
         planned.isEmpty() -> CompanionMood.STEADY

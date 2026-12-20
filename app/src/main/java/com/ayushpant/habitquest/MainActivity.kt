@@ -44,6 +44,7 @@ import com.ayushpant.habitquest.ui.WorldScreen
 import com.ayushpant.habitquest.ui.EditorScreen
 import com.ayushpant.habitquest.ui.Welcome
 import com.ayushpant.habitquest.ui.WelcomeScreen
+import com.ayushpant.habitquest.ui.FirstHabitScreen
 import com.ayushpant.habitquest.ui.GuideAction
 import com.ayushpant.habitquest.ui.GuideScreen
 import com.ayushpant.habitquest.ui.ZonesScreen
@@ -92,11 +93,18 @@ class MainActivity : ComponentActivity() {
                 val entry by nav.currentBackStackEntryAsState()
                 val route = entry?.destination?.route
 
-                val firstScreen = remember { if (Welcome.seen(this@MainActivity)) "today" else "welcome" }
+                val firstScreen = remember { if (Welcome.seen(this@MainActivity)) "today" else "start" }
                 var gameTab by rememberSaveable { mutableStateOf("world") }
                 var previousGameTab by rememberSaveable { mutableStateOf<String?>(null) }
                 var insights by rememberSaveable { mutableStateOf(false) }
                 var journalVisit by rememberSaveable { mutableIntStateOf(0) }
+                fun finishStart() {
+                    Welcome.markSeen(this@MainActivity)
+                    nav.navigate("today") {
+                        popUpTo("start") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
                 fun openTab(tab: String, journalInsights: Boolean = false) {
                     if (tab == "journal") {
                         insights = journalInsights
@@ -121,7 +129,7 @@ class MainActivity : ComponentActivity() {
                 ) { inner ->
                     NavHost(
                         navController = nav,
-                        // First open: the welcome tour, then Today.
+                        // On first open, offer one editable habit. The full tour stays in Settings.
                         startDestination = firstScreen,
                         modifier = Modifier.padding(inner).consumeWindowInsets(inner),
                         enterTransition = { fadeIn(tween(160)) + slideInHorizontally(tween(200)) { it / 12 } },
@@ -129,10 +137,23 @@ class MainActivity : ComponentActivity() {
                         popEnterTransition = { fadeIn(tween(160)) + slideInHorizontally(tween(200)) { -it / 12 } },
                         popExitTransition = { fadeOut(tween(130)) + slideOutHorizontally(tween(160)) { it / 12 } },
                     ) {
+                        composable("start") {
+                            FirstHabitScreen(
+                                onChoose = { name ->
+                                    nav.navigate("firstHabit/" + android.net.Uri.encode(name ?: "custom")) { launchSingleTop = true }
+                                },
+                                onSkip = ::finishStart,
+                            )
+                        }
+                        composable("firstHabit/{preset}") { entry ->
+                            EditorScreen(repo, ItemKind.HABIT, 0L, onDone = { nav.popBackStack() },
+                                firstHabit = entry.arguments?.getString("preset"), onSaved = ::finishStart)
+                        }
                         composable("today") {
                             val vm: TodayViewModel = viewModel(factory = viewModelFactory { initializer { TodayViewModel(repo, createSavedStateHandle()) } })
                             TodayScreen(
                                 vm = vm,
+                                onFirstHabit = { nav.navigate("start") { launchSingleTop = true } },
                                 onAdd = { kind -> nav.navigate(if (kind == ItemKind.TASK) "task/0" else "habit/0") },
                                 onEditHabit = { id -> nav.navigate("habit/$id") },
                                 onEditTask = { id -> nav.navigate("task/$id") },

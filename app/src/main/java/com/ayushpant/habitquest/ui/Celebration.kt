@@ -57,6 +57,8 @@ fun celebrationFor(before: TodayData, after: TodayData): Celebration? {
     val points = habit?.points ?: task!!.points
     val coins = after.coins - before.coins
     val gain = "+$points points" + if (coins > 0) " · +$coins coins" else ""
+    // Kept promises share the bonus column. Don't label those points as a comeback.
+    val comeback = habit?.takeIf { it.promise == null }?.done?.sumOf { it.bonusPoints } ?: 0
     val id = System.nanoTime()
     val level = after.level
     val milestone = habit?.let { streakMilestone(it.streakDays) }
@@ -73,10 +75,13 @@ fun celebrationFor(before: TodayData, after: TodayData): Celebration? {
         level.number > before.level.number -> Celebration(id, "Level ${level.number}!", "You are now: ${level.title}", big = true)
         milestone != null -> Celebration(id, "🔥 $milestone-day streak!", "${habit.habit.name}, $milestone days in a row. Incredible.", big = true)
         habit?.promise?.status == PromiseStatus.KEPT -> Celebration(id, "🤝 Promise kept!", "You did what you said you would. $gain", big = true)
+        comeback > 0 -> Celebration(id, "Welcome back", gain, big = false)
         after.dailyBonus > 0 && before.dailyBonus == 0 -> Celebration(id, "Daily habit bonus", "$gain · ${after.dailyBonus} bonus points", big = false)
         else -> Celebration(id, "${habit?.habit?.name ?: task!!.task.name} logged", gain, big = false)
     }
     return result.copy(
+        // A comeback can also level you up. Keep both in a single check-in receipt.
+        subtitle = if (comeback > 0) "${result.subtitle} · Includes $comeback comeback points" else result.subtitle,
         sessionId = habit?.done?.singleOrNull()?.id,
         completedTaskId = if (habit == null) task?.task?.id else null
     )

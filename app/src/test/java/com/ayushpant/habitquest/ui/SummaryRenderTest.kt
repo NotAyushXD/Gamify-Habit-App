@@ -662,6 +662,84 @@ class SummaryRenderTest {
     }
 
     @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun firstHabitIsEditableAndShowsTheNextVisitAfterLogging() {
+        val date = LocalDate.of(2026, 12, 18)
+        val zone = ZoneId.systemDefault()
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val repo = HabitRepository(db, Clock.fixed(date.atTime(9, 15).atZone(zone).toInstant(), zone))
+        val vm = TodayViewModel(repo)
+        val screen = mutableStateOf("start")
+        val out = File("build/render").apply { mkdirs() }
+        fun await(label: String) = compose.waitUntil(8_000) {
+            compose.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        try {
+            compose.setContent { HabitQuestTheme {
+                when (screen.value) {
+                    "start" -> FirstHabitScreen(onChoose = { screen.value = it ?: "custom" }, onSkip = { screen.value = "today" })
+                    "today" -> Scaffold(bottomBar = { PaperNavigation("today") {} }) { pad ->
+                        Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
+                            TodayScreen(vm, onAdd = {}, onEditHabit = {}, onEditTask = {}, campaign = db.campaign())
+                        }
+                    }
+                    else -> EditorScreen(repo, ItemKind.HABIT, 0L, onDone = { screen.value = "start" },
+                        firstHabit = screen.value, onSaved = { screen.value = "today" })
+                }
+            } }
+            compose.waitUntil(8_000) { compose.onAllNodesWithTag("welcome-partners").fetchSemanticsNodes().isNotEmpty() }
+            save(out, "quick-start.png")
+            compose.onNodeWithText("Drink water").performClick()
+            await("Link to a routine")
+            assertEquals(0, runBlocking { repo.observeToday(date).first().habits.size })
+            compose.onNodeWithText("Link to a routine (optional)").performTextReplacement("  After breakfast  ")
+            compose.waitForIdle()
+            save(out, "first-editor.png")
+            compose.onNodeWithText("Early reminder").assertDoesNotExist()
+            compose.onNodeWithText("Reminders and more options").performClick()
+            compose.onNodeWithText("Early reminder").assertExists()
+            compose.onNodeWithText("Add habit").performClick()
+            await("Check in")
+            val habit = runBlocking { repo.observeToday(date).first().habits.single().habit }
+            assertEquals("Drink water", habit.name)
+            assertEquals(LocalTime.of(9, 0), habit.windowStart)
+            assertEquals("After breakfast", habit.cueLine)
+            compose.onNodeWithText("After breakfast").assertIsDisplayed()
+            save(out, "first-today.png")
+            compose.onNodeWithText("Drink water").performClick()
+            await("Tomorrow · 09:00")
+            await("Choose a partner")
+            compose.onNodeWithText("Drink water · After breakfast").assertIsDisplayed()
+            compose.mainClock.advanceTimeBy(500)
+            save(out, "first-done.png")
+            compose.onNodeWithText("Undo").performClick()
+            await("Check in")
+            compose.onNodeWithText("Tomorrow · 09:00").assertDoesNotExist()
+            assertEquals(0, runBlocking { db.sessions().getConfirmed(habit.id, date).size })
+        } finally {
+            vm.viewModelScope.cancel()
+            db.close()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi")
+    fun smallScreenStartSupportsCustomHabitsAndSkipping() {
+        var choice = "not set"
+        var skipped = false
+        compose.setContent { HabitQuestTheme {
+            FirstHabitScreen(onChoose = { choice = it ?: "custom" }, onSkip = { skipped = true })
+        } }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("welcome-partners").fetchSemanticsNodes().isNotEmpty() }
+        save(File("build/render").apply { mkdirs() }, "quick-start-compact.png")
+        compose.onNodeWithText("Create my own habit").assertIsDisplayed().performClick()
+        assertEquals("custom", choice)
+        compose.onNodeWithText("Skip").performClick()
+        assertEquals(true, skipped)
+    }
+
+    @Test
     fun renderWelcome() {
         compose.setContent { HabitQuestTheme { WelcomeScreen {} } }
         compose.mainClock.advanceTimeBy(500)

@@ -349,6 +349,15 @@ const ValeIso = (() => {
       box(0,0,0,4,4,15,'#947955');box(0,0,14,5,5,2,'#ceb289');
       (opt.arms||[]).forEach(([x,y])=>{for(const z of [5,10])bone([0,0,z],[x*16,y*16,z],1.4,1.4,'#b79a70',4);});
       if(type==='gate')box(0,0,4,30,4,9,'#b38a55');
+    } else if(type==='clinic-sign') {
+      // A brass-rimmed, green paw beside the door, visible from the path.
+      box(0,0,0,2.7,2.7,41,'#65432c');
+      box(0,0,39,21,3,3,'#a57445');
+      for(const x of [-6,6])box(x,0,34,1.2,1.2,6,'#c9a059');
+      box(0,0,15,22,3,21,'#eabc74');
+      box(0,1.8,16.5,19,1,18,'#276357');
+      ball(0,2.6,22.5,4.6,.9,3.1,'#fff3c6',10);
+      for(const x of [-5,0,5])ball(x,2.6,x?27:29,1.85,1,2.1,'#fff3c6',8);
     } else if(type==='sign') {
       box(0,0,0,3,3,16,'#846748');box(0,0,11,18,3,9,'#caa677');box(0,1.6,14,11,.7,1,'#715e4d');
     } else if(type==='foundation') {
@@ -502,7 +511,7 @@ const ValeIso = (() => {
   function Prop({type,x,y,scale=1,options={},label,routeTarget,grassTile}) {
     const key=type+JSON.stringify(options);
     if(!scenery.has(key)){
-      const painting=typeof ValeScenery!=='undefined' && ValeScenery.get(type,options);
+      const painting=type.startsWith('camp-') ? WillowCamp.paint(type,options.family) : typeof ValeScenery!=='undefined' && ValeScenery.get(type,options);
       scenery.set(key,painting||makeProp(type,options));
     }
     const art=scenery.get(key);
@@ -779,13 +788,13 @@ const ValeIso = (() => {
     }
   }
   const poses=new Map(), heights=new Map(), palette=new Map(),directions=['down','right','up','left'];
-  function renderCharacter(id,L,dir,pose,frame) {
-    const costume=L?JSON.stringify(L):id, key=[costume,dir,pose,frame].join('|');
+  function renderCharacter(id,L,dir,pose,frame,resolution=2.15) {
+    const costume=L?JSON.stringify(L):id, key=[costume,dir,pose,frame,resolution].join('|');
     if(poses.has(key))return poses.get(key);
     const angle=typeof dir==='number'?dir*Math.PI/4:-Math.max(0,directions.indexOf(dir))*Math.PI/2,m=new Mesh(angle);
     if(L||id==='rider')human(m,L||rider,frame*TAU/(pose==='walk'||pose==='run'?16:10),pose);
     else {const cols=palette.get(id)||['#74b7a0','#99ab6c'];critter(m,id,...cols,frame*TAU/10,pose);}
-    const art=(L||id==='rider')?m.bake(2.7,.56):m.bake(2.15);
+    const art=(L||id==='rider')?m.bake(2.7,.56):m.bake(resolution);
     if(poses.size>880)poses.delete(poses.keys().next().value);
     poses.set(key,art);return art;
   }
@@ -829,6 +838,9 @@ const ValeIso = (() => {
     const ctx=canvas.getContext('2d');
     ctx.clearRect(0,0,size,size);ctx.drawImage(art,0,0,size,size);
   }
+  function preparePerson(look,dir="down") {
+    renderCharacter("human",{...humanDefaults,...look},dir,"idle",0);
+  }
   function Person({look,dir='down',size=32,walking,coaching,portrait=false,cycle=.62,cueSeconds=.85}) {
     const ref=React.useRef(null);
     React.useLayoutEffect(()=>{
@@ -847,26 +859,49 @@ const ValeIso = (() => {
       React.createElement('canvas',{ref,width:128,height:128,style:{position:'absolute',maxWidth:'none',width:size*1.8,height:size*1.8,left:-size*.4,top:size*(1.2-1.8*.81)}}));
   }
   const propLists=new WeakMap();
-  const sightSamples=[[0,-6],[0,-13],[-4,-9],[4,-9]];
+  const sightSamples=[-.68,0,.68].flatMap(dx=>[.10,.33,.57,.83,.97].map(dy=>[dx,dy]));
   function clearSight(root,targets) {
     if(!root)return;
     let list=propLists.get(root);
-    if(!list || list.map!==root.dataset.isoWorld){
-      list={map:root.dataset.isoWorld,items:Array.from(root.querySelectorAll('[data-mesh]:not([data-mesh="cliff"],[data-mesh="grass-clump"],[data-mesh="water-lily"])'),el=>{
+    if(!list || list.map!==root.dataset.isoWorld || list.dressing!==root.dataset.dressing){
+      list={map:root.dataset.isoWorld,dressing:root.dataset.dressing,items:Array.from(root.querySelectorAll('[data-mesh]:not([data-mesh="cliff"],[data-mesh="grass-clump"],[data-mesh="water-lily"])'),el=>{
         const x=+el.dataset.footX,y=+el.dataset.footY,p=project(x,y);
         const [left,top,width,height]=el.dataset.meshBounds.split(',').map(Number);
-        return {el,img:el.firstElementChild,p,width,height,left:p.x+left,right:p.x+left+width,top:p.y+top,bottom:p.y+top+height};
+        const label=el.querySelector(".iso-landmark-label");
+        return {el,img:el.firstElementChild,p,width,height,label,labelHalf:label?label.textContent.length*2.8+6:0,left:p.x+left,right:p.x+left+width,top:p.y+top,bottom:p.y+top+height};
       })};propLists.set(root,list);
     }
-    const points=targets.map(e=>project(e.x,e.y));
+    const points=targets.map(e=>({...project(e.x,e.y),half:e.half||17,height:e.height||52}));
     for(const item of list.items) {
-      const blocked=points.some(p=>{
-        if(p.y>=item.p.y+1 || p.x+5<=item.left || p.x-5>=item.right || p.y-5<=item.top || p.y-14>=item.bottom)return false;
-        const mask=pickSurfaces.get(item.img);
-        if(typeof mask!=='function')return true;
-        return sightSamples.some(([dx,dy])=>mask((p.x+dx-item.left)/item.width,(p.y+dy-item.top)/item.height));
-      });
-      if(blocked!==item.blocked){item.blocked=blocked;item.el.style.opacity=blocked?'.29':'';}
+      // A low counter intentionally covers the shopkeeper’s shoes.
+      const service=item.el.dataset.mesh==="register" || item.el.dataset.mesh==="counter";
+      // Other regions use individual DOM props. Only soften the patch
+      // immediately over a body. A whole house must never blink out.
+      const masks=[];
+      let lift=0;
+      for(const p of points){
+        if(item.label && Math.abs(p.x-item.p.x)<item.labelHalf+p.half &&
+            p.y>item.top-21 && p.y-p.height<item.top-5)
+          lift=Math.max(lift,item.top-p.y+p.height);
+        if(service || p.y>=item.p.y+1 || p.x+p.half<=item.left || p.x-p.half>=item.right ||
+           p.y<=item.top || p.y-p.height>=item.bottom)continue;
+        const test=pickSurfaces.get(item.img);
+        if(typeof test==="function" && !sightSamples.some(([dx,dy])=>
+          test((p.x+dx*p.half-item.left)/item.width,(p.y-dy*p.height-item.top)/item.height)))continue;
+        const x=(p.x-item.left)*100/item.width, y=(p.y-p.height*.47-item.top)*100/item.height;
+        masks.push("radial-gradient(ellipse "+(p.half*114/item.width)+"% "+(p.height*65/item.height)+
+          "% at "+x+"% "+y+"%, #0005 45%, #000 100%)");
+      }
+      const mask=masks.join(",");
+      if(item.mask!==mask){
+        item.img.style.maskImage=mask;
+        item.img.style.maskComposite=masks.length>1?"intersect":"";
+        item.mask=mask;
+      }
+      if(item.label && item.lift!==lift){
+        item.label.style.translate=lift?"0 -"+lift+"px":"";
+        item.lift=lift;
+      }
     }
   }
   function projectEffect(f) {
@@ -876,6 +911,6 @@ const ValeIso = (() => {
     if(f.kind==='stream')effect.f={...f.f,from:point(f.f.from),to:point(f.f.to)};
     return effect;
   }
-  return {Context,Person,riderLook:rider,Prop,targetAt,clearSight,projectEffect,camera,project,unproject,lift,ground,screen,depth,inverse,upright,paintSprite,
+  return {Context,Person,preparePerson,riderLook:rider,Prop,targetAt,clearSight,projectEffect,camera,project,unproject,lift,ground,screen,depth,inverse,upright,paintSprite,
     setPalette:creatures=>creatures.forEach(c=>palette.set(c.id,[c.color,c.color2]))};
 })();

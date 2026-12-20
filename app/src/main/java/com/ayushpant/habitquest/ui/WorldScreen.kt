@@ -19,7 +19,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -86,7 +85,8 @@ internal fun worldSnapshot(habits: List<Habit>, sessions: List<Session>, tasks: 
 private class WorldPersistence(private val store: CampaignStore) {
     @JavascriptInterface fun open(): String {
         val save = store.open()
-        return JSONObject().put("revision", save.revision).put("payload", save.payload).toString()
+        return JSONObject().put("revision", save.revision).put("payload", save.payload)
+            .put("firstRewardDay", store.firstRewardDay(save)?.toEpochDay()).toString()
     }
 
     @JavascriptInterface fun save(revision: String, payload: String): Boolean = store.write(revision, payload)
@@ -191,7 +191,8 @@ fun WorldScreen(db: AppDatabase, section: String, onNavigate: (String) -> Unit, 
             settings.blockNetworkLoads = true
             addJavascriptInterface(WorldPersistence(CampaignStore(db)), "ValeCampaign")
             webViewClient = client
-            setBackgroundColor(background.toArgb())
+            // Match the first frame of the Vale artwork before WebView has a document.
+            setBackgroundColor(0xFF234B42.toInt())
             loadUrl(client.startUrl())
         }
     }
@@ -223,7 +224,6 @@ fun WorldScreen(db: AppDatabase, section: String, onNavigate: (String) -> Unit, 
     }
     AndroidView(factory = { view }, modifier = Modifier.fillMaxSize(),
         onRelease = { it.destroy() }, update = {
-            it.setBackgroundColor(background.toArgb())
             client.appearance(it, appearance); client.select(it, section); client.update(it, data)
         })
 }

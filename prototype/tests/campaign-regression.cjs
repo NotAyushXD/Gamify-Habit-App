@@ -80,6 +80,31 @@ async function run() {
     assert.deepEqual(room,[1,"sprigby",true,false,0,true]);
     console.log("Native check-ins respect the journey start, companion assignment, schedule edits, and undo");
 
+    const welcome = await page.evaluate(() => {
+      const today = realToday(), day = today - 1, now = {day:today, min:510};
+      const habit = {id:1,name:"Walk",daysMask:127,mask:2,active:true,created:day,ws:480,we:540,type:"MANUAL"};
+      const session = {id:2,habitId:1,day,start:500,status:"CONFIRMED",source:"MANUAL"};
+      const tracker = {habits:[habit],sessions:[session],tasks:[],journal:{}};
+      const reward = (db, clock=now) => {
+        const D = deriveToday(db,clock);
+        return [D.steps,D.balls,chapterProgress(db,D,GYMS[0]).earned,D.coins,D.growth,D.bond];
+      };
+      const first = newTrackerCampaign(tracker,day,day);
+      const delayed = newTrackerCampaign(tracker,today,day);
+      const reloaded = readCampaign(JSON.stringify({version:1,now,db:delayed}),tracker).db;
+      const undone = projectTracker(reloaded,{...tracker,sessions:[]},today);
+      return {first:reward(first,{...now,day}), delayed:reward(delayed), restored:reward(reloaded),
+        later:reward(newTrackerCampaign(tracker,day+7,day),{...now,day:day+7}),
+        refreshed:reward(projectTracker(delayed,tracker,today)), undone:reward(undone),
+        noCredit:reward(newTrackerCampaign(tracker,today,null)),
+        future:reward(newTrackerCampaign(tracker,today,today+1)),
+        existing:reward(readCampaign(JSON.stringify({version:1,now,db:emptyDb(today)}),tracker).db)};
+    });
+    assert.deepEqual(welcome.first,[50,1,1,20,20,0]);
+    for (const key of ["delayed","later","restored","refreshed"]) assert.deepEqual(welcome[key],welcome.first,key);
+    for (const key of ["undone","noCredit","future","existing"]) assert.deepEqual(welcome[key],[0,0,0,0,0,0],key);
+    console.log("First-day rewards survived a delayed first visit, refresh and reload without changing existing saves or undo");
+
     const lateDojos = await page.evaluate(() => GYMS.slice(4).map(gym => {
       const students = MAPS["gym-"+gym.id].npcs.filter(n => n.kind === "TRAINER");
       return {
@@ -98,17 +123,30 @@ async function run() {
     await button("Look around first").click();
     assert.equal(await page.getByText("Daily quests",{exact:true}).count(),0);
     await button("World").click();
-    await button("Go next door").waitFor();
+    await button("Meet the couriers").waitFor();
+    assert.equal(await page.locator(".summit-postcard").count(),1);
+    assert.equal(await page.locator("[data-courier]").count(),3);
     const initial = await read();
     for (const field of ["habits","tasks","sessions","spars","owned"]) assert.deepEqual(initial.db[field],[]);
     assert.equal(initial.db.firstEggStart,0);
     assert.equal(initial.db.world.hp,100);
     assert.deepEqual(initial.db.world.badges,[]);
     assert.equal(initial.db.world.startingSteps,0);
-    await button("Go next door").click();
+    await button("Meet the couriers").click();
     await button("Shellby").click();
+    assert.match(await page.locator(".starter-decision").innerText(),/pond/);
     await button("Choose Shellby").click();
     await button("Set out together").click();
+    await button("Walk to camp").waitFor();
+    await page.reload();
+    await button("Walk to camp").click();
+    await nextTile(10,34);
+    await page.locator(".route-destination").waitFor({state:"detached"});
+    assert.equal((await read()).db.world.spent,0);
+    assert.equal((await read()).db.owned.length,1);
+    await button("Rue’s note").click();
+    await dialog.waitFor();
+    assert.match(await dialog.innerText(),/My first walk/);
     await button("Add my first habit").click();
     await page.getByRole("button",{name:/Drink water$/}).click();
     await button("Add habit").click();
@@ -176,7 +214,39 @@ async function run() {
     assert.equal(await page.locator(".route-run-hint").count(),0);
     await page.mouse.up();
     assert.deepEqual(await page.evaluate(()=>[routeStrideMs(false,true),routeStrideMs(false,false)]),[500,500]);
-    await page.waitForTimeout(700); // Let the last walking checkpoint reach storage before loading another save.
+    await page.waitForTimeout(700);
+    // A quick drag that turns and releases inside the first stride used to
+    // spend an extra step after finger-up. Two separate taps still move twice.
+    await page.mouse.move(...await stickPoint(0,0)); await page.mouse.down();
+    await page.mouse.move(...await stickPoint(27,15));
+    await page.waitForTimeout(80);
+    await page.mouse.move(...await stickPoint(-26,15)); await page.mouse.up();
+    await page.waitForTimeout(840);
+    await nextTile(10,17);
+    await page.mouse.click(...await stickPoint(9,4));
+    await page.waitForTimeout(550);
+    await nextTile(10,17);
+    assert.equal(await page.evaluate(()=>stickHeading(1,.16,"east")),"east");
+    assert.equal(await page.evaluate(()=>stickHeading(1,-.16,"east")),"east");
+    assert.equal(await page.evaluate(()=>stickHeading(1,.49,"east")),"right");
+    assert.equal(await page.evaluate(()=>stickHeading(1,.9,"east")),"angle-45");
+    const courses=await page.evaluate(()=>Array.from({length:24},(_,i)=>{
+      const rad=i*Math.PI/12, dir=stickHeading(Math.cos(rad),Math.sin(rad),null);
+      let x=0,y=0,error=0,rest=0;
+      for(let tick=1;tick<=48;tick++){
+        const stride=stickStride(dir,rest), diag=STICK_DIAGONALS[stride.step];
+        const [dx,dy]=diag ? [diag.dx,diag.dy] : DIRS[stride.step];
+        x+=dx; y+=dy; rest=stride.rest;
+        const p=ValeIso.project(x+(stride.offset?.x||0),y+(stride.offset?.y||0));
+        error=Math.max(error,Math.abs(p.x*Math.sin(rad)-p.y*Math.cos(rad)));
+      }
+      return {angle:headingAngle(dir),error};
+    }));
+    for(const [i,{angle,error}] of courses.entries()){
+      assert.equal(angle,i*15);
+      assert.ok(error<1e-6,"drift while holding "+angle+"°");
+    }
+    console.log("All 24 steering angles track the thumb, quick turns release cleanly and jitter is filtered");
     await checkpoint("willowby",8,17,"right",["c1","c2"]);
     await page.locator('.trail-controls[data-shoes="equipped"]').waitFor();
     // Dead zone, buffered short gestures, straight screen travel, run, and release.
@@ -225,9 +295,10 @@ async function run() {
       await interact();
       await button("Battle!").click();
       const encounter = page.locator('.focus-field[aria-label="Trainer battle"]');
-      const ground = encounter.locator('[data-battle-map="willowby"] image').first();
+      const ground = encounter.locator('img[data-battle-map="willowby"]').first();
       await ground.waitFor({state:"attached"});
-      assert.equal(await ground.getAttribute("href"),"art/willowby/"+sky+"-open.webp");
+      await ground.evaluate(img=>img.decode());
+      assert.equal(await ground.getAttribute("src"),"art/willowby/"+sky+"-open.webp");
       assert.equal(await encounter.locator(".focus-viewport").getAttribute("data-iso-sky"),sky);
       const atmosphere = overlay => overlay.evaluate(el=>getComputedStyle(el).backgroundImage);
       assert.equal(await atmosphere(encounter.locator(".route-atmosphere")),await atmosphere(route.locator(".route-atmosphere")));
@@ -455,6 +526,12 @@ async function run() {
     assert.ok((await read()).db.world.seen.includes("ch5"));
     console.log("Chapter introduced on arrival, restored until read, then dismissed across reload");
 
+    await checkpoint("rest-willowby",4,6,"up",[],{hp:34,fieldHealth:{sprigby:18}});
+    await button("See Ivy").click();
+    await dialog.waitFor();
+    assert.match(await dialog.innerText(),/whole party/);
+    assert.equal((await read()).db.world.hp,100);
+    await close();
     for (const [room,x,y] of [["rest-willowby",5,3],["home-willowby",1,2]]) {
       await checkpoint(room,x,y,"up",[],{hp:100,fieldHealth:{sprigby:18}});
       await interact();
@@ -536,7 +613,7 @@ async function run() {
     await tracker.getByRole("button",{name:"Companidex",exact:true}).click();
     await tracker.getByText(/An egg is ready/).waitFor();
     await tracker.getByRole("button",{name:"Go to World",exact:true}).click();
-    for (const name of ["Go next door","Shellby","Choose Shellby","Set out together"])
+    for (const name of ["Meet the couriers","Shellby","Choose Shellby","Set out together"])
       await tracker.getByRole("button",{name,exact:true}).click();
     await tracker.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).db.owned.length>1,key);
     await tracker.reload();

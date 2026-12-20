@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.SavedStateHandle
 import com.ayushpant.habitquest.data.Task
+import com.ayushpant.habitquest.data.NextHabit
 import com.ayushpant.habitquest.balance.maskOf
 import com.ayushpant.habitquest.balance.suggestDimensions
 import com.ayushpant.habitquest.scoring.ScoringConfig
@@ -245,6 +246,7 @@ fun TodayScreen(
     onWorld: () -> Unit = {},
     onSettings: () -> Unit = {},
     campaign: CampaignDao? = null,
+    onFirstHabit: () -> Unit = { onAdd(ItemKind.HABIT) },
 ) {
     val data by vm.state.collectAsStateWithLifecycle()
     val week by vm.checkedDays.collectAsStateWithLifecycle()
@@ -289,12 +291,12 @@ fun TodayScreen(
     Box(Modifier.fillMaxSize()) {
         Scaffold { padding ->
             val today = data ?: return@Scaffold
-            val planned = today.habits.filter { it.scheduledToday || it.isDone || it.inProgress != null || it.suggested != null || it.promise != null }
+            val planned = today.habits.filter { it.plannedToday || it.isDone || it.inProgress != null || it.suggested != null }
             val resting = today.habits - planned.toSet()
-            val scheduled = today.habits.count { it.scheduledToday }
-            val logged = today.habits.count { it.scheduledToday && it.isDone }
+            val scheduled = today.habits.count { it.plannedToday }
+            val logged = today.habits.count { it.plannedToday && it.isDone }
             val order = compareBy<HabitToday>({ it.habit.windowStart }, { it.habit.id })
-            val focus = planned.asSequence().filter { !it.isDone && (it.inProgress != null || it.suggested != null || (it.scheduledToday && it.skip == null)) }
+            val focus = planned.asSequence().filter { !it.isDone && (it.inProgress != null || it.suggested != null || (it.plannedToday && it.skip == null)) }
                 .minWithOrNull(compareBy<HabitToday> {
                     when {
                         it.inProgress != null -> 0
@@ -315,8 +317,8 @@ fun TodayScreen(
                             GlassAction(onClick = onSettings) { Icon(Icons.Default.Settings, "Settings", Modifier.size(17.dp)) }
                         }
                         val title = when {
-                            scheduled > 0 && logged == scheduled -> "Habits complete"
-                            scheduled == 0 && today.habits.isNotEmpty() -> "A rest day"
+                            scheduled > 0 && logged == scheduled && focus == null -> "Habits complete"
+                            scheduled == 0 && today.habits.isNotEmpty() && focus == null -> "A rest day"
                             else -> greeting(time.hour)
                         }
                         TodayScenery(journey, today.day, title, companionMood(today.habits, time),
@@ -332,14 +334,12 @@ fun TodayScreen(
                             }
                         }
                         if (scheduled > 0) DayProgress(logged, scheduled)
-                        else if (today.habits.isNotEmpty()) Text("No habits scheduled for today.",
-                            Modifier.padding(horizontal = 18.dp), style = MaterialTheme.typography.bodyMedium)
                     }
                     if (today.habits.isEmpty()) item {
                         Text("Start small. Even one habit can move your adventure forward.",
                             Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        OutlinedButton(onClick = { onAdd(ItemKind.HABIT) }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Add your first habit") }
+                        OutlinedButton(onClick = onFirstHabit, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Add your first habit") }
                     }
                     items((if (showRest) planned + resting else planned).sortedWith(order), key = { "habit-${it.habit.id}" }) { h ->
                         HabitRow(
@@ -360,6 +360,9 @@ fun TodayScreen(
                             onFinish = { vm.finish(it.id) },
                             onCancel = { vm.remove(it.id) },
                         )
+                    }
+                    if (focus == null && today.next != null) item(key = "next-visit") {
+                        NextVisit(today.day, today.next)
                     }
                     if (resting.isNotEmpty()) item {
                         TextButton(onClick = { showRest = !showRest }, modifier = Modifier.padding(horizontal = 10.dp)) {
@@ -488,7 +491,11 @@ private fun TodayScenery(journey: JourneyCardData, day: LocalDate, title: String
                 Text(day.format(DAY_TITLE), color = Color.White, style = MaterialTheme.typography.labelLarge)
                 Text(title, color = Color.White, fontFamily = PaperSerif, fontSize = 31.sp, lineHeight = 35.sp,
                     letterSpacing = (-.8).sp)
-                val destination = if (partner == null) "Visit Willowby" else journey.nextCrest?.let { crestNames[it] } ?: "Explore the Vale"
+                val destination = when {
+                    partner == null && checkIns > 0 -> "Choose a partner"
+                    partner == null -> "Visit Willowby"
+                    else -> journey.nextCrest?.let { crestNames[it] } ?: "Explore the Vale"
+                }
                 Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Open World, ${journey.earned} of ${crestNames.size} crests earned", onClick = onWorld)
                     .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.background(Color(0xC7223F35), CircleShape).border(1.dp, Color(0x7EF1EFCE), CircleShape)
@@ -505,6 +512,25 @@ private fun TodayScenery(journey: JourneyCardData, day: LocalDate, title: String
                     TodayCompanion(partner, mood, checkIns, onCollection)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun NextVisit(day: LocalDate, next: NextHabit) {
+    val colors = MaterialTheme.colorScheme
+    val date = if (next.date == day.plusDays(1)) "Tomorrow" else next.date.format(DUE_DAY)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp)
+        .background(colors.primaryContainer.copy(alpha = .58f), RoundedCornerShape(14.dp))
+        .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(painterResource(R.drawable.paper_sun), null, tint = colors.primary, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text("$date · ${next.time.format(HHMM)}" + if (next.promised) " · Promised" else "",
+                style = MaterialTheme.typography.labelMedium, color = colors.primary)
+            val cue = next.habit.cueLine?.takeIf { it.isNotBlank() }
+            Text(listOfNotNull(next.habit.name, cue).joinToString(" · "),
+                style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
         }
     }
 }
@@ -606,6 +632,9 @@ private fun HabitRow(
                     }
                     if (h.streakDays > 1) add("${h.streakDays}-day streak")
                 }.joinToString(" · ")
+                if (focused) h.habit.cueLine?.takeIf { it.isNotBlank() }?.let { cue ->
+                    Text(cue, style = MaterialTheme.typography.bodyMedium, color = colors.primary)
+                }
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = color ?: colors.onSurfaceVariant)
             }
             if (focused) {

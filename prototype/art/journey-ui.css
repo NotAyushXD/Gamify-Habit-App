@@ -62,6 +62,7 @@
 .trail-resources .trail-supplies {pointer-events:auto;min-height:44px}
 .trail-supplies:focus-visible {outline:2px solid white;outline-offset:2px}
 .trail-resources > div span {color:inherit;font:inherit}
+.trail-resources .trail-energy {background:#ffffff30}
 .vale-shell .retro-box {border:1px solid #c4cbbd;border-radius:12px;background:var(--vale-card);color:var(--vale-ink);box-shadow:0 3px 15px #162e2826}
 .vale-shell .retro-box .font-retro,.vale-shell .retro-box.font-retro {font-family:Figtree,system-ui,sans-serif}
 .journey-menu {width:196px;padding:5px;overflow-y:auto;max-height:calc(100% - 20px)}
@@ -309,15 +310,21 @@
   .camp-task {padding:6px 10px;font-size:12px}
 }
 .route-scrim {position:absolute;inset:0;z-index:40;display:flex;align-items:flex-end;padding:8px;background:#14221b66}
-.route-sheet {width:100%;padding:14px;overflow:auto;max-height:90%;background:var(--vale-card);color:var(--vale-ink);border:1px solid var(--vale-line);border-radius:var(--vale-radius)}
+.route-sheet {width:min(100%,520px);margin-inline:auto;padding:14px;overflow:auto;overscroll-behavior:contain;max-height:100%;background:var(--vale-card);color:var(--vale-ink);border:1px solid var(--vale-line);border-radius:var(--vale-radius)}
 .route-sheet header,.route-option,.route-sheet header span {display:flex;align-items:center;gap:8px}
 .route-sheet header {justify-content:space-between}
 .route-sheet header h2,.speaker-name {font:normal 23px/1.15 var(--vale-serif);letter-spacing:-.025em}
 .route-sheet header button {padding:8px}
 .route-sheet header span,.route-sheet p,.dialog-note {font-size:13px;color:var(--vale-muted)}
 .route-sheet p {margin:5px 0}
-.route-option {width:100%;min-height:40px;border-radius:8px;text-align:left;padding:4px 10px;font-size:14px}
+.route-option {width:100%;min-height:46px;border-radius:8px;text-align:left;padding:4px 10px;font-size:14px}
 .route-option > span:first-of-type {flex:1}
+.route-option:active {background:var(--vale-line)}
+.route-option > strong {white-space:nowrap;font-variant-numeric:tabular-nums}
+.route-sheet p[role=status] {min-height:1.5em}
+@media(prefers-reduced-motion:no-preference) {
+  .journey-world .route-sheet,.journey-world .route-dialog {animation:field-rise .16s ease-out}
+}
 .route-option small,.route-option strong {display:block}
 .route-option small,.lead-label {font-size:12px;color:var(--vale-muted)}
 .route-option[data-selected=true] {background:var(--vale-pale);color:var(--vale-ink)}
@@ -395,7 +402,23 @@
 .native-world .vale-stage {display:block}
 .native-world nav[aria-label=Main] {height:46px}
 
-.trail-scenery {isolation:isolate}
+.journey-map[data-iso-sky]::before {content:none}
+.route-layer {position:absolute;inset:0;overflow:hidden;isolation:isolate}
+/* Keep the live scene above the spare one, on the same composited surface
+   before and during departure. A fully opaque layer culls the terrain below. */
+.route-layer[data-layer=live] {opacity:.998;z-index:1;will-change:opacity}
+.route-layer[data-layer=waiting] {visibility:hidden;pointer-events:none}
+/* The room is already underneath the town at its entrance.
+   Keep its opacity stable as the town fades, including the blurred sky. */
+.route-layer[data-layer=waiting][data-shop-door] {visibility:visible;opacity:.998;will-change:opacity}
+/* Android discards fully transparent surfaces. Keep the priming paint below
+   a single 8-bit colour step, with interaction and accessibility disabled. */
+.route-layer[data-layer=waiting][data-border],
+.route-layer[data-layer=waiting][data-prime] {visibility:visible;opacity:.001;will-change:opacity}
+.route-layer[data-layer=leaving] {z-index:2;pointer-events:none;opacity:.998;will-change:opacity}
+.route-layer[data-layer=leaving] .route-destination {visibility:hidden}
+.route-layer[data-blending] {animation:route-depart .24s ease-in-out both}
+@keyframes route-depart {from{opacity:.998}to{opacity:0}}
 .atlas-crest {position:absolute;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#6a5733;color:#fff6df;border:1px solid #f3e9cc;font:700 13px system-ui}
 
 @font-face {font-family:Figtree;src:url("fonts/figtree.ttf") format("truetype");font-weight:300 900;font-display:swap}
@@ -476,6 +499,11 @@
   border:1px solid #ffffffed;box-shadow:inset 0 -2px 3px #548b8152,0 3px 6px #244f4866;
   transition:transform .12s ease-out;
 }
+.stick-bearing {
+  position:absolute;inset:1px;pointer-events:none;transform:rotate(var(--stick-angle,0deg));
+  opacity:0;background:radial-gradient(circle at 95% 50%,#20594a 0 3px,#fffbe7 3.5px 4.5px,transparent 5px)
+}
+.field-joystick[data-steering] .stick-bearing {opacity:1}
 .field-joystick[data-active] {cursor:grabbing;border-color:#fff}
 .field-joystick[data-active] .stick-thumb {transition:none}
 .stick-access:not(:focus-within) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -519,3 +547,239 @@
 /* Retain the controls’ footprint on narrow screens and with large text. */
 .field-battle-tools.finished button:not(.battle-return) {visibility:hidden;pointer-events:none}
 .vale-shell .field-battle-tools .battle-return {position:absolute;inset:4px 12px 9px;background:var(--vale-action);color:var(--vale-on-action);border-radius:14px;font:650 15px/1.2 Figtree,system-ui,sans-serif}
+
+/* Willowby's home clearing shares the route header and Android back stack. */
+.camp-home-pin {
+  position:absolute;z-index:1;transform:translate(-50%,-50%);display:grid;place-content:center;
+  width:28px;height:28px;color:#fffde6;background:#285443;border-radius:50%;
+  border:2px solid #fff5cc;box-shadow:0 2px 6px #142b2955
+}
+.camp-home-pin::after {content:"";position:absolute;inset:-8px}
+.camp-hint {
+  position:absolute;top:57px;left:50%;transform:translateX(-50%);z-index:20;
+  display:flex;gap:7px;align-items:center;width:max-content;max-width:92%;padding:8px 14px;
+  border:1px solid #fff2c970;border-radius:20px;pointer-events:none;
+  font:600 13px/1.25 Figtree,system-ui;color:#fff8dc;background:#19382ee8
+}
+.camp-hint svg {flex:none;color:#cfec98}
+.camp-heart {
+  position:absolute;left:12px;top:-6px;color:#f36b52;filter:drop-shadow(0 0 1px #fffce1);
+  animation:camp-welcome 1.6s ease-out both;pointer-events:none
+}
+@keyframes camp-welcome {
+  from{transform:translateY(2px) scale(.5);opacity:0}
+  22%,72%{opacity:1}
+  to{transform:translateY(-12px);opacity:0}
+}
+@media(prefers-reduced-motion:reduce){.camp-heart{animation:none}}
+@media(max-height:470px){.camp-hint{top:48px;padding:4px 11px;font-size:12px}}
+.camp-news {flex-direction:column;gap:2px;border-radius:16px}
+.camp-news span {display:flex;gap:6px;align-items:center}
+.camp-news span+span {color:#f1ecd8;font-size:12px;font-weight:500}
+
+/* Moving day stays on the walking map, with the camera on the couriers. */
+[data-opening] .trail-resources,[data-opening] .trail-header > button[aria-label="Journey menu"] {display:none}
+[data-opening] .route-atmosphere {
+  background:radial-gradient(ellipse at 50% 48%,transparent 26%,#183f3545 95%),linear-gradient(var(--route-light),var(--route-light));
+}
+.summit-postcard {
+  position:absolute;top:clamp(11px,4%,30px);left:50%;z-index:26;pointer-events:none;
+  width:min(85%,358px);transform:translateX(-50%) rotate(-2deg);padding:14px 18px 15px;
+  color:#214336;background:linear-gradient(104deg,#fffcef,#f8eed8);border:1px solid #f9efd9;
+  border-radius:5px;box-shadow:inset 0 0 0 4px #fcf7ea,inset 0 0 0 5px #b3a17161,0 9px 27px #142c2942;
+}
+.summit-postcard small {font:700 10px/1.4 Figtree,system-ui;letter-spacing:.14em;text-transform:uppercase;color:#746042}
+.summit-postcard p {margin:8px 0 0;font:400 clamp(18px,5vw,23px)/1.19 var(--vale-serif);letter-spacing:-.015em}
+.summit-postcard em {white-space:nowrap}
+.postmark-art {position:absolute;right:14px;top:13px;width:96px;height:55px;opacity:.93}
+.postmark-art img {position:absolute;right:0;width:52px;height:51px;object-fit:cover;object-position:50% 30%;border:3px dotted #f5edd6;outline:1px solid #866e5261}
+.postmark-art svg {position:absolute;right:7px;top:2px;width:90px;height:55px;transform:rotate(-13deg);color:#2c564b;opacity:.78}
+.porch-farewell {pointer-events:none;animation:porch-goodbye .55s .3s ease-out forwards}
+@keyframes porch-goodbye {to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.porch-farewell{animation:none;opacity:0}}
+.courier-sprite {position:relative;display:block;width:38px}
+.courier-sprite[data-chosen=true]::before {content:"";position:absolute;left:2px;top:28px;width:34px;height:14px;border-radius:50%;border:1.4px solid #ffffca;background:#ffdc6e82;box-shadow:0 0 9px #ffe67e}
+[data-opening] .starter-room {inset:auto auto 9px 50%;transform:translateX(-50%);width:min(520px,calc(100% - 18px));max-height:64%;border-radius:20px;padding:16px;background:#fbf8eeee;box-shadow:0 10px 40px #192e2d2b;border:1px solid #fff9eb}
+[data-opening] .starter-art {max-height:clamp(58px,12vh,111px)}
+[data-opening] .starter-folio header {margin:0 0 10px}
+[data-opening] .starter-folio h2 {font-size:26px}
+[data-opening] .starter-decision {gap:9px;margin-top:12px;padding-top:10px}
+[data-opening] .starter-buttons {width:100%;flex-wrap:nowrap}
+[data-opening] .starter-buttons button {border-radius:13px;min-height:45px}
+[data-opening] .starter-pick {flex:1}
+[data-opening] .route-dialog {border-radius:19px}
+[data-opening] .route-dialog .dialog-note {color:var(--vale-muted);font-size:14px}
+[data-wide-intro=true] .starter-room,[data-wide-intro=true] .route-dialog {
+  inset:auto 9px 9px auto;max-height:calc(100% - 18px);width:48%;transform:none
+}
+[data-wide-intro=true] .summit-postcard {left:25%;width:min(46%,354px);top:9px;padding:8px 15px}
+[data-wide-intro=true] .summit-postcard p {font-size:16px;line-height:1.08;margin-top:2px}
+[data-wide-intro=true] .postmark-art {transform:scale(.74);transform-origin:top right}
+[data-wide-intro=true] .starter-room {padding:10px 13px}
+[data-wide-intro=true] .starter-folio header small {display:none}
+[data-wide-intro=true] .starter-folio h2 {font-size:21px}
+[data-wide-intro=true] .starter-art {max-height:48px}
+[data-wide-intro=true] .starter-lineup button {padding:3px 4px 6px}
+[data-wide-intro=true] .starter-decision {padding-top:5px;margin-top:5px;gap:4px}
+@media(max-height:650px) {
+  [data-opening]:not([data-wide-intro]) .starter-room {padding:10px 12px;max-height:61%}
+  [data-opening] .starter-art {max-height:55px}
+  [data-opening] .starter-folio header small {display:none}
+  [data-opening] .starter-folio h2 {font-size:22px}
+  [data-opening] .starter-decision {margin-top:8px;padding-top:7px}
+  [data-opening] .starter-buttons {gap:4px}
+  .summit-postcard p {font-size:17px}
+  .summit-postcard {padding:9px 13px 12px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .summit-postcard {animation:letter-arrive .65s cubic-bezier(.2,.8,.25,1) both}
+  .courier-sprite {animation:meet-courier .5s ease-out both}
+  [data-opening] .starter-folio {animation:meet-courier .24s ease-out both}
+}
+@keyframes letter-arrive {from{opacity:0;transform:translate(-50%,-18px) rotate(-6deg)}}
+@keyframes meet-courier {from{opacity:0;transform:translateY(5px)}}
+
+[data-room=MART] .focus-viewport[data-iso-sky=inside]::before,
+.route-layer[data-room=MART][data-iso-sky=inside]::before,
+[data-room=REST] .focus-viewport[data-iso-sky=inside]::before,
+.route-layer[data-room=REST][data-iso-sky=inside]::before,
+[data-room=HOME] .focus-viewport[data-iso-sky=inside]::before,
+.route-layer[data-room=HOME][data-iso-sky=inside]::before {
+  background:radial-gradient(ellipse at center,#e8ddb86b,#223f3bcc 78%),var(--vale-cover) center/cover;
+  filter:blur(12px);inset:-24px
+}
+[data-room=HOME] .focus-viewport[data-iso-sky=inside]::before,
+.route-layer[data-room=HOME][data-iso-sky=inside]::before {
+  background:radial-gradient(ellipse at center,#f9d59280,#473024bb 78%),var(--vale-cover) center/cover
+}
+
+/* Keep the centre of the scene unobstructed. The bearing lives under the
+   rider, independent of the thumb and aligned with the projected street. */
+.rider-heading {position:absolute;left:50%;width:0;height:0;pointer-events:none;visibility:hidden;
+  transform:rotate(var(--heading));color:#fffad7}
+.rider-heading[data-heading] {visibility:visible}
+.rider-heading svg {position:absolute;left:14px;top:-9px;max-width:none;filter:drop-shadow(0 1px 2px #24413880)}
+.rider-heading[data-blocked=true]{color:#ffac79}
+/* Chevrons mark streets and axes, small ticks mark the angles between them. Keep the touch target
+   off the Android back gesture and clear of the action buttons. */
+.trail-controls .field-joystick {
+  width:clamp(94px,26vw,110px);height:clamp(94px,26vw,110px);
+  background:radial-gradient(circle at 33% 12%,#ffffffe0,transparent 56%),linear-gradient(155deg,#e7f7ecb5,#88bfada6);
+}
+.trail-controls .stick-compass {inset:6px;border-color:#fff8}
+.trail-controls .stick-compass::before,.trail-controls .stick-compass::after {display:none}
+.trail-controls .stick-compass i {position:absolute;inset:0}
+.trail-controls .stick-compass i::after {
+  content:"";position:absolute;right:3px;top:calc(50% - 3px);width:6px;height:6px;
+  border:solid #174f45bd;border-width:1.8px 1.8px 0 0;transform:rotate(45deg);
+  border-radius:1px;filter:drop-shadow(0 1px 1px #fff9)
+}
+.trail-controls .stick-compass i.minor::after {
+  top:calc(50% - .75px);right:1px;width:4px;height:1.5px;border:0;
+  background:#174f45a8;transform:none;filter:none
+}
+.trail-controls .stick-thumb {width:46%;height:46%}
+.trail-controls .stick-bearing {inset:5px}
+.trail-controls .field-joystick[data-steering] .stick-compass {opacity:.53}
+.iso-landmark-label {transition:translate .16s ease-out}
+@media(max-height:480px) and (orientation:landscape) {
+  .trail-controls .field-joystick {width:80px;height:80px}
+}
+.trail-controls .field-joystick::before {content:"";position:absolute;inset:-45px -22px -10px -24px;touch-action:none}
+.trail-controls .field-joystick[data-active] {z-index:2}
+.field-joystick .stick-bearing {background:none}
+.stick-bearing::after {content:"";position:absolute;right:1px;top:calc(50% - 6px);width:12px;height:12px;
+  border-top:3px solid #1b594b;border-right:3px solid #1b594b;transform:rotate(45deg);
+  filter:drop-shadow(0 1px 1px #fff);border-radius:2px}
+.map-title small {display:block;text-align:center;font:600 12px/1.4 Figtree,system-ui;color:#e6f1dd}
+.map-title {text-align:center}
+.atlas-door {position:absolute;transform:translate(-50%,-50%);background:none;
+  border-radius:8px;border:1.5px solid #fff8daae;box-shadow:0 1px 3px #23362544}
+.atlas-door:focus-visible,.atlas-door:active {background:#ffed9752;border-color:#fff7c5}
+@media(max-height:480px){.map-title small{display:none}}
+
+/* Keep the map and arena registered while the controls slide above the ground.
+   The viewport still measures just the playable area for aim, taps and dodges. */
+/* Keep both layers composited while the camera starts moving. Rebuilding
+   them at the end of the fade briefly removed props in Samsung WebView. */
+.focus-field .battle-scene {--ease-field:cubic-bezier(.22,.68,.24,1);background:#243e35;will-change:opacity}
+.focus-field .battle-scene[data-ready=false] {opacity:0;pointer-events:none}
+.focus-field .focus-viewport {isolation:isolate;will-change:transform}
+.focus-field :is(.battle-commands,.field-battle-tools) {position:relative;z-index:1}
+.story-trail.focusing :is(.trail-resources,.trail-controls) {opacity:0;visibility:hidden}
+.turn-window {overflow:hidden;min-width:0}
+.turn-line {display:flex;gap:4px;align-items:center}
+.battle-scene [data-partner-body] {transform-origin:50% 95%}
+.battle-commands.finished {position:relative;overflow-x:hidden}
+.finished .battle-choices {position:absolute;inset:76px 12px auto;pointer-events:none;visibility:hidden}
+.battle-scene[data-phase=over] .turn-strip {opacity:0}
+.battle-scene[data-phase=over] .battle-commands {scroll-behavior:auto}
+.focus-field.leaving .battle-scene {opacity:0;transition:opacity var(--return-time) ease-in}
+@media(prefers-reduced-motion:no-preference){
+  .story-trail :is(.trail-resources,.trail-controls) {transition:opacity .28s .48s,translate .32s .48s}
+  .story-trail.focusing :is(.trail-resources,.trail-controls) {transition:opacity .23s,translate .3s,visibility 0s .3s}
+  .story-trail.focusing .trail-resources {translate:0 -9px}
+  .story-trail.focusing .trail-controls {translate:0 18px}
+  .focus-field .battle-scene[data-phase=intro] .focus-viewport,
+  .focus-field.leaving .focus-viewport {overflow:visible}
+  /* Keep the horizon fixed when the camera crosses the edge of the map. */
+  .focus-field .focus-viewport::before {bottom:calc(-5px - var(--deck-travel,55vh))}
+  .focus-field:not(.leaving) .battle-scene[data-ready=true] {animation:field-enter .52s ease-in-out backwards}
+  .focus-field:not(.leaving) [data-ready=true] > .battle-commands,
+  .focus-field:not(.leaving) [data-ready=true] > .field-battle-tools {
+    animation:field-deck .57s .55s var(--ease-field) backwards;
+  }
+  .focus-field:not(.leaving) [data-ready=true] .focus-vitals > * {animation:field-score .44s .73s var(--ease-field) backwards}
+  .focus-field:not(.leaving) [data-ready=true] .focus-vitals > :last-child {animation-delay:.82s}
+  .focus-field:not(.leaving) [data-ready=true] .turn-strip {animation:field-rise .42s .92s var(--ease-field) backwards}
+  .focus-field:not(.leaving) [data-ready=true] [data-opponent] {animation:field-emerge .46s .38s var(--ease-field) backwards}
+  .focus-field .field-announcement {animation:field-call 1.3s ease both}
+  /* Recall the opponent before a withdrawing trainer walks back through its mark. */
+  .focus-field:not(.leaving) .battle-scene[data-outcome=fled] [data-opponent] {
+    animation:field-recall .46s .12s ease-in forwards;
+  }
+  .focus-field.leaving .battle-scene {transition:opacity calc(var(--return-time)*.44) calc(var(--return-time)*.56) ease-in-out}
+  .focus-field.leaving [data-route=true] [data-iso-world] {animation:field-home var(--return-time) cubic-bezier(.38,0,.28,1) forwards}
+  .focus-field.leaving [data-route=false] .focus-viewport {animation:field-wide var(--return-time) ease-in-out forwards}
+  .focus-field.leaving :is(.battle-commands,.field-battle-tools) {animation:field-depart .48s ease-in forwards}
+  .focus-field.leaving :is(.focus-vitals,[data-opponent],.turn-strip,.field-announcement) {opacity:0!important;transition:opacity .3s!important}
+  .focus-field.leaving [data-route=false] [data-partner-body] {animation:field-recall .48s .08s ease-in forwards}
+  .camp-arrival .battle-scene > :is(.battle-commands,.field-battle-tools,.meadow-dock) {animation:field-rise .32s ease-out}
+  .battle-scene .turn-strip {transition:opacity .28s}
+  .turn-line {animation:field-rotate .36s cubic-bezier(.26,.68,.26,1) backwards}
+  .turn-line .current {animation:field-current .4s ease-out}
+  .battle-scene .command-heading strong,.command-log > div {animation:field-rise .22s ease-out}
+  .vale-shell .battle-commands .move-grid button,.battle-scene .field-battle-tools button {
+    transition:opacity .18s,background-color .2s,color .2s,box-shadow .2s,transform .14s;
+  }
+  .battle-commands .move-grid button[data-playing] {animation:field-commit .32s ease-out}
+  .finished .battle-choices {animation:field-retire .2s ease-in both}
+  .battle-recap {animation:field-rise .34s .18s ease-out backwards}
+  .battle-recap dd {animation:field-rise .34s .22s ease-out backwards}
+  .battle-recap div:nth-child(2) dd {animation-delay:.28s}
+  .battle-recap div:nth-child(3) dd {animation-delay:.34s}
+  .battle-return,.battle-exit,.battle-scene .anim-fade > div {animation:field-rise .26s ease-out}
+  .battle-scene .lf-faint {animation:field-rest .84s ease-in-out forwards}
+}
+@keyframes field-enter {0%,30%{opacity:0} 100%{opacity:1}}
+@keyframes field-home {to{transform:var(--route-camera)}}
+@keyframes field-wide {to{scale:.96}}
+@keyframes field-deck {from{translate:0 var(--deck-travel,55vh)} to{translate:0}}
+@keyframes field-depart {to{translate:0 var(--deck-travel,55vh)}}
+@keyframes field-score {from{opacity:0;translate:0 -14px}}
+@keyframes field-rise {from{opacity:0;translate:0 8px}}
+@keyframes field-emerge {from{opacity:0;translate:0 7px}}
+@keyframes field-call {0%,100%{opacity:0;translate:0 5px} 22%,77%{opacity:1;translate:0}}
+@keyframes field-rotate {from{translate:27px 0;opacity:.5}}
+@keyframes field-current {from{background:transparent;scale:.87}}
+@keyframes field-commit {35%{scale:.965}}
+@keyframes field-retire {from{visibility:visible;opacity:1} to{visibility:hidden;opacity:0;translate:0 6px}}
+@keyframes field-recall {to{opacity:0;scale:.75;translate:0 -4px}}
+@keyframes field-rest {32%{translate:0 2px;scale:1.04 .9} 65%{opacity:1;scale:.96} to{opacity:0;scale:.7;translate:0 4px}}
+
+/* A warm return from Companidex reuses the page. Ease the route back in
+   without replaying the postcard, moving controls or animating each battle. */
+@media (prefers-reduced-motion:no-preference) {
+  #root .world-enter {animation:world-return .26s ease-out}
+  @keyframes world-return {from{opacity:0} to{opacity:1}}
+}

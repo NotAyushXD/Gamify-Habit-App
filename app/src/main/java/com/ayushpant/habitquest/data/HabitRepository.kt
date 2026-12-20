@@ -81,7 +81,31 @@ data class HabitToday(
     val suggested: Session? = null,
 ) {
     val isDone get() = done.isNotEmpty()
+    val plannedToday get() = scheduledToday || promise != null
     val points get() = done.sumOf { it.points }
+}
+
+/** A future promise replaces that day's usual time, even if it's a rest day. */
+data class NextHabit(val habit: Habit, val date: LocalDate, val time: LocalTime, val promised: Boolean)
+
+fun nextHabit(
+    day: LocalDate, habits: List<HabitToday>, promises: List<Promise>, zone: ZoneId,
+): NextHabit? {
+    val open = promises.filter { it.status == PromiseStatus.OPEN && it.dueDay > day }
+        .associateBy { it.habitId to it.dueDay }
+    for (offset in 1L..7L) {
+        val date = day.plusDays(offset)
+        val first = habits.mapNotNull { row ->
+            val h = row.habit
+            if (!h.active || h.createdDate > date) return@mapNotNull null
+            val promise = open[h.id to date]
+            if (promise == null && !isScheduledOn(h.daysMask, date)) return@mapNotNull null
+            val time = promise?.let { Instant.ofEpochMilli(it.dueAt).atZone(zone).toLocalTime() } ?: h.windowStart
+            NextHabit(h, date, time, promise != null)
+        }.minWithOrNull(compareBy({ it.time }, { !it.promised }, { it.habit.id }))
+        if (first != null) return first
+    }
+    return null
 }
 
 /** One task as the Today screen shows it. */
@@ -132,6 +156,7 @@ data class TodayData(
     /** Coins the user has now: earned with points, spent on rewards (Step 5). */
     val coins: Int = 0,
     val rewards: RewardsView = RewardsView(),
+    val next: NextHabit? = null,
 ) {
     val level: Level get() = levelFor(lifetimePoints)
 
@@ -253,9 +278,12 @@ class HabitRepository(
     }.combine(db.skips().observeBetween(day, day)) { data, skips ->
         val byHabit = skips.associateBy { it.habitId }
         data.copy(habits = data.habits.map { it.copy(skip = byHabit[it.habit.id]) })
-    }.combine(db.promises().observeDueOn(day)) { data, promises ->
-        val byHabit = promises.filter { it.status != PromiseStatus.BROKEN }.associateBy { it.habitId }
-        data.copy(habits = data.habits.map { it.copy(promise = byHabit[it.habit.id]) })
+    }.combine(db.promises().observeDueBetween(day, day.plusDays(7))) { data, promises ->
+        val byHabit = promises.filter { it.dueDay == day && it.status != PromiseStatus.BROKEN }.associateBy { it.habitId }
+        data.copy(
+            habits = data.habits.map { it.copy(promise = byHabit[it.habit.id]) },
+            next = nextHabit(day, data.habits, promises, clock.zone),
+        )
     }.combine(
         combine(db.sessions().observeTotalPoints(), db.dayBonus().observeTotalPoints(), db.tasks().observeTotalPoints()) { a, b, c -> a + b + c }
     ) { data, total -> data.copy(lifetimePoints = total) }

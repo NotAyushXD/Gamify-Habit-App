@@ -155,7 +155,9 @@ const FieldActors = (() => {
       }
       const container = track.current;
       const position = () => new DOMMatrixReadOnly(getComputedStyle(container).transform);
-      const start = position();
+      // A player arriving on a new map already has an exact transform.
+      // Only read the interpolated CSS position during a real stride.
+      const start = !duration || scene !== sprite.scene ? {e:tileX,f:tileY} : position();
       if (sprite.x == null) { sprite.x = start.e; sprite.y = start.f; }
       const arrived = xy => Math.hypot(xy.e - tileX, xy.f - tileY) < .15;
       if (scene !== sprite.scene || !duration || arrived(start)) {
@@ -170,12 +172,19 @@ const FieldActors = (() => {
       // Sample the tile's interpolated world transform, independently of the scrolling camera.
       let request;
       const deadline = performance.now() + duration + 100;
+      let nextPivot=0;
       const tick = now => {
         const xy = position(), dx = xy.e-sprite.x, dy = xy.f-sprite.y, distance = Math.hypot(dx,dy);
-        if (id==="rider" && distance>.05) {
-          const heading=Math.round(Math.atan2(-dx,dy)*4/Math.PI);
+        // Both rigs face actual ground travel, including diagonal steps.
+        // Pivot through adjacent poses instead of snapping 180 degrees.
+        if (sprite.model && distance>.05 && now>=nextPivot) {
+          const target=Math.round(Math.atan2(-dx,dy)*4/Math.PI);
+          const old=sprite.heading ?? -2*Math.max(0,directions.indexOf(sprite.routeFacing||facing));
+          const turn=((target-old+12)%8)-4;
+          const heading=(old+Math.sign(turn)+8)%8;
           if(sprite.heading!==heading)sprite.frame=-1;
           sprite.heading=heading;sprite.routeFacing=facing;
+          nextPivot=now+(running ? 24 : 34);
         }
         sprite.x = xy.e;
         sprite.y = xy.f;
