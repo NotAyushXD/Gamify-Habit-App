@@ -372,7 +372,6 @@ button.sideline-bubble {pointer-events:auto;min-height:30px;cursor:pointer}
 <script src="vendor/react-dom.production.min.js"></script>
 <script>window.react = window.React; /* lucide-react's UMD build looks for a lowercase `react` global */</script>
 <script src="vendor/lucide-react.min.js"></script>
-<script src="vendor/babel.min.js"></script>
 
 <link rel="stylesheet" href="art/journey-ui.css">
 <script src="art/vale-scenery.js"></script>
@@ -383,7 +382,7 @@ button.sideline-bubble {pointer-events:auto;min-height:30px;cursor:pointer}
 <script src="art/vale-people.js"></script>
 <script src="art/wild-moves.js"></script>
 <script src="art/vale-audio.js"></script>
-<script type="text/babel" data-presets="react">
+<script type="text/x-habit-quest" id="game-source">
 /* =============================================================================================
  * Habit Quest — web simulator of the Kotlin / Jetpack Compose app (com.ayushpant.habitquest).
  *  • UI: Compose screens → React + Tailwind, Material 3 scheme from ui/Theme.kt, Material icons → lucide.
@@ -3954,6 +3953,29 @@ const MapArt = React.memo(function MapArt({ map, gateOpen, badges, night, artId,
 });
 
 /* Inside a building: walls with wainscoting, floors by building type (planks, tiles, gym mats) and furniture you can talk to. */
+// Screen space the header and HUD (top) and the joystick and buttons (bottom) cover.
+const ROOM_INSET = { top: 118, bottom: 124, side: 10 };
+// Camera for a room. It zooms out (down to 0.7) until the whole room fits between the top bar and the
+// controls, then centres it. A room that still doesn't fit follows the player but stops at its walls.
+function fitRoom(w, h, foot, preferred, size) {
+  const wall = 1.6 * WCFG.tile; // the back walls rise above the floor
+  const corners = [[0, 0, wall], [w, 0, wall], [0, h, wall], [0, h, 0], [w, h, 0], [w, 0, 0]].map(([x, y, z]) => ValeIso.project(x, y, z));
+  const f = ValeIso.project(foot.x, foot.y);
+  const xs = corners.map((p) => p.x), ys = corners.map((p) => p.y);
+  const spanX = Math.max(...xs) - Math.min(...xs), spanY = Math.max(...ys) - Math.min(...ys);
+  const fit = Math.min((size.w - 2 * ROOM_INSET.side) / spanX, (size.h - ROOM_INSET.top - ROOM_INSET.bottom) / spanY);
+  const zoom = Math.max(.7, Math.min(preferred, fit));
+  const axis = (lo, hi, focus, view, before, after, follow) => {
+    const min = (lo - focus) * zoom + view / 2, max = (hi - focus) * zoom + view / 2; // room edges with no offset
+    if (max - min <= view - before - after) return (before + view - after) / 2 - (min + max) / 2;
+    return Math.min(before - min, Math.max(view - after - max, follow));
+  };
+  return {
+    zoom,
+    dx: axis(Math.min(...xs), Math.max(...xs), f.x, size.w, ROOM_INSET.side, ROOM_INSET.side, 0),
+    dy: axis(Math.min(...ys), Math.max(...ys), f.y, size.h, ROOM_INSET.top, ROOM_INSET.bottom, size.h * .09),
+  };
+}
 const ROOM = {
   REST: { floor: ["#EBD5AE", "#E3CA9F"], plank: true, wall: "#efe5db", trim: "#a57971", rug: "#b68574" },
   MART: { floor: ["#dfd9c7", "#dad4c2"], plank: false, wall: "#ede7d9", trim: "#627e78", rug: "#738e85" },
@@ -4754,8 +4776,8 @@ function WorldScreen({ db, D, act, nav, now }) {
   const mapW = m.rows[0].length * T, mapH = m.rows.length * T;
   const routeZoom=indoor ? Math.min(1.65,Math.max(.83,size.w/380)) : Math.min(1.95,Math.max(1.28,size.w/520));
   const routeFoot={x:(pos.x+.5)*T,y:(pos.y+.9375)*T};
-  const cameraShift=size.h*.09;
-  const routeMatrix=ValeIso.camera(routeFoot.x,routeFoot.y,routeZoom,size.w,size.h,0,cameraShift);
+  const view=indoor ? fitRoom(mapW,mapH,routeFoot,routeZoom,size) : {zoom:routeZoom,dx:0,dy:size.h*.09};
+  const routeMatrix=ValeIso.camera(routeFoot.x,routeFoot.y,view.zoom,size.w,size.h,view.dx,view.dy);
   const hr = now.min / 60, night = !indoor && (hr >= 20 || hr < 5.5);
   const tint = indoor ? "transparent" : night ? "rgba(64,101,168,.12)" : hr >= 17.5 ? "rgba(255,166,83,.075)" : hr < 7 ? "rgba(255,213,143,.07)" : "transparent";
   const dur = strideMs / 1000;
@@ -4785,7 +4807,7 @@ function WorldScreen({ db, D, act, nav, now }) {
         <SoundControls/>
         <button type="button" disabled={!!encounter || !!msg || !!starter || flash || !!fade} onClick={() => ui.current.pressStart()} aria-label="Journey menu"><I.Menu size={18} /> Menu</button>
       </header>
-      <div className="story-stage" style={{"--grass-x":size.w/2+"px","--grass-y":(size.h/2+cameraShift)+"px"}}>
+      <div className="story-stage" style={{"--grass-x":(size.w/2+view.dx)+"px","--grass-y":(size.h/2+view.dy)+"px"}}>
         <div className={cx("story-trail", encounter && !closing && "focusing")} inert={encounter ? "" : undefined} aria-hidden={encounter ? true : undefined}>
           <div ref={vp} style={msg || starter ? {touchAction:"pan-y"} : undefined} className="journey-map relative flex-1 min-h-0 overflow-hidden touch-none" data-iso-sky={indoor?"inside":night?"night":"day"} onClick={onMapClick}>
             <ValeIso.Context.Provider value={true}><div className="trail-scenery absolute inset-0"><RouteScenery.World key={m.id} map={m} worldRef={mapEl} width={mapW} height={mapH} view={size} matrix={routeMatrix} glide={glide} gateOpen={gateOpen} night={night}>
@@ -8596,4 +8618,28 @@ function startCampaign() {
   }
 }
 startCampaign();
+</script>
+<script>
+/* Starts the game. Compiling the JSX above takes several seconds on a phone, so the result is kept
+   in local storage and reused until the source changes. Babel only loads when there is no match. */
+(function () {
+  var source = document.getElementById("game-source").textContent;
+  var KEY = "habit-quest:compiled";
+  var h = 2166136261;
+  for (var i = 0; i < source.length; i++) { h ^= source.charCodeAt(i); h = Math.imul(h, 16777619); }
+  var id = "babel-7.23.5:" + (h >>> 0).toString(36) + ":" + source.length;
+  function run(code) { var el = document.createElement("script"); el.textContent = code; document.body.appendChild(el); }
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (cached && cached.id === id && typeof cached.code === "string") { run(cached.code); return; }
+  var babel = document.createElement("script");
+  babel.src = "vendor/babel.min.js";
+  babel.onload = function () {
+    var code = Babel.transform(source, { presets: ["react"], compact: false }).code;
+    try { localStorage.setItem(KEY, JSON.stringify({ id: id, code: code })); } catch (e) { /* storage full or blocked: compile again next time */ }
+    run(code);
+  };
+  babel.onerror = function () { document.getElementById("root").textContent = "The game could not start. Close it and open it again."; };
+  document.body.appendChild(babel);
+})();
 </script>
