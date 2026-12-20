@@ -71,6 +71,12 @@ Use the same command with `prototype/tests/interactions.cjs` to check purchases,
 
 Run `BROWSER_CHANNEL=chrome node prototype/tests/map-transitions.cjs` to enter and leave each building and cross each regional border both ways. It checks the rider, the outgoing scene, the saved arrival tile and the first available input frame. Both Poké Marts are tested twice, once on an immediate tap and once after preloading. The second visit verifies that the shop reuses the clerk, rider and companion canvases. This test also accepts the Android assets path.
 
+Run `BROWSER_CHANNEL=chrome node prototype/tests/field-polish.cjs` to check Nana Rue’s position at three phone widths, partner health, clinic routing, chapter progress and battle controls. It accepts the same Android assets path. Set `CAMP_SHOTS` to an existing folder to capture the views.
+
+## Offline World styles
+
+World loads prebuilt utility styles so the first dialogue or battle can open without compiling new CSS. After changing utility classes in `habit-quest.html` or `art/*.js`, run `node tools/build-world-styles.cjs` from the repository root. Use `node tools/build-world-styles.cjs --check` to verify the committed stylesheet. Both commands use the bundled compiler offline.
+
 ## Android persistence
 
 World opens the native Journal for daily happiness scores and notes. Android stores the campaign and tracker together in Room. Use **Settings → Progress backup** to save or restore them together. The standalone browser edition keeps its own local save.

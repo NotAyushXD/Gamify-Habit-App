@@ -3,6 +3,26 @@
 const RouteScenery = (() => {
   const {createElement:h, useRef, useState, useLayoutEffect} = React;
   const atlasUrl = (kind, open) => 'art/willowby/'+kind+(open?'-open':'')+'.webp';
+  function whenIdle(work) {
+    if(window.requestIdleCallback){
+      const id=requestIdleCallback(work,{timeout:700});
+      return ()=>cancelIdleCallback(id);
+    }
+    const timer=setTimeout(work,80);
+    return ()=>clearTimeout(timer);
+  }
+  // Keep a single prepared floor per route. The battle borrows it only after
+  // the correct gate and time-of-day image has decoded. Early entries can
+  // still use the ordinary image/load fallback.
+  function paintFloor(canvas,image) {
+    if(!image.naturalWidth)return false;
+    canvas.width=image.naturalWidth;
+    canvas.height=image.naturalHeight;
+    const ctx=canvas.getContext("2d",{alpha:false});
+    if(!ctx || ctx.isContextLost?.())return false;
+    ctx.drawImage(image,0,0);
+    return true;
+  }
   function readProps(root) {
     return Array.from(root.querySelectorAll('[data-mesh]'), el => {
       const foot = ValeIso.project(+el.dataset.footX, +el.dataset.footY);
@@ -11,9 +31,8 @@ const RouteScenery = (() => {
         depth:+el.style.zIndex, labelNode:el.querySelector('.iso-landmark-label'),label:el.querySelector('.iso-landmark-label')?.textContent};
     }).sort((a,b)=>a.depth-b.depth);
   }
-  function paintLabel(ctx, text, x, y, zoom) {
-    ctx.font='600 '+(8*zoom)+'px system-ui,sans-serif';
-    const width=ctx.measureText(text).width+10*zoom, height=13.6*zoom;
+  function paintLabel(ctx, text, x, y, zoom, width) {
+    const height=13.6*zoom;
     ctx.fillStyle='#32483fe8';ctx.beginPath();
     if(ctx.roundRect)ctx.roundRect(x-width/2,y-height,width,height,3*zoom);
     else ctx.rect(x-width/2,y-height,width,height);
@@ -73,7 +92,7 @@ const RouteScenery = (() => {
     return leaving ? [layer(last.current,"leaving"),layer(children,"live")]
       : [layer(children,"live"),layer(standby,"waiting")];
   }
-  function World({map, sight=[], worldRef, width,height, view, matrix, glide, gateOpen, night, children, mode, onReady}) {
+  function World({map, battleFloor, sight=[], worldRef, width,height, view, matrix, glide, gateOpen, night, children, mode, onReady}) {
     const planes=useRef([]), animation=useRef(0);
     const [scene,setScene]=useState(null);
     const enabled=map.id==='willowby';
@@ -108,6 +127,14 @@ const RouteScenery = (() => {
         .finally(()=>clearTimeout(timer));
       return ()=>{cancelled=true;clearTimeout(timer)};
     },[enabled,floor,map,dressing]);
+    React.useEffect(()=>{
+      if(!active || !battleFloor)return;
+      const cancel=whenIdle(()=>{
+        const canvas=document.createElement("canvas");
+        if(paintFloor(canvas,scene.groundImage))battleFloor.current={floor,canvas};
+      });
+      return ()=>{cancel();battleFloor.current=null};
+    },[battleFloor,active,scene,floor]);
     // Pre-bake the idle poses off the crossing frame. Reuse the same
     // bounded pose cache as walking and battles. Never warm a whole town at once.
     React.useEffect(()=>{
@@ -203,10 +230,18 @@ const RouteScenery = (() => {
           // Set the trail name beside its post, clear of the lantern below it.
           // Avoid the entire pair, not just the first actor to reach the label.
           const post=p.el.dataset.mesh==="sign";
-          const half=(p.label.length*2.8+6)*zoom;
-          const shift=post?-(half+12*zoom):0;
-          const cx=cm.e+p.foot.x*zoom+shift;
-          const anchor=post?y+ph*.65:y-6*zoom;
+          ctx.font='600 '+(8*zoom)+'px system-ui,sans-serif';
+          const half=ctx.measureText(p.label).width/2+5*zoom;
+          const origin=cm.e+p.foot.x*zoom;
+          const raw=post ? origin-half-12*zoom : origin;
+          if(raw+half<0 || raw-half>w)continue;
+          const cx=Math.max(half+6,Math.min(w-half-6,raw));
+          const shift=Math.round(cx-origin);
+          // The supply row takes up the first 52px of the viewport. Keep
+          // labels just below it while their roof is still in view.
+          const natural=post?y+ph*.65:y-6*zoom;
+          if(natural<0)continue;
+          const anchor=Math.max(natural,56+13.6*zoom);
           let above=anchor,below=anchor;
           for(const a of actors){
             const distance=Math.abs(cx-a.x)-half-a.half;
@@ -218,11 +253,12 @@ const RouteScenery = (() => {
           const bottom=post?below:above;
           const scale=p.scale||1;
           const offset=Math.round((bottom-y+6*zoom)/(zoom*scale));
-          if(p.offset!==offset){
+          if(p.offset!==offset || p.shift!==shift){
+            p.shift=shift;
             p.offset=offset;
             p.labelNode.style.translate=(offset||shift)?(shift/(zoom*scale)+"px "+offset+"px"):"";
           }
-          paintLabel(ctx,p.label,cx,bottom,zoom);
+          paintLabel(ctx,p.label,cx,bottom,zoom,half*2);
         }
       }
       layers.forEach((ctx,i)=>{
@@ -253,5 +289,5 @@ const RouteScenery = (() => {
       active && live.map(({child,depth})=>h('div',{key:child.key,className:'absolute left-0 top-0',
         style:{...style,zIndex:2*depth,pointerEvents:'none'}},child)));
   }
-  return {World,Layers,atlasUrl};
+  return {World,Layers,atlasUrl,whenIdle,paintFloor};
 })();

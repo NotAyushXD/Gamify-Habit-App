@@ -58,7 +58,7 @@ withAndroidWorld(async ({context,origin,p,errors,shot,button,scene,stick})=>{
         slide:alongFacade(m,{x:13,y:24},"south"),pond:alongFacade(m,{x:5,y:12},"south")};
     });
     assert.equal(routes.doors.length,17);assert.equal(routes.closed,false);
-    assert.equal(routes.slide,"down");assert.equal(routes.pond,"south");
+    assert.equal(routes.slide,"down");assert.equal(routes.pond,"right");
     console.log("All 17 doorways reachable without grass, blocked gate and wall guidance passed");
 
     await visit("cindle",9,22);

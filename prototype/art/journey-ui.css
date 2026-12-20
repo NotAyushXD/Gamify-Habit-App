@@ -783,3 +783,13 @@
   #root .world-enter {animation:world-return .26s ease-out}
   @keyframes world-return {from{opacity:0} to{opacity:1}}
 }
+
+/* Keep the health readout, clinic shortcut and supplies reachable on narrow screens. */
+.trail-resources .trail-rest {min-height:44px;gap:3px;padding:0 10px}
+.trail-resources:has(.trail-rest) .trail-energy-wrap {display:none}
+@media (max-width:380px) {
+  .trail-resources:has(.trail-rest) {gap:3px}
+  .trail-resources:has(.trail-rest) .trail-rest {padding:0 7px}
+  .trail-resources:has(.trail-rest) .trail-rest svg {display:none}
+}
+.command-options .command-leave:only-child {margin-left:auto}

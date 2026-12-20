@@ -820,8 +820,8 @@ const ValeIso = (() => {
     sprite.modelFrame=key;drawActor(model,id,id==="rider"&&sprite.shoes?shodRider:null,facing,pose,index,model.height*.64);
   }
   const portraits=new Map();
-  function drawPortrait(canvas,L) {
-    const key=JSON.stringify(L),size=canvas.width;
+  function portraitFor(L) {
+    const key=JSON.stringify(L);
     let art=portraits.get(key);
     if(!art){
       // Use the same dressed model at eye level for the dialogue close-up.
@@ -835,8 +835,10 @@ const ValeIso = (() => {
       if(portraits.size>=96)portraits.delete(portraits.keys().next().value);
       portraits.set(key,art);
     }
-    const ctx=canvas.getContext('2d');
-    ctx.clearRect(0,0,size,size);ctx.drawImage(art,0,0,size,size);
+    return art;
+  }
+  function preparePortrait(look) {
+    portraitFor({...humanDefaults,...look});
   }
   function preparePerson(look,dir="down") {
     renderCharacter("human",{...humanDefaults,...look},dir,"idle",0);
@@ -845,7 +847,12 @@ const ValeIso = (() => {
     const ref=React.useRef(null);
     React.useLayoutEffect(()=>{
       const el=ref.current,L={...humanDefaults,...look};
-      if(portrait){drawPortrait(el,L);return;}
+      if(portrait){
+        const ctx=el.getContext('2d');
+        ctx.clearRect(0,0,el.width,el.height);
+        ctx.drawImage(portraitFor(L),0,0);
+        return;
+      }
       const pose=walking?'walk':coaching||'idle';
       const draw=i=>drawActor(el,'human',L,dir,pose,i,el.height*.64);
       draw(0);
@@ -860,7 +867,7 @@ const ValeIso = (() => {
   }
   const propLists=new WeakMap();
   const sightSamples=[-.68,0,.68].flatMap(dx=>[.10,.33,.57,.83,.97].map(dy=>[dx,dy]));
-  function clearSight(root,targets) {
+  function clearSight(root,targets,matrix,viewportWidth) {
     if(!root)return;
     let list=propLists.get(root);
     if(!list || list.map!==root.dataset.isoWorld || list.dressing!==root.dataset.dressing){
@@ -868,9 +875,12 @@ const ValeIso = (() => {
         const x=+el.dataset.footX,y=+el.dataset.footY,p=project(x,y);
         const [left,top,width,height]=el.dataset.meshBounds.split(',').map(Number);
         const label=el.querySelector(".iso-landmark-label");
-        return {el,img:el.firstElementChild,p,width,height,label,labelHalf:label?label.textContent.length*2.8+6:0,left:p.x+left,right:p.x+left+width,top:p.y+top,bottom:p.y+top+height};
+        return {el,img:el.firstElementChild,p,width,height,label,labelHalf:label ? label.offsetWidth/2 : 0,scale:width/parseFloat(el.firstElementChild.style.width),left:p.x+left,right:p.x+left+width,top:p.y+top,bottom:p.y+top+height};
       })};propLists.set(root,list);
     }
+    // Use the target camera once per stride, without polling DOM bounds.
+    const camera=matrix && new DOMMatrixReadOnly(matrix);
+    const zoom=camera && Math.hypot(camera.a,camera.c);
     const points=targets.map(e=>({...project(e.x,e.y),half:e.half||17,height:e.height||52}));
     for(const item of list.items) {
       // A low counter intentionally covers the shopkeeper’s shoes.
@@ -878,9 +888,15 @@ const ValeIso = (() => {
       // Other regions use individual DOM props. Only soften the patch
       // immediately over a body. A whole house must never blink out.
       const masks=[];
-      let lift=0;
+      let lift=0,shift=0;
+      const half=item.labelHalf*item.scale;
+      if(item.label && zoom && viewportWidth){
+        const center=camera.e+item.p.x*zoom, margin=half*zoom+6;
+        if(center+margin>0 && center-margin<viewportWidth)
+          shift=(Math.max(margin,Math.min(viewportWidth-margin,center))-center)/zoom;
+      }
       for(const p of points){
-        if(item.label && Math.abs(p.x-item.p.x)<item.labelHalf+p.half &&
+        if(item.label && Math.abs(p.x-item.p.x-shift)<half+p.half &&
             p.y>item.top-21 && p.y-p.height<item.top-5)
           lift=Math.max(lift,item.top-p.y+p.height);
         if(service || p.y>=item.p.y+1 || p.x+p.half<=item.left || p.x-p.half>=item.right ||
@@ -898,9 +914,9 @@ const ValeIso = (() => {
         item.img.style.maskComposite=masks.length>1?"intersect":"";
         item.mask=mask;
       }
-      if(item.label && item.lift!==lift){
-        item.label.style.translate=lift?"0 -"+lift+"px":"";
-        item.lift=lift;
+      if(item.label && (item.lift!==lift || item.shift!==shift)){
+        item.label.style.translate=(shift || lift) ? shift/item.scale+"px "+(-lift/item.scale)+"px" : "";
+        item.lift=lift;item.shift=shift;
       }
     }
   }
@@ -911,6 +927,6 @@ const ValeIso = (() => {
     if(f.kind==='stream')effect.f={...f.f,from:point(f.f.from),to:point(f.f.to)};
     return effect;
   }
-  return {Context,Person,preparePerson,riderLook:rider,Prop,targetAt,clearSight,projectEffect,camera,project,unproject,lift,ground,screen,depth,inverse,upright,paintSprite,
+  return {Context,Person,preparePerson,preparePortrait,riderLook:rider,Prop,targetAt,clearSight,projectEffect,camera,project,unproject,lift,ground,screen,depth,inverse,upright,paintSprite,
     setPalette:creatures=>creatures.forEach(c=>palette.set(c.id,[c.color,c.color2]))};
 })();

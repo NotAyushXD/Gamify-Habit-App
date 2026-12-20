@@ -275,7 +275,8 @@ async function run() {
     await checkpoint("willowby",5,12,"down",["c1","c2"]);
     await page.mouse.click(...await stickPoint(0,32));
     await page.waitForTimeout(650);
-    await nextTile(5,12); // The diagonal corner crosses the pond.
+    // The diagonal would cut the pond's corner, so the player slides one straight tile instead of stopping.
+    await nextTile(6,12);
     for (const [screenX,screenY,heading] of [[0,-1,"north"],[1,-.57,"up"],[1,0,"east"],[1,.57,"right"],[0,1,"south"],[-1,.57,"down"],[-1,0,"west"],[-1,-.57,"left"]]) {
       assert.equal(await page.evaluate(([x,y])=>stickHeading(x,y,null),[screenX,screenY]),heading);
     }
@@ -540,7 +541,7 @@ async function run() {
       await button("Journey menu").click();
       await page.getByRole("menuitem",{name:"Party",exact:true}).click();
       await page.getByRole("button",{name:/Sprigby/}).click();
-      await page.locator('.trail-resources [aria-label="Sprigby energy 100 of 100"]').waitFor();
+      await page.locator('.trail-resources').getByLabel(/^Sprigby health (\d+) of \1$/).waitFor();
     }
     await checkpoint("gym-c8",4,8,"left",crests.slice(0,7),{hp:18,fieldHealth:{sprigby:0}});
     await interact();
@@ -550,7 +551,15 @@ async function run() {
       const moves = [...document.querySelectorAll(".focus-field .move-grid button:enabled")];
       (moves.find(b=>b.textContent.includes("Guard Up")) || moves[0])?.click();
     }, 250));
-    try { await page.locator(".battle-return").click({timeout:90000}); await map("rest-summit").waitFor(); }
+    try {
+      const recap = page.locator(".battle-return");
+      await recap.waitFor({timeout:90000});
+      // Give the clinic time to render under the recap. It must stay inert until Continue.
+      await map("rest-summit").waitFor({state:"attached"});
+      assert.ok(await map("rest-summit").evaluate(el=>!!el.closest("[inert]")));
+      await recap.click();
+      await map("rest-summit").waitFor();
+    }
     finally { await page.evaluate(timer => clearInterval(timer),playTurns); }
     await dialog.waitFor();
     assert.match(await dialog.innerText(),/whole party/);
@@ -560,7 +569,7 @@ async function run() {
     await button("Journey menu").click();
     await page.getByRole("menuitem",{name:"Party",exact:true}).click();
     await page.getByRole("button",{name:/Sprigby/}).click();
-    await page.locator('.trail-resources [aria-label="Sprigby energy 100 of 100"]').waitFor();
+    await page.locator('.trail-resources').getByLabel(/^Sprigby health (\d+) of \1$/).waitFor();
     for (const [id,x,y,n,mesh,label] of [
       ["coast",2,12,3,"ferry","Inspect ferry"],["ridge",6,10,4,"forge","Inspect forge"],
       ["woods",4,10,5,"ranger-log","Read ranger log"],["frost",3,17,6,"cairn","Inspect cairn"]
@@ -573,7 +582,8 @@ async function run() {
     }
     await checkpoint("rest-frost",6,5,"right",crests.slice(0,6));
     await interact(); assert.match(await dialog.innerText(),/Rhea.*cocoa/);
-    await checkpoint("willowby",3,28,"up",crests,{seen:[...chapters,"end"]});
+    const rue = await page.evaluate(() => MAPS.willowby.npcs.find(n => n.id === "rue"));
+    await checkpoint("willowby",rue.x,rue.y+1,"up",crests,{seen:[...chapters,"end"]});
     await page.waitForFunction(()=>document.querySelector('[data-route-plane="0"]')?.width>1);
     await button("Map").click();
     const atlas = page.locator(".route-atlas img");
@@ -581,7 +591,7 @@ async function run() {
     assert.ok((await atlas.getAttribute("src")).endsWith("atlas-open.webp"));
     assert.equal(await page.locator(".route-atlas .atlas-crest").count(),3);
     await page.locator(".map-close").click();
-    await nextTile(3,28);
+    await nextTile(rue.x,rue.y+1);
     await interact(); assert.match(await dialog.innerText(),/seat of your own/);
     await checkpoint("ridge",10,4,"right",crests,{seen:[...chapters,"end"]});
     await interact(); assert.match(await dialog.innerText(),/taught me, Keeper/);

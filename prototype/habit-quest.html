@@ -398,16 +398,7 @@ button.sideline-bubble {pointer-events:auto;min-height:30px;cursor:pointer}
     </svg>
   </div>
 </div>
-<script src="vendor/tailwind.js"></script>
-<script>
-  tailwind.config = {
-    theme: { extend: {
-      colors: Object.fromEntries(["primary","onprimary","pc","onpc","secondary","sc","onsc","tertiary","tc","error","ec","bg","fg","sv","onsv","outline","olv","card","sc0","amber","coral","mind","body","soul","hero","paper","ink","marker","page","pagefg","pagemuted","panel","panelline","bezel"]
-        .map(n => [n, `rgb(var(--${({pagefg:"page-fg",pagemuted:"page-muted",panelline:"panel-line"})[n] || n}) / <alpha-value>)`])),
-      fontFamily: { sans: ["Figtree", "Roboto", "system-ui", "sans-serif"], mono: ["Roboto Mono", "ui-monospace", "monospace"], display: ["Space Grotesk", "Roboto", "sans-serif"], hand: ["Caveat", "Comic Sans MS", "cursive"] },
-    } },
-  };
-</script>
+
 
 <div id="root"></div>
 
@@ -428,6 +419,7 @@ button.sideline-bubble {pointer-events:auto;min-height:30px;cursor:pointer}
 </script>
 
 <link rel="stylesheet" href="art/journey-ui.css">
+<link rel="stylesheet" href="art/world-utilities.css">
 <script src="art/vale-scenery.js"></script>
 <script src="art/vale-chapters.js"></script>
 <script src="art/isometric.js"></script>
@@ -921,7 +913,7 @@ const REGION_LIST = [
       { id: "ana", kind: "TRAINER", name: "Gardener Ana", x: 12, y: 7, dir: "left", cid: "beetlebop", look: { shirt: "#7DB26A", hair: "#7A4B2A", skin: "#F0C29E", hat: "#E9CF8A", style: "ponytail", coat: "#5A7A3A" },
         hello: "The meadow grows slowly, like any good habit. Shall we?", win: "Lovely. Come back when the flowers open." },
       june(2, 12, 12, "left", 14, 100, "Okay, I missed two days. Big deal. Battle me so I can feel like a winner again?", "…Thanks. I needed to laugh. See you on the path tomorrow?"),
-      { id: "rue", kind: "HELPER", name: "Nana Rue", x: 3, y: 27, dir: "down", look: { shirt: "#B9A7E8", hair: "#E8E6E1", skin: "#E9BE98", style: "bun", face: "elder", glasses: true, coat: "#7A6AA8", pants: "#5A5568" } },
+      { id: "rue", kind: "HELPER", name: "Nana Rue", x: 7, y: 27, dir: "down", look: { shirt: "#B9A7E8", hair: "#E8E6E1", skin: "#E9BE98", style: "bun", face: "elder", glasses: true, coat: "#7A6AA8", pants: "#5A5568" } },
     ],
     signs: {
       "13,28": ["Willowby Town", "Paths are free to walk. Tall grass costs 1 👣 per step, and that's where wild creatures live."],
@@ -4211,17 +4203,25 @@ function stickStride(dir,remainder=0){
     offset:{x:0,y:0,[course.minor]:rest}, length:Math.hypot(1,course.slope),
     face:Math.abs(course.slope)>.5 ? STICK_DIAGONALS[course.diagonal].face : course.straight};
 }
-// Glide along the open side of a building. Never use this to cross water,
-// approach a person, take an exit, pass a gate or spend a grass step.
-function alongFacade(map,p,heading){
+// A diagonal needs three open tiles. At a wall or fence opening, follow
+// the longer clear side. A slide must never cost a step or trigger a contact.
+function alongFacade(map,p,heading,previous){
   const d=STICK_DIAGONALS[heading];
   if(!d || map.kind!=="out")return heading;
+  const clear=(x,y)=>[".","=","*",","].includes(tileIn(map,x,y)) && !nAt(map,x,y) && !bAt(map,x,y);
   const x=p.x+d.dx,y=p.y+d.dy;
-  const front=bAt(map,x,p.y), side=bAt(map,p.x,y);
-  if(Boolean(front)===Boolean(side))return heading;
-  const tx=front?p.x:x,ty=front?y:p.y;
-  if(![".","=","*"].includes(tileIn(map,tx,ty)) || nAt(map,tx,ty))return heading;
-  return front ? (d.dy>0?"down":"up") : (d.dx>0?"right":"left");
+  if(clear(x,p.y) && clear(p.x,y) && clear(x,y))return heading;
+  const h=d.dx>0?"right":"left",v=d.dy>0?"down":"up";
+  // Search only when blocked, and only along the two forward axes.
+  function score(x,y,dir,remaining){
+    const [dx,dy]=DIRS[dir];
+    x+=dx;y+=dy;
+    if(!clear(x,y) || tileIn(map,x,y)===",")return 0;
+    return remaining===1 ? 1 : 1+Math.max(score(x,y,h,remaining-1),score(x,y,v,remaining-1));
+  }
+  const a=score(p.x,p.y,h,4),b=score(p.x,p.y,v,4);
+  if(!a && !b)return heading;
+  return a>b || (a===b && previous!==h) ? h : v;
 }
 
 const ROUTE_PROPS = new Set(["house","sign","gate","tent","spire","summit-arch","bed","tea-table","bookcase","journal-desk","stock-shelf","register","counter","healer","plant","training-rack","dojo-banner","dojo-drum"]);
@@ -4481,7 +4481,7 @@ function WorldScreen({ db, D, act, nav, now }) {
   const [fade, setFade] = useState(0);
   // Use the World opening artwork to cover the first GPU upload.
   const [warmId,setWarmId]=useState(()=>nearbyMap(m,pos,null,Infinity));
-  const standbyRef=useRef(null);
+  const standbyRef=useRef(null), battleFloor=useRef(null);
   const ahead=nearbyMap(m,pos,destination);
   const shopDoor=MAPS[ahead]?.theme==="MART" ? MAPS[ahead].back : null;
   const approachingShop=shopDoor && (destination
@@ -4506,7 +4506,8 @@ function WorldScreen({ db, D, act, nav, now }) {
     return ()=>clearTimeout(end);
   },[farewell]);
   const [party, setParty] = useState(null);
-  const bannerFor = (mm, y) => { const a = areaIn(mm, y); return (a.chapter && mm.kind === "out" && a.chapter <= w.badges.length + 1 ? `CHAPTER ${a.chapter} · ` : "") + a.name.toUpperCase(); };
+  const nextGym = GYMS.find((g) => !w.badges.includes(g.id));
+  const bannerFor = (mm, y) => { const a = areaIn(mm, y); return (a.chapter && mm.kind === "out" && a.chapter === nextGym?.n ? `CHAPTER ${a.chapter} · ` : "") + a.name.toUpperCase(); };
   const [banner, setBanner] = useState({ name: bannerFor(m, w.y), id: 1 });
   const [size, setSize] = useState({ w: 320, h: 420 });
   const posRef = useRef(pos), mapRef = useRef(mapId), stepsRef = useRef(D.steps), drive = useRef({ hold: null, path: [] }), blocked = useRef(false), vp = useRef(null), stepRef = useRef(null), runRef = useRef(false), tickRef = useRef(0), ui = useRef({}), stepNowRef = useRef(() => {});
@@ -4669,7 +4670,6 @@ function WorldScreen({ db, D, act, nav, now }) {
       energy:gym ? gym.energy+(hall?20:0) : Math.min(params.energy ?? 100, routeLesson ? routeLesson.energy : Infinity)});
   };
   const help = () => say({ who: "How it works", icon: "🗺️", text:"Drag the stick or tap a path. The arrow by your feet shows where you’ll go. Tap a building on the map to walk in.", detailLabel:"Controls and field guide", detail: `${shoes ? "Running Shoes equipped. Push the stick to the rim or double-tap a destination to run." : "Earn Running Shoes from Coach Bram at the Stone Dojo."} Use the arrows or WASD to walk and E to talk. With the shoes, hold Shift to run. Tap a person, building or piece of furniture to walk over and interact. The Spark Crest opens Hilltop Meadow. Take the north trail beside the Bloom Dojo to reach Meadow Camp for one step. Each tall-grass tile costs 1 👣. When the grass rustles, follow your partner into the clearing. Weaken the wild creature, then aim a Poké Ball. Each Keeper has a specialty. From Ember Ridge onward, students train partners from the local trails. Beat both students and meet the habit goal to challenge the Keeper. Fire beats Grass, Water beats Fire, Grass beats Water, and the gym guide tells you the rest. ${worldHint(db, D)}.` });
-  const nextGym = GYMS.find((g) => !w.badges.includes(g.id));
   const noHabits = D.habits.length === 0;
   const addFirstHabit = () => { if (!ANDROID_WORLD) nav.tab("today"); nav.push("editor", {kind:"HABIT"}); };
   const confirmStarter = () => {
@@ -4743,10 +4743,14 @@ function WorldScreen({ db, D, act, nav, now }) {
       setFade(1);
     });
   };
+  const prepareClinic = () => {
+    const dest=respawnFor(mapRef.current);
+    if(mapRef.current!==dest.map)arrive(dest);
+  };
   const endEncounter = (lost = false, result) => {
     if (exitTimer.current != null) return;
     stop();
-    if (lost) arrive(respawnFor(mapRef.current));
+    if (lost) prepareClinic();
     setClosing(true);
     // Prepare the destination under the arena so the dialogue fades in with the room.
     if (lost) say({ who: "Ivy’s Clinic", icon: "💚", text: "Nurse Ivy restored your whole party. Everyone is ready to travel again." });
@@ -5136,7 +5140,7 @@ function WorldScreen({ db, D, act, nav, now }) {
     const fast = shoes && !!(runRef.current || drive.current.runPath || drive.current.stickFast);
     const input=drive.current;
     const stride=stickStride(dir,input.remainder);
-    const heading=input.fromStick ? alongFacade(MAPS[mapRef.current],posRef.current,stride.step) : stride.step;
+    const heading=input.fromStick ? alongFacade(MAPS[mapRef.current],posRef.current,stride.step,input.slide) : stride.step;
     const sliding=heading!==stride.step;
     const distance=sliding ? 1 : stride.length || (STICK_DIAGONALS[heading] ? Math.SQRT2 : 1);
     const ms=routeStrideMs(shoes,fast)*distance;
@@ -5144,6 +5148,7 @@ function WorldScreen({ db, D, act, nav, now }) {
     input.queued=null;
     const moved=stepRef.current(heading,sliding ? null : stride);
     if(input.fromStick && input===drive.current){
+      input.slide=moved && sliding ? heading : null;
       input.remainder=moved && !sliding ? stride.rest : 0;
       guide(sliding ? heading : dir,!moved);
     }
@@ -5244,7 +5249,7 @@ function WorldScreen({ db, D, act, nav, now }) {
     const current=drive.current;
     const dir=stickHeading(x,y,current.fromStick ? current.hold : null);
     const fast=shoes && strength >= (current.stickFast ? .78 : .93);
-    const heading=alongFacade(m,posRef.current,dir);
+    const heading=alongFacade(m,posRef.current,dir,current.slide);
     if(current.fromStick && current.hold===dir){current.stickFast=fast;return heading}
     guide(heading);
     setDestination(null);
@@ -5287,25 +5292,29 @@ function WorldScreen({ db, D, act, nav, now }) {
   React.useLayoutEffect(()=>{
     const root=mapEl.current, prior=priorSight.current;
     priorSight.current={map:m,points:partySight};
-    if(!root || root.dataset.painted)return;
+    if(!root || root.dataset.painted==="yes")return;
     const people=m.npcs.map(n=>({x:(n.x+.5)*T,y:(n.y+.9375)*T,height:ROUTE_RIDER_HEIGHT}));
     const here=[...partySight,...people];
-    if(prior?.map!==m || fade){ValeIso.clearSight(root,here);return}
+    if(prior?.map!==m || fade){ValeIso.clearSight(root,here,routeMatrix,size.w);return}
     const swept=partySight.flatMap((p,i)=>{
       const q=prior.points[i];
       return q?[q,{...p,x:(p.x+q.x)/2,y:(p.y+q.y)/2}]:[];
     });
-    ValeIso.clearSight(root,[...here,...swept]);
-    const timer=setTimeout(()=>ValeIso.clearSight(root,here),strideMs+35);
+    ValeIso.clearSight(root,[...here,...swept],routeMatrix,size.w);
+    const timer=setTimeout(()=>ValeIso.clearSight(root,here,routeMatrix,size.w),strideMs+35);
     return ()=>clearTimeout(timer);
-  },[m,gateOpen,riderX,riderY,companionX,companionY,comp,camp.stage,campFamily,fade,strideMs]);
+  },[m,gateOpen,riderX,riderY,companionX,companionY,comp,camp.stage,campFamily,fade,strideMs,routeMatrix,size.w]);
   const actionLabel = townMap ? "Close map" : msg || starter || menu != null || shop != null || party != null ? "Confirm" : facingAction(pos)?.label || "Interact";
+  // Use the battle roster's HP conversion without rebuilding the party on each step.
+  const hpMax=comp ? lfHp(D.power,comp) : 0, hpNow=Math.round(hpMax*w.hp/100);
+  const restHouse=!indoor && m.buildings.find(b=>b.kind==="REST");
   const hpColor = w.hp > 50 ? "#a9e6a1" : w.hp > 20 ? "#ffd076" : "#ff9281";
   const tm = Math.min((size.w - 28) / mapW, (size.h - (m.id === "willowby" ? 136 : 88)) / mapH);
   const th = THEMES[m.theme] || THEMES.meadow;
   const atlas = RouteScenery.atlasUrl("atlas",gateOpen);
   useEffect(()=>{if(m.id==="willowby"){const image=new Image();image.src=atlas;image.decode().catch(()=>{});}},[m.id,atlas]);
   const chapter = chapterAt(m,pos.y);
+  const storyChapter=m.gym ? gymOf(m.gym).n : nextGym?.n ?? GYMS.length;
   const showCampNews=canGreet && !choosing && checkedIn && campNews?.day===D.today && campNews.days===campDays;
   const earnings=useMemo(()=>showCampNews ? D.fieldEarningsToday() : null,[showCampNews,D]);
   const doorstep=porch ? pos : m.id==="willowby" && farewell;
@@ -5316,7 +5325,16 @@ function WorldScreen({ db, D, act, nav, now }) {
     {id:"june-porch",guest:true,look:JUNE_LOOK,x:doorstep.x+.24,y:doorstep.y-1.78,dir:"down"},
   ] : m.npcs;
   const sight=[...partySight,...neighbors.map((n,neighbor)=>({neighbor,x:(n.x+.5)*T,y:(n.y+.9375)*T,half:15,height:ROUTE_RIDER_HEIGHT}))];
-  const next=warmId!==mapId && (!encounter || fade===1) ? MAPS[warmId] : null;
+  // Keep the already decoded neighbour through combat. Rebuilding it on
+  // the return frame competes with the camera and the first touch.
+  const next=warmId!==mapId ? MAPS[warmId] : null;
+  useEffect(()=>{
+    if(encounter || fade || moving || choosing)return;
+    const near=m.npcs.find(n=>n.look && Math.abs(n.x-pos.x)+Math.abs(n.y-pos.y)<=3);
+    const speaker=m.theme==="MART" || m.theme==="REST" ? m.npcs[0] :
+      approachingShop ? next?.npcs[0] : near;
+    if(speaker?.look)return RouteScenery.whenIdle(()=>ValeIso.preparePortrait(speaker.look));
+  },[m,next,approachingShop,pos.x,pos.y,encounter,fade,moving,choosing]);
   const nextGate=next && (!next.gateNeed || w.badges.includes(next.gateNeed));
   const nextNight=next?.kind==="out" && (hr>=20 || hr<5.5);
   const landing=next && (next.entry || m.back || Object.values(m.exits).find(ex=>ex.to===next.id));
@@ -5366,7 +5384,7 @@ function WorldScreen({ db, D, act, nav, now }) {
 
   return (
     <div className="journey-world" data-room={indoor?m.theme:undefined} data-opening={opening} data-wide-intro={wideIntro||undefined} data-region={indoor ? "interior" : m.theme} data-chapter={chapter} style={{...chapterStyles[chapter],"--route-light":tint}}>
-      <header className="trail-header"><div><small>{opening ? "Moving day" : inCamp ? campCount : encounter?.kind==="practice" ? "Practice match" : `Chapter ${chapter} · ${GYMS[chapter-1].lesson}`}</small>
+      <header className="trail-header"><div><small>{opening ? "Moving day" : inCamp ? campCount : encounter?.kind==="practice" ? "Practice match" : `Chapter ${storyChapter} · ${GYMS[storyChapter-1].lesson}`}</small>
         <strong>{inCamp ? "Lakeside camp" : encounter?.kind==="practice" ? encounter.area : areaIn(m, pos.y).name}</strong></div>
         <SoundControls/>
           <button type="button" disabled={!!encounter || !!msg || !!starter || shop!=null || party!=null || flash || !!fade} onClick={() => ui.current.pressStart()} aria-label="Journey menu"><I.Menu size={18} /> Menu</button>
@@ -5378,7 +5396,7 @@ function WorldScreen({ db, D, act, nav, now }) {
             <RouteScenery.Layers standby={standby} leaving={fade===2} prepared={revealingShop}
               onFinish={revealingShop ? passage.current.enter : passage.current?.finish}
               nearby={!indoor && (fade===1 || ((!moving || approachingShop) && ahead===warmId))}>
-            <RouteScenery.World key={m.id} sight={sight} map={m} chapterStyle={chapterStyles[chapter]} worldRef={mapEl} width={mapW} height={mapH} view={size} matrix={routeMatrix} glide={glide} gateOpen={gateOpen} night={night}>
+            <RouteScenery.World key={m.id} sight={sight} battleFloor={battleFloor} map={m} chapterStyle={chapterStyles[chapter]} worldRef={mapEl} width={mapW} height={mapH} view={size} matrix={routeMatrix} glide={glide} gateOpen={gateOpen} night={night}>
               {indoor ? <InteriorArt groundOnly map={m} artId={"terrain-"+m.id} /> : <MapArt groundOnly map={m} artId={"terrain-"+m.id} gateOpen={gateOpen} badges={w.badges} night={night} />}
               <IsoLandscape map={m} gateOpen={gateOpen} night={night} interactive campStage={camp.stage} campFamily={campFamily}/>
               {renderPeople(neighbors)}
@@ -5409,9 +5427,13 @@ function WorldScreen({ db, D, act, nav, now }) {
 
 
             <div className="trail-resources absolute left-2 right-2 top-2 flex items-center gap-1 pointer-events-none z-20">
-              {comp && <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] pl-1 pr-2.5 h-8 flex items-center gap-1.5" aria-label={`${comp.name} energy ${w.hp} of 100`}>
-                <CreatureArt c={comp} size={26} /><div className="w-10"><Progress value={w.hp / 100} color={hpColor} className="h-2 trail-energy" /></div><span className="font-retro text-[17px] leading-none tabular-nums text-fg">{w.hp}</span>
+              {comp && <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] pl-1 pr-2.5 h-8 flex items-center gap-1.5" aria-label={`${comp.name} health ${hpNow} of ${hpMax}`}>
+                <CreatureArt c={comp} size={26} /><div className="w-10 trail-energy-wrap"><Progress value={w.hp / 100} color={hpColor} className="h-2 trail-energy" /></div><span className="tabular-nums">{hpNow}/{hpMax}</span>
               </div>}
+              {comp && w.hp < 50 && restHouse && !choosing && <button type="button" className="trail-rest pointer-events-auto rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] h-8 px-2.5 flex items-center gap-1 text-[12px] font-bold text-coral"
+                disabled={!!encounter || !!msg || flash || menu != null || townMap || shop != null || party != null || fade > 0 || !!starter}
+                onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); walkToDoor(restHouse); }}
+                aria-label={`${comp.name} is tired. Walk to ${restHouse.name}`}><I.Plus size={14}/>Rest</button>}
               <div className="flex-1" />
               <button type="button" className="trail-supplies rounded-full px-2 flex items-center gap-1.5 tabular-nums"
                 aria-label={`Trail supplies, ${D.steps} steps and ${D.balls} Poké Balls. View today’s earnings`}
@@ -5528,7 +5550,7 @@ function WorldScreen({ db, D, act, nav, now }) {
       </div>}
         </div>
         {encounter && <section className={cx("focus-field",closing && "leaving")} aria-label={encounter.opponent ? "Trainer battle" : "Meadow encounter"} inert={closing ? "" : undefined}>
-          <StoryField db={db} D={D} act={act} now={now} params={{area:encounter.area,encounter,tint,
+          <StoryField db={db} D={D} act={act} now={now} params={{area:encounter.area,encounter,tint,battleFloor,prepareClinic,
             routeView:!encounter.court && {zoom:routeZoom,footY:.5+cameraShift/size.h,trail}}} onExit={endEncounter} backRef={encounterBack} />
         </section>}
       </div>
@@ -5904,6 +5926,12 @@ function readCampaign(raw, tracker) {
     if(db.world.map==="willowby" || db.world.map==="coast"){
       const roof=bAt(MAPS[db.world.map],db.world.x,db.world.y);
       if(roof)Object.assign(db.world,MAPS[roof.to].back);
+    }
+    // Older saves can be standing on Rue’s new patch of lawn. Face her
+    // from the adjacent path without spending a step or starting a dialogue.
+    if (db.world.map==="willowby" && nAt(MAPS.willowby,db.world.x,db.world.y)?.id==="rue") {
+      db.world.y++;
+      db.world.dir="up";
     }
     // Older maps had gaps around their gates. Move stranded saves to the accessible side.
     const region = regionOf(db.world.map);
@@ -7851,48 +7879,43 @@ const SIDELINE_LINES = {
 // On Android the WebView can discard tiles of a scaled image during the
 // zoom, showing sky between the props. Keep one native-resolution ground
 // texture for the encounter. The team, scenery and camera still move live.
-function WillowbyBattleGround({arena,encounter}) {
-  const source=useRef(null), surface=useRef(null);
+function WillowbyBattleGround({arena,encounter,battleFloor}) {
+  const source=useRef(null);
   const src=RouteScenery.atlasUrl(encounter.night?"night":"day",encounter.gateOpen);
   const {left,top,width,height}=arena;
-  const bounds={left,top,width,height,maxWidth:"none"};
   React.useLayoutEffect(()=>{
-    const image=source.current, canvas=surface.current;
-    const fallback=()=>{image.style.visibility="";canvas.style.visibility="hidden";};
-    const paint=()=>{
-      if(!image.naturalWidth)return;
-      canvas.width=image.naturalWidth;
-      canvas.height=image.naturalHeight;
-      const ctx=canvas.getContext("2d",{alpha:false});
-      if(!ctx || ctx.isContextLost?.())return;
-      ctx.drawImage(image,0,0);
-      canvas.style.visibility="visible";
-      image.style.visibility="hidden";
-    };
-    fallback();
-    if(image.complete)paint();
-    else image.addEventListener("load",paint,{once:true});
+    const image=source.current, prepared=battleFloor?.current;
+    const ready=prepared?.floor===src && !prepared.canvas.isConnected;
+    const canvas=ready ? prepared.canvas : document.createElement("canvas");
+    canvas.dataset.battleGround="willowby";
+    canvas.setAttribute("aria-hidden","true");
+    canvas.className=image.className;
+    Object.assign(canvas.style,{left:left+"px",top:top+"px",width:width+"px",height:height+"px",maxWidth:"none",willChange:"transform"});
+    image.after(canvas);
+    const fallback=()=>{image.style.visibility="";canvas.style.visibility="hidden"};
+    const show=()=>{canvas.style.visibility="visible";image.style.visibility="hidden"};
+    const paint=()=>RouteScenery.paintFloor(canvas,image) ? show() : fallback();
+    if(ready && !canvas.getContext("2d")?.isContextLost?.())show();
+    else if(image.complete)paint();
+    else {fallback();image.addEventListener("load",paint,{once:true})}
     canvas.addEventListener("contextlost",fallback);
     canvas.addEventListener("contextrestored",paint);
     return ()=>{
       image.removeEventListener("load",paint);
       canvas.removeEventListener("contextlost",fallback);
       canvas.removeEventListener("contextrestored",paint);
+      canvas.remove();
     };
-  },[src]);
-  return <>
-    <img ref={source} aria-hidden="true" alt="" data-battle-map="willowby" draggable={false}
+  },[src,battleFloor,left,top,width,height]);
+  return <img ref={source} aria-hidden="true" alt="" data-battle-map="willowby" draggable={false}
       className="absolute pointer-events-none" src={src}
-      style={{...bounds,backgroundColor:encounter.night?"#435845":"#92ad5f"}}/>
-    <canvas ref={surface} aria-hidden="true" data-battle-ground="willowby"
-      className="absolute pointer-events-none" style={{...bounds,willChange:"transform"}}/>
-  </>;
+      style={{left,top,width,height,maxWidth:"none",backgroundColor:encounter.night?"#435845":"#92ad5f"}}/>;
 }
 
-const RouteBattleScenery = React.memo(function RouteBattleScenery({arena,encounter}) {
+const RouteBattleScenery = React.memo(function RouteBattleScenery({arena,encounter,battleFloor}) {
   const {map,left,top,width,height,unit,foot}=arena;
   return <>
-    {map.id==="willowby" ? <WillowbyBattleGround arena={arena} encounter={encounter}/> :
+    {map.id==="willowby" ? <WillowbyBattleGround arena={arena} encounter={encounter} battleFloor={battleFloor}/> :
     <svg aria-hidden="true" data-battle-map={map.id} className="absolute pointer-events-none" width={width} height={height}
       style={{left,top,maxWidth:"none"}} viewBox={`0 0 ${width*WCFG.tile/unit} ${height*WCFG.tile/unit}`}>
       {map.id===TOWER_COURT.id ? <TowerArenaArt court={map} floor={encounter.match.floor}/> :
@@ -7962,6 +7985,12 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
   const [bat, setBat] = useState(null);
   const resultAction = useRef(null);
   const [resultNote,setResultNote] = useState(null);
+  // The defeat has already been saved. Assemble the clinic under the
+  // settled recap so Continue can start the return animation immediately.
+  useEffect(()=>{
+    if(resultNote && S.current.returningToRest && journey?.prepareClinic)
+      return RouteScenery.whenIdle(journey.prepareClinic);
+  },[!!resultNote,journey]);
   const panel = useRef(null), panelHeight = useRef(0);
   React.useLayoutEffect(() => {
     if (!bat || bat.over || bat.phase==="reserve" || !panel.current) return;
@@ -7982,6 +8011,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
   const soundPlace = tower ? "tower" : stadium ? "spar" : arena?.map.kind === "in" ? "room" : "meadow";
   const soundScore = !stadium && bat && !bat.over ? "wild" : soundPlace;
   useSoundScene(soundPlace, soundScore, view.weather);
+  const stylesUnlocked = !journey || journey.shoes;
   const [style, setStyle] = useState("normal");
   const [black, setBlack] = useState(false);
   const recoveryTimer = useRef(null);
@@ -8115,9 +8145,9 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       else if (e.key === " " || "eE".includes(e.key)) { e.preventDefault(); input.current.throw = -1; }
       else if ("qQ".includes(e.key)) input.current.toggle = -1;
       else if (/^[1-6]$/.test(e.key)) moveRequest(+e.key - 1);
-      else if ("rR".includes(e.key)) setStyle((s) => (s === "normal" ? "heavy" : s === "heavy" ? "swift" : "normal"));
+      else if (stylesUnlocked && "rR".includes(e.key)) setStyle((s) => (s === "normal" ? "heavy" : s === "heavy" ? "swift" : "normal"));
       else if ("fF".includes(e.key)) input.current.recall = -1;
-      else if ("tT".includes(e.key)) setTeam((v) => !v);
+      else if ((!state.battle || state.party.length>1) && "tT".includes(e.key)) setTeam((v) => !v);
 
     };
     const up = (e) => { if (map[e.key]) input.current.keys.delete(map[e.key]); if (e.key === "Shift") input.current.run = false; };
@@ -9204,7 +9234,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       </div>}
       <div data-iso-sky={tower?"tower":arena?.map.kind==="in"?"inside":(focus ? focus.night : today.evening)?"night":"day"} ref={vp} onPointerDown={fieldDown} onPointerUp={fieldUp} className="focus-viewport relative flex-1 min-h-[180px] rounded-[20px] overflow-hidden select-none" style={{ boxShadow: "0 14px 36px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.06)", touchAction: "none" }}>
         <ValeIso.Context.Provider value={true}><div ref={world} data-iso-world={arena?.map.id || (journey?.camp ? "meadow-camp" : "practice-meadow")} className="absolute left-0 top-0" style={{ width: LF.W, height: LF.H, transformOrigin: "0 0", willChange: "transform" }}>
-          {arena ? <RouteBattleScenery arena={arena} encounter={focus}/> : <LfField />}
+          {arena ? <RouteBattleScenery arena={arena} encounter={focus} battleFloor={journey?.battleFloor}/> : <LfField />}
           {arena && spectators.map((n,i)=>{
             const pose=view.watchers?.[i], speaking=view.spectator?.[0]===n.id, size=ROUTE_RIDER_SIZE*arena.unit/WCFG.tile;
             return <div key={n.id} ref={el=>{els.current[n.id]=el}} data-trainer={n.id} className="absolute left-0 top-0 pointer-events-none"
@@ -9507,10 +9537,11 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
             </button>;
           })}</div>
           <div className="command-options">
-            <div className="battle-styles" role="group" aria-label="Attack style">
+            {/* Attack styles arrive with the first crest, so Chapter 1 battles start with moves and Dodge only. */}
+            {stylesUnlocked && <div className="battle-styles" role="group" aria-label="Attack style">
               {["swift","normal","heavy"].map(k=><button key={k} type="button" className="battle-style" disabled={!canCommand}
                 aria-pressed={style===k} onClick={()=>setStyle(k)}>{LF_STYLE[k].label}</button>)}
-            </div>
+            </div>}
             <button type="button" className="command-leave" disabled={!canLeave || sheetOpen.current} onClick={()=>setLeaving(true)}>{duel ? "Withdraw" : focus ? "Run away" : "Recall"}</button>
           </div>
           <div className="battle-hint"><span>{myTurn && nextMine>0 ? (nextMine===1 ? "You move again first" : `Foe moves ${nextMine===2 ? "once" : (nextMine-1)+" times"} next`) : LF_STYLE[style].note}</span>
@@ -9525,7 +9556,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
           <I.Wind size={15}/>{aim ? "Cancel aim" : "Dodge"}
           {danger && <span aria-hidden="true" ref={dodgeMeter}/>}
         </button>
-        <button type="button" disabled={sheetOpen.current || (focus && !(myTurn || bat.phase === "reserve"))} onClick={() => setTeam(true)}>Team</button>
+        {s.party.length > 1 && <button type="button" disabled={sheetOpen.current || (focus && !(myTurn || bat.phase === "reserve"))} onClick={() => setTeam(true)}>Team</button>}
         {!duel && <button type="button" disabled={!myTurn || !hud.balls || sheetOpen.current} aria-label={aim ? "Release ball" : "Aim ball"} onPointerDown={startDrag} onClick={e => { if (e.detail === 0) { abSfx.unlock(); input.current.throw = -1; } }}><PokeBall size={16} />{aim ? "Release" : "Aim ball"} · {hud.balls}</button>}
       </div> : !focus && <div className="meadow-dock select-none">
         <div className="flex items-center justify-between">
