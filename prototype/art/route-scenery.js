@@ -27,9 +27,70 @@ const RouteScenery = (() => {
     return Array.from(root.querySelectorAll('[data-mesh]'), el => {
       const foot = ValeIso.project(+el.dataset.footX, +el.dataset.footY);
       const [dx,dy,w,h] = el.dataset.meshBounds.split(',').map(Number);
-      return {el, img:el.firstElementChild, scale:w/parseFloat(el.firstElementChild.style.width), x:foot.x+dx, y:foot.y+dy, w,h, foot,
+      return {el,img:el.firstElementChild,mapX:+el.dataset.footX,mapY:+el.dataset.footY,
+        grass:el.dataset.mesh==="grass-clump",scale:w/parseFloat(el.firstElementChild.style.width),
+        x:foot.x+dx,y:foot.y+dy,w,h,foot,
         depth:+el.style.zIndex, labelNode:el.querySelector('.iso-landmark-label'),label:el.querySelector('.iso-landmark-label')?.textContent};
     }).sort((a,b)=>a.depth-b.depth);
+  }
+  function grassScale(arena,x,y) {
+    const a=arena.trainer,b=arena.rival||arena.foe,dx=b.x-a.x,dy=b.y-a.y;
+    const t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));
+    const distance=Math.hypot(x-a.x-dx*t,y-a.y-dy*t)/arena.unit;
+    return .34+.66*Math.min(1,Math.max(0,distance-.35));
+  }
+  // Keep the route's decoded images. A second DOM tree for every blade of
+  // grass used to force layout and paint on the first and last battle frames.
+  // Fighters have their own foreground layer. Only stationary bystanders
+  // split the scenery into bands, so they still stand behind nearby props.
+  function battleBands(props,arena,spectators) {
+    const {left,top,unit}=arena, scale=unit/32;
+    const cuts=spectators.map(n=>ValeIso.depth(n.x,n.y)).sort((a,b)=>a-b);
+    // Use the nearest depth after each cut. A distant cliff at the end
+    // of the band must never lift the whole band above the fighters.
+    // Even a band starting offscreen must sit above the ground at z=0.
+    const bands=[];
+    let i=0;
+    for(const p of props){
+      const x=left+p.mapX*scale,y=top+p.mapY*scale,z=ValeIso.depth(x,y);
+      while(i<cuts.length && cuts[i]<z)i++;
+      const band=bands[i] ||= {z:Math.max(1,z),x:Infinity,y:Infinity,right:-Infinity,bottom:-Infinity,items:[]};
+      const k=p.grass?grassScale(arena,x,y):1;
+      const px=p.foot.x+(p.x-p.foot.x)*k,py=p.foot.y+(p.y-p.foot.y)*k;
+      band.x=Math.min(band.x,Math.floor(px));band.y=Math.min(band.y,Math.floor(py));
+      band.right=Math.max(band.right,Math.ceil(px+p.w*k));
+      band.bottom=Math.max(band.bottom,Math.ceil(py+p.h*k));
+      band.items.push([p.img,px,py,p.w*k,p.h*k]);
+    }
+    return bands.filter(Boolean);
+  }
+  function BattleProps({props,arena,spectators,fallback}) {
+    const [bands]=useState(()=>battleBands(props,arena,spectators));
+    const [ratio]=useState(()=>Math.min(2,devicePixelRatio||1));
+    const [failed,setFailed]=useState(false);
+    const planes=useRef([]);
+    useLayoutEffect(()=>{
+      if(failed)return;
+      const lose=()=>setFailed(true);
+      const nodes=planes.current.slice();
+      for(const [i,band] of bands.entries()){
+        const canvas=nodes[i],ctx=canvas.getContext("2d");
+        if(!ctx || ctx.isContextLost?.()){lose();break}
+        canvas.addEventListener("contextlost",lose);
+        ctx.setTransform(canvas.width/(band.right-band.x),0,0,canvas.height/(band.bottom-band.y),0,0);
+        ctx.translate(-band.x,-band.y);
+        for(const item of band.items)ctx.drawImage(...item);
+      }
+      return ()=>nodes.forEach(c=>c.removeEventListener("contextlost",lose));
+    },[bands,failed]);
+    if(failed)return fallback;
+    const transform=ValeIso.upright(arena.left,arena.top)+" scale("+arena.unit/32+")";
+    return bands.map(({x,y,right,bottom,z,items},i)=>h("canvas",{
+      key:i,ref:c=>{planes.current[i]=c},"data-battle-props":items.length,"aria-hidden":true,
+      width:Math.ceil((right-x)*ratio),height:Math.ceil((bottom-y)*ratio),
+      style:{position:"absolute",left:0,top:0,width:right-x,height:bottom-y,maxWidth:"none",
+        zIndex:z,pointerEvents:"none",transformOrigin:"0 0",transform:transform+" translate("+x+"px,"+y+"px)"}
+    }));
   }
   function paintLabel(ctx, text, x, y, zoom, width) {
     const height=13.6*zoom;
@@ -111,7 +172,7 @@ const RouteScenery = (() => {
     useLayoutEffect(()=>{
       let cancelled=false;
       const root=worldRef.current;
-      const props=enabled?readProps(root):[];
+      const props=map.kind==="out"?readProps(root):[];
       const groundImage=enabled ? new Image() : null;
       if(groundImage)groundImage.src=floor;
       // A patch of grass can repeat the same picture hundreds of times.
@@ -127,14 +188,19 @@ const RouteScenery = (() => {
         .finally(()=>clearTimeout(timer));
       return ()=>{cancelled=true;clearTimeout(timer)};
     },[enabled,floor,map,dressing]);
-    React.useEffect(()=>{
-      if(!active || !battleFloor)return;
-      const cancel=whenIdle(()=>{
+    useLayoutEffect(()=>{
+      if(!battleFloor || mode!=="live" || !decoded || !scene.props?.length)return;
+      const cache={floor,map,props:scene.props};
+      battleFloor.current=cache;
+      const cancel=active && whenIdle(()=>{
         const canvas=document.createElement("canvas");
-        if(paintFloor(canvas,scene.groundImage))battleFloor.current={floor,canvas};
+        if(paintFloor(canvas,scene.groundImage))cache.canvas=canvas;
       });
-      return ()=>{cancel();battleFloor.current=null};
-    },[battleFloor,active,scene,floor]);
+      return ()=>{
+        if(cancel)cancel();
+        if(battleFloor.current===cache)battleFloor.current=null;
+      };
+    },[battleFloor,active,scene,floor,decoded,mode,map]);
     // Pre-bake the idle poses off the crossing frame. Reuse the same
     // bounded pose cache as walking and battles. Never warm a whole town at once.
     React.useEffect(()=>{
@@ -289,5 +355,5 @@ const RouteScenery = (() => {
       active && live.map(({child,depth})=>h('div',{key:child.key,className:'absolute left-0 top-0',
         style:{...style,zIndex:2*depth,pointerEvents:'none'}},child)));
   }
-  return {World,Layers,atlasUrl,whenIdle,paintFloor};
+  return {World,Layers,atlasUrl,whenIdle,paintFloor,BattleProps,grassScale};
 })();

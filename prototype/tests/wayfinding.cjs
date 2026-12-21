@@ -169,6 +169,21 @@ withAndroidWorld(async ({context,origin,p,errors,shot,button,scene,stick})=>{
       const result=await coverage(id);
       assertVisible(result);
     }
+    // The ground tile behind home is legal, but the eaves extend onto it.
+    // Check actual sprite positions, including the approach past Nana Rue.
+    for(const id of ["cindle","sprigby","shellby"]){
+      for(const [x,y,dir] of [[6,28,"right"],[7,30,"up"]]){
+        await visit(id,x,y,dir);
+        await shot(id+"-home-"+x);
+        assertVisible(await coverage(id));
+        const overlap=await p.evaluate(id=>{
+          const actor=document.querySelector('.trail-scenery [data-actor="'+id+'"]').closest('[style*="will-change: transform"]');
+          const pos=new DOMMatrixReadOnly(getComputedStyle(actor).transform);
+          return roofCoverage(MAPS.willowby,(pos.e+3)/32,(pos.f+35.34-30)/32);
+        },id);
+        assert.equal(overlap,0,id+" at home "+x+","+y);
+      }
+    }
     // Follow the moving party under the Mart label and behind the roof.
     for (const id of ["cindle","sprigby","shellby"]) {
       await visit(id,11,26,"right");
@@ -255,6 +270,13 @@ withAndroidWorld(async ({context,origin,p,errors,shot,button,scene,stick})=>{
       return layer.width===img.naturalWidth && layer.height===img.naturalHeight &&
         getComputedStyle(img).visibility==="hidden";
     }),"The ground must be painted at the atlas resolution before the first turn");
+    const scenery=await stage.locator("canvas[data-battle-props]").evaluateAll(nodes=>({
+      count:nodes.reduce((sum,node)=>sum+Number(node.dataset.battleProps),0),
+      painted:nodes.every(node=>node.width>1 && node.height>1 && !node.getContext("2d").isContextLost())
+    }));
+    assert.equal(scenery.count,await p.locator(".trail-scenery [data-mesh]").count());
+    assert.ok(scenery.painted && scenery.count>0,"battle lost the town scenery");
+    assert.equal(await stage.locator("[data-mesh]").count(),0,"battle remounted the whole town");
     const framedHeight=await viewportHeight();
     await fight.evaluate(field=>{
       const check=window.battleCheck={hits:0,samples:0,distorted:0,bursts:0,recovery:false};

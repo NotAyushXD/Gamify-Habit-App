@@ -1,8 +1,8 @@
 # Habit Quest for Android
 
-[Download the v0.19.0 Android APK](https://github.com/NotAyushXD/Gamify-Habit-App/releases/download/v0.19.0/habit-quest-v0.19.0.apk) · [Release notes](https://github.com/NotAyushXD/Gamify-Habit-App/releases/tag/v0.19.0) · [Alternate APK download](downloads/habit-quest-v0.19.0.apk?raw=true)
+[Download the v0.20.2 Android APK](downloads/habit-quest-v0.20.2.apk?raw=true) · [Previous release (v0.19.0)](https://github.com/NotAyushXD/Gamify-Habit-App/releases/tag/v0.19.0)
 
-Open the APK on a phone running Android 10 or later. This is a debug-signed build for sideloading. If you installed [v0.18.0](https://github.com/NotAyushXD/Gamify-Habit-App/releases/tag/v0.18.0) from this project, install v0.19.0 over it to keep your data. Both versions use the same signing certificate.
+Open the APK on a phone running Android 10 or later. This is a debug-signed build for sideloading. If you installed a project build from v0.18.0 through v0.20.1 with the same signing certificate, install v0.20.2 over it to keep your data. You can also save a backup in **Settings → Progress backup** before updating.
 
 ## Get started
 
@@ -25,7 +25,7 @@ Android requires matching signing certificates for an in-place update. A compati
 1. Keep v0.17.0 installed. Open **World**, wait for your map to appear, and leave it open.
 2. Connect the phone to a trusted computer using USB debugging. The computer needs Android platform-tools (`adb` on PATH) and Node.js 22.13 or later. Authorize the phone when prompted.
 3. From this repository run `node tools/export-v017.mjs habit-quest-backup.json`. Wait for **Backup saved**, then copy the JSON to the phone's Downloads or another private folder. The tool reads the old debug app and reopens it after export.
-4. Once you have the file, uninstall the old app, install v0.19.0, and restore the JSON in **Settings → Progress backup**. Open Today and World to confirm your habit and partner are back.
+4. Once you have the file, uninstall the old app, install v0.20.2, and restore the JSON in **Settings → Progress backup**. Open Today and World to confirm your habit and partner are back.
 
 ## Project documents
 

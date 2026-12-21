@@ -4225,17 +4225,40 @@ function alongFacade(map,p,heading,previous){
 }
 
 const ROUTE_PROPS = new Set(["house","sign","gate","tent","spire","summit-arch","bed","tea-table","bookcase","journal-desk","stock-shelf","register","counter","healer","plant","training-rack","dojo-banner","dojo-drum"]);
+// Use the painted eaves as well as the collision tiles. In this projection
+// a perfectly walkable tile can still put a small partner inside a roof.
+const houseLayouts = new WeakMap();
+function houseLayout(map,b) {
+  if(!houseLayouts.has(b)){
+    const scale=map.id==="willowby" && b.y>=23 ? .87 : .94;
+    const x=(b.x+b.w/2)*32,y=(b.y+b.h/2)*32;
+    const options={w:b.w*32*scale,l:b.h*32*scale,color:b.roof,kind:b.kind,gym:b.gym,region:map.theme};
+    houseLayouts.set(b,{x,y,options,scale,foot:ValeIso.project(x,y),art:ValeScenery.get("house",options)});
+  }
+  return houseLayouts.get(b);
+}
+function roofCoverage(map,x,y) {
+  if(!map.buildings.length)return 0;
+  const p=ValeIso.project((x+.5)*32,(y+.9375)*32);
+  let hits=0;
+  for(const b of map.buildings){
+    const {scale,foot,art}=houseLayout(map,b);
+    if(!art?.hit)continue;
+    const u=(p.x-foot.x)/scale-art.x,v=(p.y-foot.y)/scale-art.y;
+    if(u < -12 || u > art.w+12 || v < 0 || v > art.h+32)continue;
+    for(const dx of [-9,0,9])for(const dy of [4,13,23]){
+      if(art.hit((u+dx/scale)/art.w,(v-dy/scale)/art.h))hits++;
+    }
+  }
+  return hits;
+}
+
 const IsoLandscape = React.memo(function IsoLandscape({map, clearing, left=0, top=0, unit=32, gateOpen=false, night=false, interactive=false, campStage=-1, campFamily="cindle"}) {
   const nodes=[], shadows=[],scale=unit/32;
   const add=(type,x,y,options={},k=1,label,shadow=0,target=false)=>{
     const X=left+x*scale,Y=top+y*scale;
     // Press the tall grass down along the fight lane once, keeping its fringes intact.
-    if(clearing && type==="grass-clump"){
-      const a=clearing.trainer,b=clearing.rival||clearing.foe,dx=b.x-a.x,dy=b.y-a.y;
-      const t=Math.max(0,Math.min(1,((X-a.x)*dx+(Y-a.y)*dy)/(dx*dx+dy*dy||1)));
-      const r=Math.hypot(X-a.x-dx*t,Y-a.y-dy*t)/unit;
-      k*=.34+.66*Math.min(1,Math.max(0,r-.35));
-    }
+    if(clearing && type==="grass-clump")k*=RouteScenery.grassScale(clearing,X,Y);
     const routeTarget=interactive && (target || ROUTE_PROPS.has(type) || map.landmarks?.[Math.floor(x/32)+","+Math.floor(y/32)]?.landmark === type) ? Math.floor(x/32)+","+Math.floor(y/32) : undefined;
     nodes.push(<ValeIso.Prop key={nodes.length} type={type} x={X} y={Y} options={options} scale={scale*k} label={clearing?undefined:label} routeTarget={routeTarget} grassTile={interactive && type==="grass-clump" ? Math.floor(x/32)+","+Math.floor(y/32) : undefined}/>);
     if(type==="house"){
@@ -4359,14 +4382,14 @@ const IsoLandscape = React.memo(function IsoLandscape({map, clearing, left=0, to
     }));
     if(map.id==="willowby")WillowCamp.dress(add,campStage,night);
     map.buildings.forEach(b=>{
-      const scale=map.id==="willowby" && b.y>=23 ? .87 : .94;
-      add("house",(b.x+b.w/2)*32,(b.y+b.h/2)*32,{w:b.w*32*scale,l:b.h*32*scale,color:b.roof,kind:b.kind,gym:b.gym,region:map.theme},scale,b.name,b.w*14);
+      const {x,y,options,scale}=houseLayout(map,b);
+      add("house",x,y,options,scale,b.name,b.w*14);
       if(b.kind==="REST")add("clinic-sign",(b.x+b.w/2+.86)*32,(b.y+b.h-.06)*32,{},1.07,null,0,true);
       if(map.theme!=="frost")add("hedge",(b.x+b.w)*32-6,(b.y+b.h-.28)*32,{region:map.theme},.58,null,6);
     });
   }
   return <><svg aria-hidden="true" className="absolute pointer-events-none" width={map?map.rows[0].length*unit:LF.W} height={map?map.rows.length*unit:LF.H}
-    style={{left,top,maxWidth:"none",overflow:"visible"}}><g transform={`scale(${scale})`} fill="#344f42" opacity=".16">{shadows}</g></svg>{nodes}</>;
+    style={{left,top,maxWidth:"none",overflow:"visible"}}><g id={interactive?"route-shadows-"+map.id:undefined} transform={`scale(${scale})`} fill="#344f42" opacity=".16">{shadows}</g></svg>{nodes}</>;
 });
 
 const BATTLE_RETURN_MS = 850;
@@ -4439,7 +4462,9 @@ function WorldScreen({ db, D, act, nav, now }) {
       const offsets=[
         [.74*side-.15*dx/len,-.74*side-.15*dy/len],
         [.98*side,-.38*side],[.38*side,-.98*side],
-        [1.16*side,0],[0,-1.16*side],[.485*side,-.485*side]
+        [1.16*side,0],[0,-1.16*side],[.485*side,-.485*side],
+        // A step towards the camera on the same shoulder clears low eaves.
+        [.94+.52*side,.94-.52*side]
       ];
       for(const [i,[ox,oy]] of offsets.entries()){
         const sx=Math.round(ox),sy=Math.round(oy);
@@ -4449,7 +4474,9 @@ function WorldScreen({ db, D, act, nav, now }) {
           const d=ValeIso.project((x+ox-n.x)*T,(y+oy-n.y)*T);
           return Math.abs(d.x)<22 && d.y<19 && d.y>-ROUTE_RIDER_HEIGHT;
         });
-        const score=i+(side===preferred?0:.65)+(near?8:0);
+        const roof=roofCoverage(map,x+ox,y+oy);
+        const swept=previous && (dx || dy) ? roofCoverage(map,(previous.x+x+ox)/2,(previous.y+y+oy)/2) : 0;
+        const score=i+(side===preferred?0:.65)+(near?8:0)+roof*9+swept*3;
         candidates.push({x:x+ox,y:y+oy,shoulder:side,score});
       }
     }
@@ -5550,7 +5577,7 @@ function WorldScreen({ db, D, act, nav, now }) {
       </div>}
         </div>
         {encounter && <section className={cx("focus-field",closing && "leaving")} aria-label={encounter.opponent ? "Trainer battle" : "Meadow encounter"} inert={closing ? "" : undefined}>
-          <StoryField db={db} D={D} act={act} now={now} params={{area:encounter.area,encounter,tint,battleFloor,prepareClinic,
+          <RouteEncounter db={db} D={D} act={act} now={now} params={{area:encounter.area,encounter,tint,battleFloor,prepareClinic,
             routeView:!encounter.court && {zoom:routeZoom,footY:.5+cameraShift/size.h,trail}}} onExit={endEncounter} backRef={encounterBack} />
         </section>}
       </div>
@@ -7660,6 +7687,18 @@ function StadiumMatch({db,D,act,nav,now,params}) {
     </section></div></div>;
 }
 
+// Lock trail input at once, then let the last stride paint before React
+// measures the battle controls and uploads the field. Keep the route in view
+// until the arena's own first-paint check completes.
+function RouteEncounter(props) {
+  const [mounted,setMounted]=useState(false);
+  useEffect(()=>{
+    const frame=requestAnimationFrame(()=>React.startTransition(()=>setMounted(true)));
+    return ()=>cancelAnimationFrame(frame);
+  },[]);
+  return mounted ? <StoryField {...props}/> : null;
+}
+
 function StoryField({ db, D, act, now, params, onExit, backRef }) {
   // Take one trip manifest. Inventory and research events update the campaign as they happen.
   const [trip] = useState(() => {
@@ -7885,7 +7924,7 @@ function WillowbyBattleGround({arena,encounter,battleFloor}) {
   const {left,top,width,height}=arena;
   React.useLayoutEffect(()=>{
     const image=source.current, prepared=battleFloor?.current;
-    const ready=prepared?.floor===src && !prepared.canvas.isConnected;
+    const ready=prepared?.floor===src && prepared.canvas && !prepared.canvas.isConnected;
     const canvas=ready ? prepared.canvas : document.createElement("canvas");
     canvas.dataset.battleGround="willowby";
     canvas.setAttribute("aria-hidden","true");
@@ -7912,8 +7951,14 @@ function WillowbyBattleGround({arena,encounter,battleFloor}) {
       style={{left,top,width,height,maxWidth:"none",backgroundColor:encounter.night?"#435845":"#92ad5f"}}/>;
 }
 
-const RouteBattleScenery = React.memo(function RouteBattleScenery({arena,encounter,battleFloor}) {
-  const {map,left,top,width,height,unit,foot}=arena;
+const RouteBattleScenery = React.memo(function RouteBattleScenery({arena,encounter,battleFloor,spectators}) {
+  const {map,left,top,width,height,unit}=arena;
+  const [props]=useState(()=>{
+    const cache=battleFloor?.current;
+    const src=RouteScenery.atlasUrl(encounter.night?"night":"day",encounter.gateOpen);
+    return cache?.map===map && cache.floor===src ? cache.props : null;
+  });
+  const landscape=<IsoLandscape map={map} left={left} top={top} unit={unit} clearing={arena} gateOpen={encounter.gateOpen} night={encounter.night}/>;
   return <>
     {map.id==="willowby" ? <WillowbyBattleGround arena={arena} encounter={encounter} battleFloor={battleFloor}/> :
     <svg aria-hidden="true" data-battle-map={map.id} className="absolute pointer-events-none" width={width} height={height}
@@ -7921,8 +7966,9 @@ const RouteBattleScenery = React.memo(function RouteBattleScenery({arena,encount
       {map.id===TOWER_COURT.id ? <TowerArenaArt court={map} floor={encounter.match.floor}/> :
        encounter.court ? <InteriorArt groundOnly map={map}/> :
        <use href={"#terrain-"+map.id}/>}
+      {props && <use href={"#route-shadows-"+map.id}/>}
     </svg>}
-    <IsoLandscape map={map} left={left} top={top} unit={unit} clearing={arena} gateOpen={encounter.gateOpen} night={encounter.night}/>
+    {props ? <RouteScenery.BattleProps arena={arena} props={props} spectators={spectators} fallback={landscape}/> : landscape}
     {encounter.opponent && map.kind==="out" && <svg aria-hidden="true" className="absolute pointer-events-none" width="160" height="112" viewBox="-80 -56 160 112"
       style={{left:arena.cx-80,top:arena.cy-56,opacity:.68}}>
       <g transform={`scale(${arena.radius/72})`} fill="none" stroke="#f5eac6" strokeWidth="2.1" strokeLinecap="round">
@@ -9234,7 +9280,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       </div>}
       <div data-iso-sky={tower?"tower":arena?.map.kind==="in"?"inside":(focus ? focus.night : today.evening)?"night":"day"} ref={vp} onPointerDown={fieldDown} onPointerUp={fieldUp} className="focus-viewport relative flex-1 min-h-[180px] rounded-[20px] overflow-hidden select-none" style={{ boxShadow: "0 14px 36px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.06)", touchAction: "none" }}>
         <ValeIso.Context.Provider value={true}><div ref={world} data-iso-world={arena?.map.id || (journey?.camp ? "meadow-camp" : "practice-meadow")} className="absolute left-0 top-0" style={{ width: LF.W, height: LF.H, transformOrigin: "0 0", willChange: "transform" }}>
-          {arena ? <RouteBattleScenery arena={arena} encounter={focus} battleFloor={journey?.battleFloor}/> : <LfField />}
+          {arena ? <RouteBattleScenery arena={arena} encounter={focus} battleFloor={journey?.battleFloor} spectators={spectators}/> : <LfField />}
           {arena && spectators.map((n,i)=>{
             const pose=view.watchers?.[i], speaking=view.spectator?.[0]===n.id, size=ROUTE_RIDER_SIZE*arena.unit/WCFG.tile;
             return <div key={n.id} ref={el=>{els.current[n.id]=el}} data-trainer={n.id} className="absolute left-0 top-0 pointer-events-none"
