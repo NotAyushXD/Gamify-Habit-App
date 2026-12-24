@@ -406,18 +406,6 @@ button.sideline-bubble {pointer-events:auto;min-height:30px;cursor:pointer}
 <script src="vendor/react-dom.production.min.js"></script>
 <script>window.react = window.React; /* lucide-react's UMD build looks for a lowercase `react` global */</script>
 <script src="vendor/lucide-react.min.js"></script>
-<script src="vendor/babel.min.js"></script>
-<script>
-  // A new Android WebView holds its first frame until document load. Let
-  // the postcard reach the compositor before the synchronous JSX transform.
-  if (location.origin === "https://appassets.androidplatform.net") {
-    Babel.disableScriptTags();
-    window.addEventListener("load", () => {
-      requestAnimationFrame(() => requestAnimationFrame(() => Babel.transformScriptTags()));
-    }, {once:true});
-  }
-</script>
-
 <link rel="stylesheet" href="art/journey-ui.css">
 <link rel="stylesheet" href="art/world-utilities.css">
 <script src="art/vale-scenery.js"></script>
@@ -429,7 +417,7 @@ button.sideline-bubble {pointer-events:auto;min-height:30px;cursor:pointer}
 <script src="art/vale-people.js"></script>
 <script src="art/wild-moves.js"></script>
 <script src="art/vale-audio.js"></script>
-<script type="text/babel" data-presets="react">
+<script type="text/x-habit-quest" id="game-source">
 /* =============================================================================================
  * Habit Quest — web simulator of the Kotlin / Jetpack Compose app (com.ayushpant.habitquest).
  *  • UI: Compose screens → React + Tailwind, Material 3 scheme from ui/Theme.kt, Material icons → lucide.
@@ -9665,4 +9653,47 @@ function startCampaign() {
   }
 }
 startCampaign();
+</script>
+<script>
+(() => {
+  const key = "habit-quest:compiled";
+  const source = document.getElementById("game-source").textContent;
+  let hash = 2166136261;
+  for (let i = 0; i < source.length; i++) {
+    hash = Math.imul(hash ^ source.charCodeAt(i), 16777619);
+  }
+  const id = "7.23.5:" + source.length + ":" + (hash >>> 0);
+  function run(code) {
+    const script = document.createElement("script");
+    script.textContent = code;
+    document.body.appendChild(script);
+  }
+  function fail() {
+    document.getElementById("boot")?.remove();
+    document.documentElement.classList.remove("vale-entering");
+    document.getElementById("root").textContent = "The game could not start. Close it and open it again.";
+  }
+  function start() {
+    let cached;
+    try { cached = JSON.parse(localStorage.getItem(key)); } catch {} // Optional, including in private browsing.
+    if (cached?.id === id && typeof cached.code === "string" && cached.code) {
+      return run(cached.code);
+    }
+    const compiler = document.createElement("script");
+    compiler.src = "vendor/babel.min.js";
+    compiler.onerror = fail;
+    compiler.onload = () => {
+      let code;
+      try { code = Babel.transform(source, {presets:["react"], compact:true}).code; }
+      catch { return fail(); }
+      try { localStorage.setItem(key, JSON.stringify({id, code})); } catch {} // Quota must never block play.
+      run(code);
+    };
+    document.head.appendChild(compiler);
+  }
+  // Let Android paint the postcard before any synchronous compilation.
+  if (location.origin === "https://appassets.androidplatform.net") {
+    window.addEventListener("load", () => requestAnimationFrame(() => requestAnimationFrame(start)), {once:true});
+  } else start();
+})();
 </script>
