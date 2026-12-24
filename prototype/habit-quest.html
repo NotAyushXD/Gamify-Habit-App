@@ -4391,6 +4391,29 @@ function fieldCameraFor(map,size,foot,row,porch=false,wideIntro=false,storyShift
   const span=ValeIso.project(mapW,-mapH);
   const usual=cottage ? Math.min(1.73,1.055*size.w/span.x,size.h/(ValeIso.project(mapW,mapH).y+106))
     : indoor ? Math.min(1.65,Math.max(.83,size.w/380)) : Math.min(1.95,Math.max(1.28,size.w/520));
+  if (indoor && map.gym) {
+    const wall=1.6*WCFG.tile;
+    const corners=[[0,0],[mapW,0],[0,mapH],[mapW,mapH],[0,0,wall],[mapW,0,wall],[0,mapH,wall]]
+      .map(point=>ValeIso.project(...point));
+    const xs=corners.map(p=>p.x), ys=corners.map(p=>p.y);
+    const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys);
+    // The viewport already excludes the header. Reserve the HUD and thumb controls.
+    const side=10, hud=60, controls=124;
+    const width=size.w-2*side, height=size.h-hud-controls;
+    // A 360px phone has only 340px for the 543px projected floor. Below that
+    // phone width keep the same readable scale and pan within the walls.
+    const minimum=Math.min(.7,340/(right-left));
+    const zoom=Math.max(minimum,Math.min(usual,width/(right-left),height/(bottom-top)));
+    const player=ValeIso.project(foot.x,foot.y);
+    function offset(lo,hi,focus,available) {
+      const half=available/(2*zoom);
+      const center=hi-lo<=2*half ? (lo+hi)/2 : Math.max(lo+half,Math.min(hi-half,focus));
+      return (focus-center)*zoom;
+    }
+    const dx=offset(left,right,player.x,width);
+    const shift=(hud-controls)/2+offset(top,bottom,player.y,height);
+    return {zoom,shift,dx,matrix:ValeIso.camera(foot.x,foot.y,zoom,size.w,size.h,dx,shift)};
+  }
   const zoom=porch ? Math.min(1.98,Math.max(1.35,size.w/220),Math.max(1.24,size.h/320))
     : usual + approach*Math.max(0,Math.min(1.95,size.w/237,size.h/290)-usual);
   const shift=porch ? storyShift : size.h*(cottage ? .04 : .09-.06*approach);
@@ -5283,7 +5306,7 @@ function WorldScreen({ db, D, act, nav, now }) {
   const riderX=pos.x+offset.x, riderY=pos.y+offset.y;
   const routeFoot={x:(riderX+.5)*T,y:(riderY+.9375)*T};
   const storyShift=wideIntro ? (opening==="letter" ? 60 : 10) : size.h*(starter ? -.24 : opening==="letter" ? -.015 : -.075);
-  const {zoom:routeZoom,shift:cameraShift,matrix:routeMatrix}=fieldCameraFor(m,size,routeFoot,pos.y,porch,wideIntro,storyShift);
+  const {zoom:routeZoom,shift:cameraShift,dx:cameraX=0,matrix:routeMatrix}=fieldCameraFor(m,size,routeFoot,pos.y,porch,wideIntro,storyShift);
   const hr = now.min / 60, night = !indoor && (hr >= 20 || hr < 5.5);
   const tint = indoor ? "transparent" : night ? "rgba(64,101,168,.12)" : hr >= 17.5 ? "rgba(255,166,83,.075)" : hr < 7 ? "rgba(255,213,143,.07)" : "transparent";
   const dur = strideMs / 1000;
@@ -5566,7 +5589,7 @@ function WorldScreen({ db, D, act, nav, now }) {
         </div>
         {encounter && <section className={cx("focus-field",closing && "leaving")} aria-label={encounter.opponent ? "Trainer battle" : "Meadow encounter"} inert={closing ? "" : undefined}>
           <RouteEncounter db={db} D={D} act={act} now={now} params={{area:encounter.area,encounter,tint,battleFloor,prepareClinic,
-            routeView:!encounter.court && {zoom:routeZoom,footY:.5+cameraShift/size.h,trail}}} onExit={endEncounter} backRef={encounterBack} />
+            routeView:!encounter.court && {zoom:routeZoom,dx:cameraX,footY:.5+cameraShift/size.h,trail}}} onExit={endEncounter} backRef={encounterBack} />
         </section>}
       </div>
     </div>
@@ -7974,7 +7997,7 @@ function fieldEase(u) {
 // command panel, but the route uses the entire height of the game.
 function routeCamera(arena,view,{h,stage}) {
   const z=view.zoom*WCFG.tile/arena.unit;
-  const offset=ValeIso.unproject(0,(stage*view.footY-h/2)/z);
+  const offset=ValeIso.unproject(view.dx/z,(stage*view.footY-h/2)/z);
   return {x:arena.origin.x-offset.x,y:arena.origin.y-offset.y,z};
 }
 
