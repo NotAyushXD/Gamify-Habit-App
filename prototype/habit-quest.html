@@ -2922,6 +2922,54 @@ function nearestGoal(db, D) {
     (a.chapter <= 3 || db.world.badges.includes("c"+(a.chapter-1))));
   return set ? `1 creature left in the ${set.name} set.` : null;
 }
+// Look at actual dates, not the scoring streak (which may include a freeze).
+function partnerMemory(db,D) {
+  if (!D.form || db.partnerDay >= D.today) return null;
+  for (const {habit,done} of D.habits) {
+    if (!done) continue;
+    const dates = new Set(db.sessions.filter(s => s.habitId === habit.id &&
+      s.status === "CONFIRMED" && s.day <= D.today).map(s => s.day));
+    const previous = Math.max(...[...dates].filter(d => d < D.today));
+    if (!Number.isFinite(previous)) continue;
+    for (let d = previous+1; d < D.today; d++) {
+      if (D.c.S[habit.id]?.[d]?.sched) return "Welcome back. A short one today still counts.";
+    }
+    let run = 1;
+    while (dates.has(D.today-run)) run++;
+    if (run > 1) return `${run} days together on “${habit.name}”. I like our rhythm.`;
+    return `I’m glad we made time for “${habit.name}” again.`;
+  }
+  return null;
+}
+function PartnerNote({db,D,act}) {
+  const [note,setNote] = useState(null);
+  const line = partnerMemory(db,D);
+  useEffect(() => {
+    if (!line) return;
+    // Wait for the returning camp greeting and Android's boot cover to clear.
+    const show = () => {
+      if (document.getElementById("boot") || document.hidden) {
+        timer = setTimeout(show,300);
+        return;
+      }
+      setNote({day:D.today, text:line, friend:D.form});
+      act.rememberPartnerDay(D.today);
+    };
+    let timer = setTimeout(show,300);
+    return ()=>clearTimeout(timer);
+  },[line,D.today]);
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(()=>setNote(null),8500);
+    return ()=>clearTimeout(timer);
+  },[note]);
+  if (!note || note.day !== D.today || !D.confirmedToday) return null;
+  return <div data-partner-note role="status" style={{display:"flex",alignItems:"center",gap:10,
+    marginTop:6,padding:"8px 14px",background:"#173f37f2",color:"#fffaf0",borderRadius:16,fontSize:14,lineHeight:1.35,overflowWrap:"anywhere"}}>
+    <CreatureArt c={note.friend} size={44}/>
+    <div><strong style={{color:"#f9d890"}}>{note.friend.name}</strong><br/>{note.text}</div>
+  </div>;
+}
 function AlmostThere({db,D}) {
   const goal = nearestGoal(db,D);
   return goal && <div data-almost role="status" style={{background:"#fffaf0",color:"#214539",padding:"9px 14px",borderRadius:16,fontSize:13,lineHeight:1.4,boxShadow:"0 2px 12px #14352c20"}}>
@@ -5531,6 +5579,7 @@ function WorldScreen({ db, D, act, nav, now }) {
             {!showCampNews && !opening && !encounter && !msg && menu == null && !townMap && !party && shop == null && !starter &&
               <div style={{position:"absolute",top:64,left:12,right:12,zIndex:12,pointerEvents:"none",maxWidth:390,margin:"auto"}}>
                 <AlmostThere db={db} D={D}/>
+                <PartnerNote db={db} D={D} act={act}/>
               </div>}
             {showCampNews && !inCamp && !opening && <div role="status" className="camp-hint camp-news">
               <span><I.Tent size={15}/>{WillowCamp.milestones.includes(campDays)
@@ -6357,6 +6406,7 @@ function App({saved, roomRevision, firstRewardDay}) {
       else state.timer = setTimeout(flushSave,240);
     },
     saveWorld: (p) => upd((x) => campaignRevision.current === revision ? { ...x, world: { ...x.world, ...p } } : x),
+    rememberPartnerDay: day => upd(x => x.partnerDay >= day ? x : {...x,partnerDay:day}),
     markSeen: (k) => upd((x) => ({ ...x, world: { ...x.world, seen: [...new Set([...(x.world.seen || []), k])] } })),
     claimQuest: (day, q) => {
       if (day !== now.day || !q.done || q.claimed) return;

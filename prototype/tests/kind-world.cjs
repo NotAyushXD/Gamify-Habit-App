@@ -35,7 +35,21 @@ withAndroidWorld(async ({p, origin, errors, shot, stick, button}) => {
   await visit([]);
   const near=p.locator("[data-almost]");
   assert.equal(await near.count(),0);
+  await visit([-2,0]);
+  const note=p.locator("[data-partner-note]");
+  assert.match(await note.innerText(),/Welcome back/);
+  await shot("partner");
+  assert.deepEqual(await p.evaluate(()=>{
+    const db=JSON.parse(localStorage.seed).db, day=realToday();
+    const line=()=>partnerMemory(db,deriveToday(db,{day,min:680}));
+    delete db.partnerDay;
+    db.habits[0].days[weekday(day-1)]=false;
+    const off=line();
+    db.sessions[0].day=day-1;
+    return [off.includes("again"),line().includes("2 days together")];
+  }),[true,true]);
   await visit([0]);
+  assert.equal(await note.count(),0);
   assert.match(await near.innerText(),/1 more scheduled day.*Lio/);
   await shot("almost");
   assert.equal(await p.evaluate(()=>{
@@ -52,6 +66,8 @@ withAndroidWorld(async ({p, origin, errors, shot, stick, button}) => {
   await shot("area-sets");
   await visit([]);
   assert.equal(await near.count(),0);
+  await visit([-2,0]);
+  assert.equal(await note.count(),0);
   console.log("Old save, nearest goal, caught set, and undo passed");
   assert.deepEqual(errors,[]);
 }).catch(e=>{console.error(e);process.exitCode=1});
