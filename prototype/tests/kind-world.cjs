@@ -44,6 +44,8 @@ withAndroidWorld(async ({p, origin, errors, shot, stick, button}) => {
   const note=p.locator("[data-partner-note]");
   assert.match(await note.innerText(),/Welcome back/);
   await shot("partner");
+  assert.equal(await p.locator("[data-almost]").count(),0);
+  assert.equal(await button("View today’s postcard").count(),0);
   assert.deepEqual(await p.evaluate(()=>{
     const db=JSON.parse(localStorage.seed).db, day=realToday();
     const line=()=>partnerMemory(db,deriveToday(db,{day,min:680}));
@@ -57,6 +59,9 @@ withAndroidWorld(async ({p, origin, errors, shot, stick, button}) => {
   assert.equal(await note.count(),0);
   assert.match(await near.innerText(),/1 more scheduled day.*Lio/);
   await shot("almost");
+  assert.equal(await button("View today’s postcard").count(),0);
+  await button("Dismiss goal").click();
+  assert.equal(await near.count(),0);
   const cardState=()=>p.evaluate(()=>JSON.parse(localStorage.seed).db.postcards);
   const first=await cardState();
   assert.equal(first.length,1);

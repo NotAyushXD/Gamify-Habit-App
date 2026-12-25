@@ -3096,7 +3096,7 @@ function partnerMemory(db,D) {
   }
   return null;
 }
-function PartnerNote({db,D,act}) {
+function PartnerNote({db,D,act,onShowing}) {
   const [note,setNote] = useState(null);
   const line = partnerMemory(db,D);
   useEffect(() => {
@@ -3109,13 +3109,14 @@ function PartnerNote({db,D,act}) {
       }
       setNote({day:D.today, text:line, friend:D.form});
       act.rememberPartnerDay(D.today);
+      onShowing(true);
     };
     let timer = setTimeout(show,300);
     return ()=>clearTimeout(timer);
   },[line,D.today]);
   useEffect(() => {
     if (!note) return;
-    const timer = setTimeout(()=>setNote(null),8500);
+    const timer = setTimeout(()=>{setNote(null);onShowing(false);},8500);
     return ()=>clearTimeout(timer);
   },[note]);
   if (!note || note.day !== D.today || !D.confirmedToday) return null;
@@ -3124,10 +3125,38 @@ function PartnerNote({db,D,act}) {
     <div><strong>{note.friend.name}</strong><br/>{note.text}</div>
   </div>;
 }
-function AlmostThere({db,D}) {
+function AlmostThere({db,D,onClose}) {
   const goal = nearestGoal(db,D);
   return goal && <div data-almost role="status">
-    <strong>Almost there</strong> · {goal}
+    <span><strong>Almost there</strong> · {goal}</span>
+    {onClose && <button type="button" aria-label="Dismiss goal" onClick={onClose}><I.X size={15}/></button>}
+  </div>;
+}
+// Over the town, show one message at a time so the buildings stay visible: the partner's note, then the
+// nearest goal, then today's postcard. What has been seen is remembered, as the World reloads on each visit.
+function TrailNotes({db,D,act,nav}) {
+  const read = key => { try { return localStorage.getItem("habit-quest:"+key); } catch (e) { return null; } };
+  const [noteShowing,setNoteShowing] = useState(false);
+  const [goalSeen,setGoalSeen] = useState(()=>read("goal-seen"));
+  const [cardSeen,setCardSeen] = useState(()=>read("postcard-seen"));
+  const remember = (key,value,set) => { try { localStorage.setItem("habit-quest:"+key,value); } catch (e) {} set(value); };
+  const goal = nearestGoal(db,D), goalId = goal && D.today+" "+goal;
+  const noteBusy = noteShowing || !!partnerMemory(db,D);
+  const showGoal = !noteBusy && !!goal && goalSeen !== goalId;
+  const showCard = !noteBusy && !showGoal && db.postcards?.[0]?.day === D.today && cardSeen !== String(D.today);
+  useEffect(() => {
+    if (!showGoal) return;
+    const timer = setTimeout(()=>remember("goal-seen",goalId,setGoalSeen),8000);
+    return ()=>clearTimeout(timer);
+  },[showGoal,goalId]);
+  return <div className="paper-trail">
+    <PartnerNote db={db} D={D} act={act} onShowing={setNoteShowing}/>
+    {showGoal && <AlmostThere db={db} D={D} onClose={()=>remember("goal-seen",goalId,setGoalSeen)}/>}
+    {showCard && <button type="button" className="paper-post-link"
+      onClick={()=>{remember("postcard-seen",String(D.today),setCardSeen);nav.push("post");}}>
+      View today’s postcard
+    </button>}
+    {db.focus && <FocusLink focus={db.focus} nav={nav}/>}
   </div>;
 }
 function whereToFind(id) {
@@ -5751,15 +5780,7 @@ function WorldScreen({ db, D, act, nav, now }) {
               <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-2 h-8 flex items-center gap-1 font-retro text-[19px] leading-none tabular-nums text-fg" aria-label={`${w.badges.length} of 8 crests`}><I.Award size={15}/> {w.badges.length}/8</div>
             </div>
             {!showCampNews && !opening && !encounter && !msg && menu == null && !townMap && !party && shop == null && !starter &&
-              <div className="paper-trail">
-                <AlmostThere db={db} D={D}/>
-                <PartnerNote db={db} D={D} act={act}/>
-                {db.postcards?.[0]?.day === D.today && <button type="button" onClick={()=>nav.push("post")}
-                  className="paper-post-link">
-                  View today’s postcard
-                </button>}
-                {db.focus && <FocusLink focus={db.focus} nav={nav}/>}
-              </div>}
+              <TrailNotes db={db} D={D} act={act} nav={nav}/>}
             {showCampNews && !inCamp && !opening && <div role="status" className="camp-hint camp-news">
               <span><I.Tent size={15}/>{WillowCamp.milestones.includes(campDays)
                 ? camp.news : comp.name+"’s camp · "+campCount}</span>

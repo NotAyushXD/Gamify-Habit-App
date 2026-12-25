@@ -826,7 +826,8 @@
 .paper-postcard img {border-radius:8px}
 .paper-trail {position:absolute;top:64px;left:12px;right:12px;z-index:12;pointer-events:none;max-width:390px;margin:auto;display:flex;flex-wrap:wrap;gap:6px}
 [data-almost],[data-partner-note] {display:flex;align-items:center;gap:8px;padding:9px 12px;font-size:13px;line-height:1.4;overflow-wrap:anywhere;box-shadow:0 2px 8px #14352c15}
-[data-almost] {display:block}
+[data-almost] > span {flex:1;min-width:0}
+[data-almost] > button {flex:none;pointer-events:auto;border:0;background:transparent;color:inherit;display:grid;place-items:center;width:32px;height:32px;margin:-6px -8px -6px 0}
 .paper-trail :is([data-partner-note],[data-almost]) {flex-basis:100%;background:color-mix(in srgb,var(--vale-card) 95%,transparent)}
 [data-area-sets] {padding:0 14px;margin-bottom:16px}
 [data-area-sets] details+details {border-top:1px solid var(--vale-line)}
