@@ -9,6 +9,8 @@ withAndroidWorld(async ({p, origin, errors, shot, stick, button}) => {
   // A legacy campaign with no partner notes, timer or postcard data.
   await p.evaluate(()=>{
     const day=realToday(), db=emptyDb(day-10);
+    // A reproducible postcard date, with no mocks of the draw or scoring.
+    while (thash(day,db.world.since)%3!==0) db.world.since--;
     Object.assign(db,{starter:"cindle",companion:"cindle",owned:[{id:"cindle",day:day-8}],
       seenWelcome:true,starterChosen:true,journeyDay:day-8});
     Object.assign(db.world,{map:"willowby",x:10,y:27,dir:"up",seen:["prologue","ch1","ch2"],
@@ -35,6 +37,7 @@ withAndroidWorld(async ({p, origin, errors, shot, stick, button}) => {
   await visit([]);
   const near=p.locator("[data-almost]");
   assert.equal(await near.count(),0);
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.seed).db.postcards),undefined);
   await visit([-2,0]);
   const note=p.locator("[data-partner-note]");
   assert.match(await note.innerText(),/Welcome back/);
@@ -52,6 +55,32 @@ withAndroidWorld(async ({p, origin, errors, shot, stick, button}) => {
   assert.equal(await note.count(),0);
   assert.match(await near.innerText(),/1 more scheduled day.*Lio/);
   await shot("almost");
+  const cardState=()=>p.evaluate(()=>JSON.parse(localStorage.seed).db.postcards);
+  const first=await cardState();
+  assert.equal(first.length,1);
+  await button("View today’s postcard").click();
+  await p.getByRole("region",{name:"Postcards"}).waitFor();
+  await p.locator('[aria-label="Postcards"] img[alt="Willowby Town"]').evaluate(img=>img.decode());
+  await p.waitForTimeout(400);
+  await shot("postcard");
+  await button("Back").click();
+  await stick.waitFor();
+  assert.equal(await p.evaluate(()=>{
+    const db=JSON.parse(localStorage.seed).db, day=realToday();
+    const points=deriveToday(db,{day,min:680}).totalPoints;
+    const edited={...db,sessions:db.sessions.map(s=>({...s,start:551,id:912}))};
+    if (collectPostcard(edited,day)!==edited) return false;
+    delete db.postcardDay;
+    delete db.postcards;
+    const pending={...db,sessions:db.sessions.map(s=>({...s,status:"SUGGESTED"}))};
+    if (collectPostcard(pending,day)!==pending || nearestGoal(pending,deriveToday(pending,{day,min:680}))) return false;
+    const win=collectPostcard(db,day);
+    if (win.postcards.length!==1 || deriveToday(win,{day,min:680}).totalPoints!==points) return false;
+    while(thash(day,db.world.since)%3===0)db.world.since--;
+    const miss=collectPostcard(db,day);
+    return !miss.postcards && collectPostcard(miss,day)===miss &&
+      deriveToday(miss,{day,min:680}).totalPoints===points;
+  }),true);
   assert.equal(await p.evaluate(()=>{
     const db=JSON.parse(localStorage.seed).db;
     db.world.badges=GYMS.map(g=>g.id);
@@ -65,9 +94,12 @@ withAndroidWorld(async ({p, origin, errors, shot, stick, button}) => {
   await p.locator("[data-area-sets] summary").filter({hasText:"Hilltop Meadow"}).first().click();
   await shot("area-sets");
   await visit([]);
+  assert.deepEqual(await cardState(),first);
   assert.equal(await near.count(),0);
   await visit([-2,0]);
   assert.equal(await note.count(),0);
+  assert.deepEqual(await cardState(),first);
+  console.log("Postcard preserved through edit, undo, and re-confirmation");
   console.log("Old save, nearest goal, caught set, and undo passed");
   await visit([]);
   const focus=async()=>{
@@ -94,6 +126,9 @@ withAndroidWorld(async ({p, origin, errors, shot, stick, button}) => {
   await p.clock.setFixedTime(new Date((await read()).focus.end+1000));
   await button("Confirm on Today").waitFor();
   await shot("confirm");
+  // WebView intercepts this URL before navigation and displays native Today.
+  await p.route("**/native/today",r=>r.fulfill({status:204}));
+  await Promise.all([p.waitForRequest("**/native/today"),button("Confirm on Today").click()]);
   assert.equal((await read()).sessions.length,0);
   await visit([0]);
   assert.equal((await read()).focus,null);

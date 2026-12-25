@@ -2300,6 +2300,44 @@ function FocusHome({db,D,act,nav}) {
     </div>
   </section>;
 }
+// A dated print from a place the player has reached. No session IDs, times or
+// scores in the draw. Keep both outcomes, even if the underlying log is edited.
+function collectPostcard(db,day) {
+  if (db.postcardDay >= day || !db.sessions.some(s=>s.day===day && s.status==="CONFIRMED")) return db;
+  const next = {...db,postcardDay:day};
+  const draw = thash(day,db.world.since);
+  if (draw % 3 !== 0) return next;
+  const chapter = chapterAt(MAPS[db.world.map],db.world.y);
+  const card = {day,chapter,partner:db.companion};
+  return {...next,postcards:[card,...(db.postcards || [])]};
+}
+function Postcards({cards}) {
+  const [index,setIndex] = useState(0);
+  if (!cards?.length) return null;
+  const card = cards[Math.min(index,cards.length-1)], place = ValeChapters[card.chapter];
+  return <section aria-label="Postcards" style={{marginBottom:18}}>
+    <div style={{padding:10,background:"#fffbef",color:"#24473c",borderRadius:5,boxShadow:"0 2px 10px #3d362628"}}>
+      <div style={{position:"relative"}}>
+        <img src={place.view} alt={place.name} style={{width:"100%",height:158,objectFit:"cover"}}/>
+        <svg width="48" height="54" viewBox="-24 -27 48 54" aria-hidden="true"
+          style={{position:"absolute",right:10,top:10,background:"#fff9ed",border:"3px dotted "+place.ink,transform:"rotate(6deg)"}}>
+          <path d={place.mark} stroke={place.ink} strokeWidth="2" fill="none"/>
+        </svg>
+      </div>
+      <div style={{padding:"10px 4px",display:"flex",alignItems:"center",gap:12}}>
+        {card.partner && <CreatureArt c={creature(card.partner)} size={50}/>}
+        <div><div style={{fontFamily:"Georgia,serif",fontSize:22}}>{place.name}</div>
+          <small>{fmtShort(card.day)} · {dd(card.day).getUTCFullYear()}{card.partner && " · with "+creature(card.partner).name}</small>
+        </div>
+      </div>
+    </div>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginTop:10,fontSize:13}}>
+      <strong>Postcard {cards.length-index} of {cards.length}</strong>
+      {index+1<cards.length && <Btn kind="text" onClick={()=>setIndex(index+1)}>Older</Btn>}
+      {index>0 && <Btn kind="text" onClick={()=>setIndex(index-1)}>Newer</Btn>}
+    </div>
+  </section>;
+}
 function FieldPost({db, D, nav}) {
   const letters = [];
   for (const gym of GYMS) {
@@ -2310,6 +2348,7 @@ function FieldPost({db, D, nav}) {
   const latest = letters[letters.length-1];
   const move = ValePracticeMoves[db.starter];
   return <Card className="p-4">
+    <Postcards cards={db.postcards}/>
     {latest && move && !db.world.badges.includes("c2") && <p className="mb-2 text-[13px] text-onsv">Bram’s lesson · {move} hits for neutral damage against every type.</p>}
     {latest && <details key={latest.text} open className="mb-2">
       <summary className="cursor-pointer font-semibold">Field post · {latest.area}</summary>
@@ -5662,6 +5701,10 @@ function WorldScreen({ db, D, act, nav, now }) {
               <div style={{position:"absolute",top:64,left:12,right:12,zIndex:12,pointerEvents:"none",maxWidth:390,margin:"auto"}}>
                 <AlmostThere db={db} D={D}/>
                 <PartnerNote db={db} D={D} act={act}/>
+                {db.postcards?.[0]?.day === D.today && <button type="button" onClick={()=>nav.push("post")}
+                  style={{pointerEvents:"auto",marginTop:6,marginRight:6,borderRadius:18,background:"#fffaf0",color:"#284c40",fontSize:13,padding:"9px 14px"}}>
+                  View today’s postcard
+                </button>}
                 {db.focus && <FocusLink focus={db.focus} nav={nav}/>}
               </div>}
             {showCampNews && !inCamp && !opening && <div role="status" className="camp-hint camp-news">
@@ -6362,6 +6405,9 @@ function App({saved, roomRevision, firstRewardDay}) {
     if (db.focus && db.sessions.some(s=>s.habitId===db.focus.habitId &&
         s.day===db.focus.day && s.status==="CONFIRMED")) setDb(x=>x.focus===db.focus ? {...x,focus:null} : x);
   },[db.focus,db.sessions]);
+  useEffect(()=>{
+    if (D.confirmedToday && !(db.postcardDay >= D.today)) setDb(x=>collectPostcard(x,D.today));
+  },[D.confirmedToday,D.today,db.postcardDay]);
   const prevD = useRef(null);
   useEffect(() => {
     const before=prevD.current;
