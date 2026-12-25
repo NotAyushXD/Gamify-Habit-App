@@ -69,5 +69,55 @@ withAndroidWorld(async ({p, origin, errors, shot, stick, button}) => {
   await visit([-2,0]);
   assert.equal(await note.count(),0);
   console.log("Old save, nearest goal, caught set, and undo passed");
+  await visit([]);
+  const focus=async()=>{
+    await button("Journey menu").click();
+    await p.getByRole("menuitem",{name:"Focus together"}).click();
+    await button("5 min").click();
+    await button("Start focus").click();
+    await p.getByRole("timer").waitFor();
+  };
+  const read=()=>p.evaluate(()=>JSON.parse(localStorage.seed).db);
+  await focus();
+  await p.waitForTimeout(450);
+  await shot("focus");
+  const active=await read();
+  await button("Back").click();
+  await visit([]);
+  assert.deepEqual((await read()).focus,active.focus);
+  await p.getByRole("button",{name:/Focus ·/}).click();
+  await button("Cancel timer").click();
+  await stick.waitFor();
+  assert.equal((await read()).focus,null);
+  assert.equal((await read()).sessions.length,0);
+  await focus();
+  await p.clock.setFixedTime(new Date((await read()).focus.end+1000));
+  await button("Confirm on Today").waitFor();
+  await shot("confirm");
+  assert.equal((await read()).sessions.length,0);
+  await visit([0]);
+  assert.equal((await read()).focus,null);
+  console.log("Focus persisted, cancelled freely and waited for confirmation");
+  // In the standalone game the confirmation goes through the existing manual tick.
+  const web=await p.context().browser().newPage({offline:true,viewport:{width:412,height:780}});
+  web.on("pageerror",e=>errors.push(e.message));
+  web.on("console",m=>{if(m.type()==="error")errors.push(m.text())});
+  await web.addInitScript(db=>{
+    db.focus.end=Date.now()-1;
+    localStorage.setItem("habit-quest:campaign:v1",JSON.stringify({version:1,calendarDay:db.focus.day,
+      db,now:{day:db.focus.day,min:510},tab:"world"}));
+  },active);
+  const path=require("node:path"), root=path.resolve(process.argv[2] || __dirname+"/..");
+  await web.route("https://vale.test/**",route=>route.fulfill({
+    path:path.join(root,new URL(route.request().url()).pathname)
+  }));
+  await web.goto("https://vale.test/habit-quest.html#world");
+  await web.getByRole("button",{name:/Time’s up/}).click();
+  const sessions=()=>web.evaluate(()=>JSON.parse(localStorage.getItem("habit-quest:campaign:v1")).db.sessions);
+  assert.equal((await sessions()).length,0);
+  await web.getByRole("button",{name:"Confirm habit"}).click();
+  await web.waitForFunction(()=>JSON.parse(localStorage.getItem("habit-quest:campaign:v1")).db.focus===null);
+  assert.deepEqual((await sessions()).map(s=>s.status),["CONFIRMED"]);
+  await web.close();
   assert.deepEqual(errors,[]);
 }).catch(e=>{console.error(e);process.exitCode=1});

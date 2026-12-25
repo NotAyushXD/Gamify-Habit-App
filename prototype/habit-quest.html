@@ -2220,6 +2220,86 @@ const SectionHead = ({ title, right }) => (
   <div className="vale-section flex items-baseline justify-between px-1 mb-2"><h2 className="text-[17px] font-bold text-fg tracking-tight">{title}</h2>{right && <span className="text-[13px] font-semibold text-onsv tabular-nums">{right}</span>}</div>
 );
 
+function useFocusSeconds(focus) {
+  const [now,setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!focus) return;
+    const update = () => setNow(Date.now());
+    update();
+    const timer = setInterval(update,1000);
+    document.addEventListener("visibilitychange",update);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange",update); };
+  },[focus]);
+  return focus ? Math.max(0,Math.ceil((focus.end-Math.max(now,Date.now()))/1000)) : 0;
+}
+const focusClock = seconds => Math.floor(seconds/60) + ":" + String(seconds%60).padStart(2,"0");
+function FocusLink({focus,nav}) {
+  const seconds = useFocusSeconds(focus);
+  return <button type="button" onClick={()=>nav.push("focus")} style={{pointerEvents:"auto",background:"#22483f",
+    color:"white",padding:"10px 16px",borderRadius:24,fontSize:14}}>
+    {focus ? seconds ? "Focus · "+focusClock(seconds) : "Time’s up · Review habit" : "Focus together"}
+  </button>;
+}
+function FocusHome({db,D,act,nav}) {
+  const focus = db.focus, seconds = useFocusSeconds(focus);
+  const available = D.habits.filter(h=>!h.done && !h.inProgress);
+  const [selected,select] = useState(null);
+  const [minutes,setMinutes] = useState(10);
+  const habit = focus ? D.habits.find(h=>h.habit.id===focus.habitId)
+    : available.find(h=>h.habit.id===selected) || available[0];
+  const friend = focus ? creature(focus.partner) : D.form;
+  const finish = () => {
+    if (Date.now()<focus.end || !habit || habit.done) return;
+    if (ANDROID_WORLD) return nav.tab("today");
+    act.tick(habit.habit.id);
+    act.setFocus(null);
+    nav.back();
+  };
+  return <section className="h-full overflow-y-auto">
+    <TopBar title="Focus together" onBack={nav.back}/>
+    <div style={{maxWidth:440,margin:"0 auto",padding:"4px 20px 28px",textAlign:"center"}}>
+      <div style={{position:"relative",overflow:"hidden",borderRadius:24,background:"#e8cf9d"}}>
+        <svg viewBox="0 0 340 205" width="100%" aria-hidden="true">
+          <defs><linearGradient id="home-light" x2="0" y2="1"><stop stopColor="#87c6cb"/><stop offset="1" stopColor="#ffecbd"/></linearGradient></defs>
+          <path fill="#a77550" d="M0 135H340V205H0z"/>
+          {[0,1,2,3,4].map(i=><path key={i} d={`M0 ${140+16*i}h340`} stroke="#744934" opacity=".45"/>)}
+          <rect x="93" y="12" width="154" height="108" rx="5" fill="url(#home-light)" stroke="#775039" strokeWidth="7"/>
+          <circle cx="198" cy="45" r="15" fill="#fff4c3"/>
+          <path fill="#668f78" d="M97 87Q140 38 186 87Q217 57 243 70V117H97Z"/>
+          <path d="M170 14V120M96 61H244M83 121H257" stroke="#815536" strokeWidth="6"/>
+          <path d="M18 165L61 145H279L322 165L278 192H62Z" fill="#30675c" stroke="#f4d497" strokeWidth="4"/>
+          <path d="M47 122Q7 77 41 92L53 112Q67 65 78 91L55 128" fill="#497851"/>
+          <path d="M29 119H73L66 149H37Z" fill="#bc6240"/>
+          <path d="M257 142h48v9h-48zM262 132h37v9h-37z" fill="#643f2e"/>
+          <path d="M258 146h45M263 136h34" stroke="#fff2cc" strokeWidth="4"/>
+        </svg>
+        {friend && <div style={{position:"absolute",bottom:"17%",left:"50%",transform:"translateX(-50%)"}}>
+          <CreatureArt c={friend} size={108} artHeight={82} mood="resting"/>
+        </div>}
+      </div>
+      <p style={{margin:"16px 0",fontSize:14}}>Willowby · {friend ? "At home with "+friend.name : "Choose your first partner to sit together."}</p>
+      {focus ? <>
+        <strong>{habit?.habit.name || "Habit unavailable"}</strong>
+        <div role="timer" style={{fontSize:56,fontVariantNumeric:"tabular-nums",fontFamily:"Georgia,serif"}}>{focusClock(seconds)}</div>
+        {!habit || habit.done || focus.day!==D.today ? <p>{habit?.done ? "Already checked in." : "Review this session in your history."}</p>
+          : seconds ? <p>You can leave this screen. Your timer will keep going.</p>
+          : <><p style={{marginBottom:16}}>Did you finish “{habit.habit.name}”?</p>
+            <Btn full onClick={finish}>{ANDROID_WORLD ? "Confirm on Today" : "Confirm habit"}</Btn></>}
+        <Btn kind="text" onClick={()=>{act.setFocus(null);nav.back();}}>{seconds ? "Cancel timer" : "Close without logging"}</Btn>
+      </> : friend && (habit ? <>
+        <select aria-label="Focus habit" value={habit.habit.id} onChange={e=>select(available.find(h=>String(h.habit.id)===e.target.value)?.habit.id)}
+          style={{width:"100%",borderRadius:14,padding:14,border:"1px solid #97ab9d",background:"transparent"}}>
+          {available.map(({habit:h})=><option key={h.id} value={h.id}>{h.name}</option>)}
+        </select>
+        <div style={{display:"flex",gap:8,justifyContent:"center",margin:"18px 0"}}>
+          {[5,10,25].map(n=><Btn key={n} kind={minutes===n?"filled":"outlined"} aria-pressed={minutes===n} onClick={()=>setMinutes(n)}>{n} min</Btn>)}
+        </div>
+        <Btn full onClick={()=>act.setFocus({habitId:habit.habit.id,day:D.today,partner:friend.id,end:Date.now()+minutes*60000})}>Start focus</Btn>
+        <p style={{fontSize:13,marginTop:14}}>Only you can confirm a check-in.</p>
+      </> : <p>No open habits right now.</p>)}
+    </div>
+  </section>;
+}
 function FieldPost({db, D, nav}) {
   const letters = [];
   for (const gym of GYMS) {
@@ -2274,6 +2354,7 @@ function TodayScreen({ D, db, now, act, nav, hop }) {
         <div className="px-4 pt-3 flex flex-col gap-5">
 
           <AlmostThere db={db} D={D}/>
+          {D.form && (open.length>0 || db.focus) && <FocusLink focus={db.focus} nav={nav}/>}
           {db.starterPending && <StarterCard onChoose={act.chooseStarter} />}
           {nudge && <div className="text-[14px] text-fg/85 text-center px-3 -mt-2" style={{ textWrap: "balance" }}>{nudge.replace(/^\S+\s/, "")}</div>}
           {(D.capToday.habits > CFG.capHabits || D.capToday.tasks > CFG.capTasks) && <div className="rounded-2xl bg-sv px-4 py-2.5 text-[12.5px] text-onsv text-center -mt-2">Daily reward limit reached: the first {CFG.capHabits} habits and {CFG.capTasks} tasks each day earn coins, steps, balls and XP. Extra ones still count for your streaks.</div>}
@@ -4224,7 +4305,7 @@ const Butterfly = ({ x, y, color, delay }) => (
 );
 
 /* ---------- Story routes and meadow trailheads ---------- */
-const MENU = ["Story", "Party", WillowCamp.name, "Companidex", "Bag", "Practice match", "Battle Tower", "Field post", "Journal", "Town map", "How it works", "Save", "Close"];
+const MENU = ["Story", "Party", WillowCamp.name, "Companidex", "Bag", "Practice match", "Battle Tower", "Field post", "Journal", "Town map", "How it works", "Focus together", "Save", "Close"];
 const ROUTE_RIDER_SIZE = 47;
 const ROUTE_RIDER_HEIGHT = ROUTE_RIDER_SIZE * 1.12;
 const FIELD_RIDER_HEIGHT = 57;
@@ -5191,6 +5272,7 @@ function WorldScreen({ db, D, act, nav, now }) {
     else if (item === "Story") storyNow();
     else if (item === "Party") { if (!comp) say({ who: "Party", icon: "🎒", text: "No partner yet. Talk to Nana Rue: she’ll introduce you to her three couriers." }); else setParty(0); }
     else if (item === "Companidex") nav.tab("companion");
+    else if (item === "Focus together") nav.push("focus");
     else if (item === "Field post") nav.push("post");
     else if (item === "Practice match") practiceMatch();
     else if (item === "Battle Tower") {
@@ -5580,6 +5662,7 @@ function WorldScreen({ db, D, act, nav, now }) {
               <div style={{position:"absolute",top:64,left:12,right:12,zIndex:12,pointerEvents:"none",maxWidth:390,margin:"auto"}}>
                 <AlmostThere db={db} D={D}/>
                 <PartnerNote db={db} D={D} act={act}/>
+                {db.focus && <FocusLink focus={db.focus} nav={nav}/>}
               </div>}
             {showCampNews && !inCamp && !opening && <div role="status" className="camp-hint camp-news">
               <span><I.Tent size={15}/>{WillowCamp.milestones.includes(campDays)
@@ -6274,6 +6357,11 @@ function App({saved, roomRevision, firstRewardDay}) {
     return () => { window.removeEventListener("pagehide",flushSave); document.removeEventListener("visibilitychange",visibility); };
   }, []);
   const D = useMemo(() => deriveToday(db, now), [db, now.day]);
+  // Android confirms in Room on Today. A timer is never a session or a score.
+  useEffect(()=>{
+    if (db.focus && db.sessions.some(s=>s.habitId===db.focus.habitId &&
+        s.day===db.focus.day && s.status==="CONFIRMED")) setDb(x=>x.focus===db.focus ? {...x,focus:null} : x);
+  },[db.focus,db.sessions]);
   const prevD = useRef(null);
   useEffect(() => {
     const before=prevD.current;
@@ -6406,6 +6494,7 @@ function App({saved, roomRevision, firstRewardDay}) {
       else state.timer = setTimeout(flushSave,240);
     },
     saveWorld: (p) => upd((x) => campaignRevision.current === revision ? { ...x, world: { ...x.world, ...p } } : x),
+    setFocus: focus => upd(x=>({...x,focus})),
     rememberPartnerDay: day => upd(x => x.partnerDay >= day ? x : {...x,partnerDay:day}),
     markSeen: (k) => upd((x) => ({ ...x, world: { ...x.world, seen: [...new Set([...(x.world.seen || []), k])] } })),
     claimQuest: (day, q) => {
@@ -6595,6 +6684,7 @@ function App({saved, roomRevision, firstRewardDay}) {
 
   let screen;
   switch (top.route) {
+    case "focus": screen = <FocusHome db={db} D={D} act={act} nav={nav}/>; break;
     case "post": screen = <section className="h-full overflow-y-auto"><TopBar title="Field post" onBack={ANDROID_WORLD ? nav.back : undefined}/><FieldPost db={db} D={D} nav={nav}/><a className="block px-4 py-3 font-semibold text-primary" href="habit-quest-characters.html">Open field guide</a></section>; break;
     case "today": screen = <TodayScreen D={D} db={db} now={now} act={act} nav={nav} hop={hop} />; break;
     case "journal": case "progress": screen = <JournalScreen db={db} D={D} act={act} nav={nav} />; break;
