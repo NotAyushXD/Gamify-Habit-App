@@ -2273,6 +2273,7 @@ function TodayScreen({ D, db, now, act, nav, hop }) {
         </div>
         <div className="px-4 pt-3 flex flex-col gap-5">
 
+          <AlmostThere db={db} D={D}/>
           {db.starterPending && <StarterCard onChoose={act.chooseStarter} />}
           {nudge && <div className="text-[14px] text-fg/85 text-center px-3 -mt-2" style={{ textWrap: "balance" }}>{nudge.replace(/^\S+\s/, "")}</div>}
           {(D.capToday.habits > CFG.capHabits || D.capToday.tasks > CFG.capTasks) && <div className="rounded-2xl bg-sv px-4 py-2.5 text-[12.5px] text-onsv text-center -mt-2">Daily reward limit reached: the first {CFG.capHabits} habits and {CFG.capTasks} tasks each day earn coins, steps, balls and XP. Extra ones still count for your streaks.</div>}
@@ -2901,6 +2902,32 @@ function dexState(db) {
   const seen = new Set([...caught, ...(db.dex || [])]);
   return { caught, seen, owner };
 }
+// Sets follow the regular encounter tables. Rare visitors and evolutions stay in the full dex.
+function areaSets(db) {
+  const {caught} = dexState(db);
+  return REGION_LIST.flatMap(r => (r.areas || [r]).filter(a => a.wild?.length).map(a => {
+    const ids = [...new Set(a.wild)];
+    return {name:a.name, chapter:a.chapter, ids, count:ids.filter(id => caught.has(id)).length};
+  }));
+}
+function nearestGoal(db, D) {
+  if (!D.confirmedToday) return null;
+  const gym = GYMS.find(g => !db.world.badges.includes(g.id));
+  if (gym && chapterProgress(db,D,gym).remaining === 1) {
+    const ready = gym.students.every((_,i) => db.world.beaten[gym.id+"-s"+i] != null);
+    return ready ? `1 more scheduled day to challenge ${gym.leader}.`
+      : `1 more scheduled day for the last letter from ${gym.leader}.`;
+  }
+  const set = areaSets(db).find(a => a.count === a.ids.length-1 &&
+    (a.chapter <= 3 || db.world.badges.includes("c"+(a.chapter-1))));
+  return set ? `1 creature left in the ${set.name} set.` : null;
+}
+function AlmostThere({db,D}) {
+  const goal = nearestGoal(db,D);
+  return goal && <div data-almost role="status" style={{background:"#fffaf0",color:"#214539",padding:"9px 14px",borderRadius:16,fontSize:13,lineHeight:1.4,boxShadow:"0 2px 12px #14352c20"}}>
+    <strong>Almost there</strong> · {goal}
+  </div>;
+}
 function whereToFind(id) {
   const out = [], l = lineOf(id), i = l.indexOf(id);
   if (STARTERS.includes(id)) out.push("Choose one starter with Nana Rue. You can catch the others on your journey.");
@@ -2962,6 +2989,18 @@ function Companidex({ db, act, open, setOpen }) {
   const left = DEX.length - st.caught.size;
   return (
     <section>
+      <SectionHead title="Area sets" right="Regular encounters" />
+      <div data-area-sets style={{marginBottom:16}}>
+        {areaSets(db).map(({name,ids,count}) => <details key={name} style={{borderBottom:"1px solid #82988844",padding:"10px 0"}}>
+          <summary style={{cursor:"pointer",fontSize:14}}><strong style={{float:"right"}}>{count} of {ids.length}</strong>{name}</summary>
+          <div style={{display:"flex",flexWrap:"wrap",gap:8,paddingTop:10}}>
+            {ids.map(id => <button key={id} onClick={()=>setOpen(creature(id))} style={{width:"30%",fontSize:12,display:"grid",justifyItems:"center",gap:4}}>
+              <CreatureArt c={creature(id)} size={48} grey={!st.caught.has(id)}/>
+              {st.caught.has(id) ? "✓ " : ""}{creature(id).name}
+            </button>)}
+          </div>
+        </details>)}
+      </div>
       <SectionHead title="Creature collection" right={`Caught ${st.caught.size} of ${DEX.length}`} />
       {types.length > 1 && <div className="flex gap-1.5 overflow-x-auto thin-scroll pb-2 -mx-1 px-1">
         {[["ALL", "All"], ...types.map((t) => [t.key, `${t.emoji} ${t.label}`])].map(([k, label]) => (
@@ -5489,6 +5528,10 @@ function WorldScreen({ db, D, act, nav, now }) {
               </button>
               <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-2 h-8 flex items-center gap-1 font-retro text-[19px] leading-none tabular-nums text-fg" aria-label={`${w.badges.length} of 8 crests`}><I.Award size={15}/> {w.badges.length}/8</div>
             </div>
+            {!showCampNews && !opening && !encounter && !msg && menu == null && !townMap && !party && shop == null && !starter &&
+              <div style={{position:"absolute",top:64,left:12,right:12,zIndex:12,pointerEvents:"none",maxWidth:390,margin:"auto"}}>
+                <AlmostThere db={db} D={D}/>
+              </div>}
             {showCampNews && !inCamp && !opening && <div role="status" className="camp-hint camp-news">
               <span><I.Tent size={15}/>{WillowCamp.milestones.includes(campDays)
                 ? camp.news : comp.name+"’s camp · "+campCount}</span>
