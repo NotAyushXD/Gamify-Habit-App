@@ -8,9 +8,10 @@ Open the APK on a phone running Android 10 or later. This is a debug-signed buil
 
 - **Today** shows your week and highlights the next habit that fits your schedule. Tap a habit to log it, then tap **Undo** if you made a mistake. Use its menu for timers, skips and edits. Settings is in the header.
 - **Tasks** live at the bottom of Today. Type a task and tap the checkmark or the keyboard’s send key. Tap a task to finish or reopen it, or hold it to edit the date and reminder.
-- **Journal** opens on today’s row. Tap a habit square to toggle it, choose a happiness score, or write directly in a note cell. Notes and scores save as you go. Open **Journal → Insights** for your summary and history.
+- **Journal** opens on today’s row. Tap a habit square to toggle it, choose a happiness score, or write directly in a note cell. Notes and scores save as you go.
+- **Insights** shows progress and history. Pick a two, three or five day goal for the next seven days. Confirmed habit check-ins count once per date.
 - **World** turns check-ins into trail supplies. Tap the crest on Today to enter, then tap the steps and balls to see your earnings. Try **Menu → Practice match** to learn attacks and dodges without spending supplies or changing your campaign progress.
-- **Companidex** shows your partners. Tap the companion on Today to open it.
+- **Team** opens your Companidex. Tap the companion on Today to open it.
 
 ## Save or move your progress
 

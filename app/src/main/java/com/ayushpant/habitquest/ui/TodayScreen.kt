@@ -329,14 +329,14 @@ fun TodayScreen(
                         SectionHeading("Your habits") {
                             if (scheduled > 0) Text("$logged of $scheduled", style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary)
-                            if (today.habits.isNotEmpty()) IconButton(onClick = { onAdd(ItemKind.HABIT) }) {
-                                Icon(Icons.Default.Add, "Add habit", Modifier.size(18.dp))
+                            if (today.habits.isNotEmpty()) TextButton(onClick = { onAdd(ItemKind.HABIT) }) {
+                                Text("Add habit")
                             }
                         }
-                        if (scheduled > 0) DayProgress(logged, scheduled)
+
                     }
                     if (today.habits.isEmpty()) item {
-                        Text("Start small. Even one habit can move your adventure forward.",
+                        Text("One small habit earns 20 trail steps. A task earns 10.",
                             Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(onClick = onFirstHabit, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Add your first habit") }
@@ -369,7 +369,9 @@ fun TodayScreen(
                             Text(if (showRest) "Hide resting habits" else "Show resting habits (${resting.size})")
                         }
                     }
-                    if (today.tasks.isNotEmpty()) item { SectionHeading("Tasks", "Hold a task to edit") }
+                    if (today.tasks.isNotEmpty()) item {
+                        SectionHeading("Tasks", "${today.tasks.count { it.isDone }} of ${today.tasks.size}")
+                    }
                     items(today.tasks, key = { "task-${it.task.id}" }) { t ->
                         TaskRow(t, onCheck = { if (t.isDone) vm.reopenTask(t.task.id) else vm.completeTask(t.task.id) },
                             onOpen = { onEditTask(t.task.id) })
@@ -436,25 +438,6 @@ private fun greeting(hour: Int) = when (hour) {
 }
 
 @Composable
-private fun DayProgress(logged: Int, scheduled: Int) {
-    val colors = MaterialTheme.colorScheme
-    val fraction = logged.toFloat() / scheduled
-    val track = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 7.dp)
-    if (scheduled <= 12) {
-        Row(track.progressSemantics(fraction), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(scheduled) { index ->
-                val ink by animateColorAsState(if (index < logged) colors.primary else colors.outlineVariant,
-                    animationSpec = tween(180), label = "Habit logged")
-                Spacer(Modifier.weight(1f).height(4.dp).background(ink, CircleShape))
-            }
-        }
-    } else {
-        LinearProgressIndicator(progress = { fraction }, modifier = track.height(4.dp),
-            color = colors.primary, trackColor = colors.outlineVariant, drawStopIndicator = {})
-    }
-}
-
-@Composable
 private fun SectionHeading(name: String, count: String = "", action: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -501,7 +484,6 @@ private fun TodayScenery(journey: JourneyCardData, day: LocalDate, title: String
                     Row(Modifier.background(Color(0xC7223F35), CircleShape).border(1.dp, Color(0x7EF1EFCE), CircleShape)
                         .padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Icon(painterResource(R.drawable.paper_map), null, Modifier.size(14.dp), tint = Color.White)
                         Text(destination, style = MaterialTheme.typography.labelLarge, color = Color.White)
                         Text("›", color = Color.White)
                     }
@@ -524,7 +506,6 @@ private fun NextVisit(day: LocalDate, next: NextHabit) {
         .background(colors.primaryContainer.copy(alpha = .58f), RoundedCornerShape(14.dp))
         .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(painterResource(R.drawable.paper_sun), null, tint = colors.primary, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f)) {
             Text("$date · ${next.time.format(HHMM)}" + if (next.promised) " · Promised" else "",
                 style = MaterialTheme.typography.labelMedium, color = colors.primary)
@@ -605,13 +586,6 @@ private fun HabitRow(
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).then(surface)) {
         Row(Modifier.fillMaxWidth().clip(shape).clickable(role = Role.Button, onClickLabel = actionLabel, onClick = onCheck)
             .heightIn(min = 55.dp).padding(start = 12.dp, end = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-            val outline = if (focused || h.isDone) colors.primary else colors.outline
-            Box(Modifier.size(25.dp)
-                .background(if (h.isDone) colors.primaryContainer else Color.Transparent, CircleShape)
-                .border(if (focused) 2.dp else 1.dp, outline, CircleShape), contentAlignment = Alignment.Center) {
-                if (h.isDone) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = colors.primary)
-                else if (focused) Box(Modifier.size(7.dp).background(colors.primary, CircleShape))
-            }
             Column(Modifier.weight(1f).padding(start = 12.dp, top = 6.dp, bottom = 6.dp)) {
                 Text(h.habit.name, style = MaterialTheme.typography.titleMedium,
                     fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium, color = colors.onSurface)
@@ -630,7 +604,6 @@ private fun HabitRow(
                         HabitType.ZONE -> add("Location")
                         HabitType.MANUAL -> Unit
                     }
-                    if (h.streakDays > 1) add("${h.streakDays}-day streak")
                 }.joinToString(" · ")
                 if (focused) h.habit.cueLine?.takeIf { it.isNotBlank() }?.let { cue ->
                     Text(cue, style = MaterialTheme.typography.bodyMedium, color = colors.primary)
@@ -645,11 +618,10 @@ private fun HabitRow(
                 }
                 Text(verb, Modifier.background(colors.primary, CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = colors.onPrimary)
-            } else if (firstDone != null) {
-                Text("+${h.points}", style = MaterialTheme.typography.labelLarge, color = colors.primary)
             }
-            IconButton(onClick = onOpen) { Icon(Icons.Default.MoreVert, "Options for ${h.habit.name}",
-                Modifier.size(17.dp), tint = colors.onSurfaceVariant) }
+            TextButton(onClick = onOpen, modifier = Modifier.semantics {
+                contentDescription = "Options for ${h.habit.name}"
+            }) { Text("Edit", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium) }
         }
         if (firstDone == null && (h.inProgress != null || h.suggested != null)) {
             Row(Modifier.padding(start = 44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -662,7 +634,7 @@ private fun HabitRow(
                 }
             }
         }
-        if (!focused) HorizontalDivider(Modifier.padding(start = 49.dp, end = 8.dp), color = colors.outlineVariant)
+        if (!focused) HorizontalDivider(Modifier.padding(start = 12.dp, end = 8.dp), color = colors.outlineVariant)
     }
 }
 
@@ -672,16 +644,16 @@ private fun habitStatus(h: HabitToday): Pair<String?, Color?> {
     val firstDone = h.done.firstOrNull()
     return when {
         firstDone != null -> {
-            val kept = if (h.promise?.status == PromiseStatus.KEPT) " · 🤝 promise kept" else ""
+            val kept = if (h.promise?.status == PromiseStatus.KEPT) " · promise kept" else ""
             "Done at ${timeOfMillis(firstDone.startTime).format(HHMM)}$kept" to MaterialTheme.colorScheme.primary
         }
         h.suggested != null -> {
             val s = h.suggested
-            "🎧 ${(s.endTime!! - s.startTime) / 60_000} min detected (${timeOfMillis(s.startTime).format(HHMM)}). Was it you?" to null
+            "${(s.endTime!! - s.startTime) / 60_000} min detected (${timeOfMillis(s.startTime).format(HHMM)}). Was it you?" to null
         }
-        h.inProgress != null && h.habit.type == HabitType.ZONE -> "📍 There since ${timeOfMillis(h.inProgress.startTime).format(HHMM)}" to MaterialTheme.colorScheme.primary
-        h.inProgress != null -> "● Going since ${timeOfMillis(h.inProgress.startTime).format(HHMM)}" to MaterialTheme.colorScheme.primary
-        h.promise != null -> "🤝 You promised: ${timeOfMillis(h.promise.dueAt).format(HHMM)} today" to MaterialTheme.colorScheme.tertiary
+        h.inProgress != null && h.habit.type == HabitType.ZONE -> "There since ${timeOfMillis(h.inProgress.startTime).format(HHMM)}" to MaterialTheme.colorScheme.primary
+        h.inProgress != null -> "Going since ${timeOfMillis(h.inProgress.startTime).format(HHMM)}" to MaterialTheme.colorScheme.primary
+        h.promise != null -> "You promised: ${timeOfMillis(h.promise.dueAt).format(HHMM)} today" to MaterialTheme.colorScheme.tertiary
         h.skip != null -> (if (h.skip.promised) "Skipped today · promise made" else "Skipped today") to null
         !h.scheduledToday -> "Rest day" to null
         else -> null to null
@@ -699,23 +671,23 @@ private fun HabitActions(h: HabitToday, timeOf: (Session) -> LocalTime, onAction
         Text(
             buildString {
                 append("Planned ${h.habit.windowStart.format(HHMM)}–${h.habit.windowEnd.format(HHMM)}")
-                if (h.streakDays > 0) append(" · 🔥 ${h.streakDays}-day streak")
+                if (h.streakDays > 0) append(" · ${h.streakDays}-day streak")
                 if (done != null) append(" · done at ${timeOf(done).format(HHMM)}, +${h.points}")
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (done == null) {
-            SheetButton("✓  I did it", primary = true) { onAction(HabitAction.DONE_NOW) }
+            SheetButton("I did it", primary = true) { onAction(HabitAction.DONE_NOW) }
             when (h.habit.type) {
-                HabitType.APP -> SheetButton("🎧  Open the app") { onAction(HabitAction.OPEN_APP) }
-                else -> if (h.inProgress == null) SheetButton("▶  Start now, finish later") { onAction(HabitAction.START) }
+                HabitType.APP -> SheetButton("Open the app") { onAction(HabitAction.OPEN_APP) }
+                else -> if (h.inProgress == null) SheetButton("Start now, finish later") { onAction(HabitAction.START) }
             }
-            if (h.skip == null) SheetButton("🤝  Can't today") { onAction(HabitAction.CANT_TODAY) }
+            if (h.skip == null) SheetButton("Can't today") { onAction(HabitAction.CANT_TODAY) }
         } else {
-            SheetButton("🕖  Change time or undo") { onAction(HabitAction.CHANGE) }
+            SheetButton("Change time or undo") { onAction(HabitAction.CHANGE) }
         }
-        SheetButton("✏️  Edit habit") { onAction(HabitAction.EDIT) }
+        SheetButton("Edit habit") { onAction(HabitAction.EDIT) }
     }
 }
 
@@ -745,16 +717,14 @@ private fun QuickTaskEntry(vm: TodayViewModel) {
             decorationBox = { input ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Add, null, Modifier.size(18.dp), tint = colors.primary)
-                    Spacer(Modifier.width(10.dp))
                     Box(Modifier.weight(1f)) {
                         if (name.isEmpty()) Text(added?.let { "Added · $it" } ?: "Add a task for today…",
                             style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = if (added == null) colors.onSurfaceVariant else colors.primary)
                         input()
                     }
-                    if (name.isNotBlank()) IconButton(onClick = vm::addTask) {
-                        Icon(Icons.Default.Check, "Save task", tint = colors.primary)
+                    if (name.isNotBlank()) TextButton(onClick = vm::addTask, modifier = Modifier.semantics { contentDescription = "Save task" }) {
+                        Text("Add")
                     }
                 }
             })
@@ -773,16 +743,11 @@ private fun TaskRow(t: TaskToday, onCheck: () -> Unit, onOpen: () -> Unit) {
             onClick = onCheck, onLongClickLabel = "Edit task", onLongClick = onOpen)
             .semantics { toggleableState = ToggleableState(t.isDone) }.heightIn(min = 52.dp)
             .padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(26.dp).background(if (t.isDone) colors.primary else Color.Transparent, CircleShape)
-                .border(1.4.dp, if (t.isDone) colors.primary else colors.outline, CircleShape),
-                contentAlignment = Alignment.Center) {
-                if (t.isDone) Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = colors.onPrimary)
-            }
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                 Text(t.task.name, style = MaterialTheme.typography.titleMedium,
                     textDecoration = if (t.isDone) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
                 val due = when {
-                    t.isDone -> if (t.daysLate > 0) "Done late" else "Done on time"
+                    t.isDone -> "Done"
                     t.daysLate > 0 -> "Overdue ${dayCount(t.daysLate)}"
                     t.daysLate == 0L -> "Today"
                     else -> t.task.dueDate.format(DUE_DAY)
@@ -790,7 +755,7 @@ private fun TaskRow(t: TaskToday, onCheck: () -> Unit, onOpen: () -> Unit) {
                 Text(if (!t.isDone && t.task.dueTime != null) "$due · ${t.task.dueTime.format(HHMM)}" else due,
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
-            Text("+${t.points}", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+            Text(if (t.isDone) "Reopen" else "Complete", style = MaterialTheme.typography.labelLarge, color = colors.primary)
         }
         HorizontalDivider(color = colors.outlineVariant)
     }

@@ -33,7 +33,7 @@ withAndroidWorld(async ({origin,p,errors,shot,button,scene,stick})=>{
   }
   async function openShop(){
     await talk.tap();
-    await dialog("Clerk Pip").waitFor();
+    await dialog("Pip").waitFor();
     await button("Shop").tap();
     await shop.waitFor();
     assert.equal(await shop.locator(".route-option").count(),4);
@@ -88,7 +88,7 @@ withAndroidWorld(async ({origin,p,errors,shot,button,scene,stick})=>{
   // Let the sprite handle hit testing rather than calling the dialogue handler.
   const pip=p.locator('[data-route-target="1,2"] canvas').first();
   await pip.tap();
-  await dialog("Clerk Pip").waitFor();
+  await dialog("Pip").waitFor();
   await button("Shop").tap();await shop.waitFor();
   await p.setViewportSize({width:720,height:320});
   await shop.getByRole("button",{name:"Leave"}).tap();
@@ -103,7 +103,7 @@ withAndroidWorld(async ({origin,p,errors,shot,button,scene,stick})=>{
   assert.equal(healed.hp,100);
   for(const id of ["beetlebop","zappip"])assert.equal(healed.fieldHealth[id]??100,100);
   await talk.tap();await dialog("Nurse Ivy").waitFor();
-  assert.match(await dialog("Nurse Ivy").innerText(),/already full/);
+  assert.match(await dialog("Nurse Ivy").innerText(),/Everyone’s healthy/);
   await back();
   console.log("Clinic approach, whole-party healing and repeat conversation passed");
 
@@ -158,7 +158,7 @@ withAndroidWorld(async ({origin,p,errors,shot,button,scene,stick})=>{
 
   // A failed panel render must not clear the React root or overwrite the save.
   await visit("mart-willowby",{coins:20,world:{x:1,y:4}});
-  await talk.tap();await dialog("Clerk Pip").waitFor();
+  await talk.tap();await dialog("Pip").waitFor();
   await p.evaluate(()=>{SHOP.map=()=>{throw Error("Test render fault")}});
   await button("Shop").tap();
   await p.getByRole("alert").filter({hasText:"Journey paused"}).waitFor();

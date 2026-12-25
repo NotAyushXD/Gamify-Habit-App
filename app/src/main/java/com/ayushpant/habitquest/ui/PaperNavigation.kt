@@ -22,8 +22,9 @@ import com.ayushpant.habitquest.R
 internal enum class PaperTab(val route: String, val label: String, val icon: Int) {
     TODAY("today", "Today", R.drawable.paper_sun),
     JOURNAL("journal", "Journal", R.drawable.paper_book),
+    INSIGHTS("insights", "Insights", R.drawable.paper_insights),
     WORLD("world", "World", R.drawable.paper_map),
-    COMPANION("companion", "Companidex", R.drawable.paper_sprout),
+    COMPANION("companion", "Team", R.drawable.paper_sprout),
 }
 
 @Composable

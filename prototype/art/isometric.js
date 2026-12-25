@@ -167,6 +167,20 @@ const ValeIso = (() => {
   };
   const scenery=new Map();
   function makeProp(type,opt) {
+    if(type==="lamplight"){
+      // Bake a soft pool once so the walking and battle renderers share it.
+      const canvas=document.createElement("canvas");
+      canvas.width=canvas.height=192;
+      const ctx=canvas.getContext("2d");
+      ctx.scale(2,2);
+      for(const [y,r,stretch] of [[36,30,1],[70,46,.49]]){
+        ctx.save();ctx.translate(48,y);ctx.scale(1,stretch);
+        const light=ctx.createRadialGradient(0,0,0,0,0,r);
+        light.addColorStop(0,"#fff4b3ec");light.addColorStop(.25,"#ffca678a");light.addColorStop(1,"#ffb04a00");
+        ctx.fillStyle=light;ctx.fillRect(-r,-r,r*2,r*2);ctx.restore();
+      }
+      return {canvas,x:-48,y:-70,w:96,h:96};
+    }
     const m=new Mesh(),seed=opt.seed||0,col=opt.color||'#6c9e49';
     const box=(...a)=>m.box(...a),ball=(...a)=>m.ball(...a),bone=(...a)=>m.limb(...a);
     function foliage(x,y,z,r,h,i) {
@@ -396,6 +410,27 @@ const ValeIso = (() => {
         });
       } else {
         box(0,0,0,w,l,h,col);box(0,0,h-3,w+.4,l+.4,3,opt.trim||'#c3b295');
+        if(opt.cottage && h>10){
+          // Wainscot and timber posts on both receding walls.
+          const side=l>w,wood='#855339';
+          const rail=(u,v,z,a,b,c,color)=>side?box(v,u,z,b,a,c,color):box(u,v,z,a,b,c,color);
+          rail(0,4.2,0,32,1,9,'#aa7952');
+          for(const z of [1,9,h-6])rail(0,4.9,z,32,1.6,1.6,wood);
+          rail(-14,4.8,0,2.6,2.3,h-2,wood);
+          if(opt.panel){
+            rail(0,5.6,10,26,5,2,wood);
+            for(const u of [-9,8]){
+              rail(u,7.3,12,4,3,4,'#bd7147');
+              ball(side?7:u,side?u:7,17,3.2,2.7,3.4,'#58864d');
+              ball(side?8:u+2,side?u+2:8,18,1.9,2,2.5,'#95ac57');
+            }
+          }
+          if(opt.lamp){
+            rail(0,6,22,6,4,2,wood);
+            rail(0,6,24,5,3,7,'#ffd884');
+            rail(0,6,31,7,5,1.6,wood);
+          }
+        }
         if(opt.panel) {
           const lattice=opt.panel==='lattice',trim=lattice?'#9c825b':'#a88f71';
           box(0,4.3,13,24,1.8,18,trim);box(0,5.4,15,20,.8,14,lattice?'#efe5c8':'#b5d2cb');
@@ -521,7 +556,7 @@ const ValeIso = (() => {
       React.createElement('img',{src:art.url,alt:'',draggable:false,ref:routeTarget || art.hit ? el=>{if(el)pickSurfaces.set(el,art.hit||art.canvas)} : undefined,style:{position:'absolute',maxWidth:'none',left:art.x,top:art.y,width:art.w,height:art.h,filter:art.filter}}),
       label && React.createElement('span',{className:'iso-landmark-label',style:{top:art.y-6}},label));
   }
-  const rider={shirt:'#805a86',coat:'#73527c',stripe:'#f28065',skin:'#cb997b',hair:'#393549',pants:'#454057',shoes:'#594652',pack:'#976a53',rider:true};
+  const rider={shirt:'#fff1cf',coat:'#ab4935',stripe:'#f4b452',skin:'#d59c76',hair:'#382d35',pants:'#284e5a',shoes:'#523e39',pack:'#a66a36',cap:'#22605a',capFront:'#e5b361',rider:true};
   const shodRider={...rider,shoes:'#514b60',soles:'#ead3ae',fastShoes:true};
   const humanDefaults={hair:'#503e3e',skin:'#d6a07b',shirt:'#7b9e92',pants:'#475463',shoes:'#443c40',style:'short'};
   const heads=new Map();
@@ -582,7 +617,7 @@ const ValeIso = (() => {
         [1.25,-6.96,35.58,1.73,1.91],[.64,-5.78,38.35,1.46,1.62],[0,-4.42,39.65,1.07,.97]],L.hair,14);
       if(L.style==='long')rows([[0,-2.75,28.95,2.95,1.55],[0,-2.95,30.5,4.55,2.34],
         [0,-2.95,34.7,4.70,2.65],[0,-2.4,38.8,4.41,2.76]],L.hair);
-      if(L.rider||L.style==='spiky'){
+      if((L.rider&&!L.cap)||L.style==='spiky'){
         rows([[-2.04,4.17,37.85,.12,.12],[-1.75,4.44,38.97,.72,.43],[-.94,4.38,40.08,1.49,.76],
           [.16,3.69,41.16,2.03,1.25],[.87,2.43,42.25,2.04,1.70],[.93,1.44,43.1,1.48,1.35],
           [.71,.89,43.36,.68,.66]],L.hair,14);
@@ -608,6 +643,11 @@ const ValeIso = (() => {
       const cloth=L.cap||L.hat;
       rows([[0,-.25,40.20,5.41,5.09],[0,-.3,40.9,5.49,5.18],[0,-.50,42.63,4.76,4.48],
         [0,-.64,43.67,L.hat?3.47:2.90,L.hat?3.13:2.70],[0,-.6,43.84,2.11,2]],cloth);
+      if(L.rider){
+        B(0,-.6,43.98,.58,.58,.35,L.stripe,8);
+        stitch([-.97,4.81,41.68],[0,4.88,41.03],.24,.23,L.shirt);
+        stitch([0,4.88,41.03],[1.28,4.51,42.48],.23,.2,L.shirt);
+      }
       if(L.cap)B(0,3.55,40.16,4.95,3.25,.48,L.capFront||cloth,15);
       else {
         rows([[0,-.30,40.48,5.52,5.25],[0,-.32,41.17,5.49,5.19]],L.pack||'#a47f52');
@@ -666,6 +706,10 @@ const ValeIso = (() => {
     }
     if(L.pack){
       B(0,-3.37,23+bob,3.49,1.95,4.46,L.pack,12);
+      if(L.rider){
+        B(0,-4.85,24.7+bob,3.10,.78,1.95,'#d39247',10);
+        bone([0,-5.6,24.6+bob],[0,-5.55,22.65+bob],.46,.42,'#51392c');
+      }
       bone([-3.45,2.24,28.85+bob],[.18,3.68,23.95+bob],.47,.48,L.pack);
       bone([.18,3.68,23.95+bob],[3.6,2.38,18.95+bob],.48,.45,L.pack);
     }

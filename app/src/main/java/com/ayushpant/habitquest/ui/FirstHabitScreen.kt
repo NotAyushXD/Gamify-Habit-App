@@ -35,11 +35,9 @@ import com.ayushpant.habitquest.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val starterHabits = listOf(
-    "Drink water" to R.drawable.paper_drop,
-    "Walk" to R.drawable.paper_sprout,
-    "Read" to R.drawable.paper_book,
-).map { (name, icon) -> QUICK_HABITS.single { it.name == name } to icon }
+private val starterHabits = listOf("Drink water", "Walk", "Read").map { name ->
+    QUICK_HABITS.single { it.name == name }
+}
 
 /** A suggestion opens the regular editor. Only its Add button writes a habit. */
 @Composable
@@ -55,33 +53,28 @@ fun FirstHabitScreen(onChoose: (String?) -> Unit, onSkip: () -> Unit) {
                 Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
                 Text("Start with one habit", fontFamily = PaperSerif, fontSize = if (compact) 27.sp else 31.sp,
                     lineHeight = 37.sp, letterSpacing = (-.8).sp)
-                Text("Check in to earn trail steps and pitch your tent. Meet your partner in World.",
+                Text("Your first check-in gives you 20 trail steps. Meet your partner in World.",
                     Modifier.padding(top = 5.dp, bottom = if (compact) 12.dp else 18.dp), style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant)
                 Column(Modifier.fillMaxWidth().glass(radius = 20)) {
-                    starterHabits.forEachIndexed { index, (habit, icon) ->
+                    starterHabits.forEachIndexed { index, habit ->
                         if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = colors.outlineVariant)
                         Row(Modifier.fillMaxWidth().clickable(role = Role.Button,
                             onClickLabel = "Customize ${habit.name}", onClick = { onChoose(habit.name) })
                             .padding(horizontal = 14.dp, vertical = if (compact) 8.dp else 14.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.size(40.dp).background(colors.primaryContainer, CircleShape),
-                                contentAlignment = Alignment.Center) {
-                                Icon(painterResource(icon), null, tint = colors.primary)
-                            }
                             Column(Modifier.weight(1f)) {
                                 Text(habit.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text("Daily · ${habit.from}–${habit.to}", style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant)
                             }
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = colors.primary)
+
                         }
                     }
                 }
                 Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
                 OutlinedButton(onClick = { onChoose(null) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Icon(Icons.Default.Add, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
+
                     Text("Create my own habit", style = MaterialTheme.typography.titleMedium)
                 }
             }

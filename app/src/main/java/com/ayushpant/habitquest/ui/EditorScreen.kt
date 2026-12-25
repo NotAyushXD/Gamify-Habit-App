@@ -102,7 +102,7 @@ fun EditorScreen(
     val starting = isNew && initialKind == ItemKind.HABIT && firstHabit != null
     val preset = if (starting) QUICK_HABITS.find { it.name == firstHabit } else null
     var saving by remember { mutableStateOf(false) }
-    var showOptions by remember { mutableStateOf(!starting) }
+    var showOptions by remember { mutableStateOf(false) }
 
     // `remember { mutableStateOf(...) }` is a variable that redraws the screen when it changes.
     var kind by remember { mutableStateOf(initialKind) }
@@ -240,7 +240,7 @@ fun EditorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (isNew) "New $noun" else "Edit $noun") },
+                title = { Text(if (isNew) "New $noun" else "Edit $noun", fontFamily = PaperSerif) },
                 navigationIcon = {
                     IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
@@ -271,18 +271,13 @@ fun EditorScreen(
                             selected = kind == k,
                             onClick = { kind = k },
                             shape = SegmentedButtonDefaults.itemShape(index = i, count = ItemKind.entries.size),
-                        ) { Text(if (k == ItemKind.HABIT) "🔁 Habit" else "📋 Task") }
+                        ) { Text(if (k == ItemKind.HABIT) "Habit" else "Task") }
                     }
                 }
-                Text(
-                    if (kind == ItemKind.HABIT) "Something you repeat. Builds a streak." else "Something you do once, by a date.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
 
             // ---- What -----------------------------------------------------------------------------
-            FormCard("What") {
+            FormCard(if (kind == ItemKind.HABIT) "Habit" else "Task") {
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
@@ -292,7 +287,7 @@ fun EditorScreen(
                     placeholder = { Text(if (kind == ItemKind.HABIT) "e.g. Meditate" else "e.g. Renew passport") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
-                if (kind == ItemKind.HABIT) {
+                if (kind == ItemKind.HABIT && (starting || showOptions || !isNew && loadedHabit?.cueLine != null)) {
                     OutlinedTextField(
                         value = cue, onValueChange = { cue = it },
                         label = { Text("Link to a routine (optional)") },
@@ -309,7 +304,7 @@ fun EditorScreen(
                                 windowStart = q.from
                                 windowEnd = q.to
                                 if (!dimsTouched) dims = suggestDimensions(q.name)
-                            }, label = { Text("${q.emoji} ${q.name}") })
+                            }, label = { Text(q.name) })
                         }
                     }
                 }
@@ -317,13 +312,13 @@ fun EditorScreen(
 
             when (kind) {
                 // ---- When (habit) -------------------------------------------------------------------
-                ItemKind.HABIT -> FormCard("When", if (starting) null else "Doing it in this time gives full points.") {
+                ItemKind.HABIT -> FormCard("Schedule") {
                     if (showOptions) ChipFlow {
                         for (preset in TIME_PRESETS) {
                             FilterChip(
                                 selected = windowStart == preset.from && windowEnd == preset.to,
                                 onClick = { windowStart = preset.from; windowEnd = preset.to },
-                                label = { Text("${preset.emoji} ${preset.label}") },
+                                label = { Text(preset.label) },
                             )
                         }
                     }
@@ -338,11 +333,11 @@ fun EditorScreen(
                         val lastChance = windowEnd.minusMinutes(rules.config.lastChanceMinutes).format(HHMM)
                         when (quietClash(windowStart, windowEnd, rules)) {
                             QuietClash.NONE -> Unit
-                            QuietClash.START_ONLY -> QuietNote("🌙 ${windowStart.format(HHMM)} is in your quiet hours ($quiet), so the first reminder won't pop up. You'll get the last-chance one at $lastChance.")
-                            QuietClash.ALL -> QuietNote("🌙 This time is in your quiet hours ($quiet), so no reminder will pop up. Pick another time, or change quiet hours in Settings.")
+                            QuietClash.START_ONLY -> QuietNote("${windowStart.format(HHMM)} is in your quiet hours ($quiet), so the first reminder won't pop up. You'll get the last-chance one at $lastChance.")
+                            QuietClash.ALL -> QuietNote("This time is in your quiet hours ($quiet), so no reminder will pop up. Pick another time, or change quiet hours in Settings.")
                         }
                     }
-                    ChipFlow {
+                    if (showOptions) ChipFlow {
                         for ((label, mask) in DAY_PRESETS) {
                             FilterChip(selected = daysMask == mask, onClick = { daysMask = mask }, label = { Text(label) })
                         }
@@ -376,7 +371,7 @@ fun EditorScreen(
                             } else {
                                 val early = windowStart.minusMinutes(m.toLong())
                                 if (reminderRules?.let { inQuietHours(early, it) } == true) {
-                                    QuietNote("🌙 ${early.format(HHMM)} is in your quiet hours, so the early reminder won't pop up.")
+                                    QuietNote("${early.format(HHMM)} is in your quiet hours, so the early reminder won't pop up.")
                                 } else {
                                     Hint("A heads-up at ${early.format(HHMM)}, plus the usual reminder at ${windowStart.format(HHMM)}.")
                                 }
@@ -385,26 +380,26 @@ fun EditorScreen(
                     }
                 }
                 // ---- When (task) --------------------------------------------------------------------
-                ItemKind.TASK -> FormCard("Due", "On time: ×${cfg.taskOnTime} points. Late still counts, a bit less each day.") {
+                ItemKind.TASK -> FormCard("Due") {
                     val today = LocalDate.now()
                     ChipFlow {
                         for ((label, date) in duePresets(today)) {
                             FilterChip(selected = dueDate == date, onClick = { dueDate = date }, label = { Text(label) })
                         }
-                        AssistChip(onClick = { pickDate(dueDate) { dueDate = it } }, label = { Text("📅 Pick a date") })
+                        AssistChip(onClick = { pickDate(dueDate) { dueDate = it } }, label = { Text("Pick a date") })
                     }
                     Text("Due ${dueDate.format(DUE_DATE)}" + (dueTime?.let { " at ${it.format(HHMM)}" } ?: ""), style = MaterialTheme.typography.bodyMedium)
                     val time = dueTime
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (time == null) {
-                            AssistChip(onClick = { pickTime(LocalTime.of(9, 0)) { dueTime = it } }, label = { Text("⏰ Add a time") })
+                            AssistChip(onClick = { pickTime(LocalTime.of(9, 0)) { dueTime = it } }, label = { Text("Add a time") })
                         } else {
-                            OutlinedButton(onClick = { pickTime(time) { dueTime = it } }) { Text("⏰ ${time.format(HHMM)}") }
+                            OutlinedButton(onClick = { pickTime(time) { dueTime = it } }) { Text("${time.format(HHMM)}") }
                             TextButton(onClick = { dueTime = null; taskRemindBefore = null }) { Text("No time") }
                         }
                     }
                     if (time == null) {
-                        Hint("Add a time to get a reminder for it.")
+                        if (showOptions) Hint("Add a time for reminders.")
                     } else {
                         Text("Reminder at ${time.format(HHMM)}. Also remind me:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         ChipFlow {
@@ -428,13 +423,13 @@ fun EditorScreen(
                 FormCard("How") {
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         SegmentedButton(selected = habitType == HabitType.MANUAL, onClick = { habitType = HabitType.MANUAL }, shape = SegmentedButtonDefaults.itemShape(0, 3)) {
-                            Text("✋ I tick it")
+                            Text("I tick it")
                         }
                         SegmentedButton(selected = habitType == HabitType.APP, onClick = { habitType = HabitType.APP }, shape = SegmentedButtonDefaults.itemShape(1, 3)) {
-                            Text("🎧 App")
+                            Text("App")
                         }
                         SegmentedButton(selected = habitType == HabitType.ZONE, onClick = { habitType = HabitType.ZONE }, shape = SegmentedButtonDefaults.itemShape(2, 3)) {
-                            Text("📍 Place")
+                            Text("Place")
                         }
                     }
                     when (habitType) {
@@ -446,7 +441,7 @@ fun EditorScreen(
                         }
                         HabitType.ZONE -> {
                             ChipFlow {
-                                for (z in zones) FilterChip(selected = zoneId == z.id, onClick = { zoneId = z.id }, label = { Text("📍 ${z.name}") })
+                                for (z in zones) FilterChip(selected = zoneId == z.id, onClick = { zoneId = z.id }, label = { Text("${z.name}") })
                                 AssistChip(onClick = { addingZone = true }, label = { Text("+ New place") })
                             }
                             Hint("Stay there 5 minutes and you're asked if you're doing it. Leave and you're asked to confirm.")
@@ -466,13 +461,13 @@ fun EditorScreen(
                                 dimsTouched = true
                                 dims = if (d in dims) dims - d else dims + d
                             },
-                            label = { Text("${d.emoji} ${d.label}") },
+                            label = { Text(d.label) },
                         )
                     }
                 }
             }
 
-            if (showOptions) Hint("Every ${noun} is worth ${cfg.basePoints} points. Being on time, streaks and bonuses add more.")
+
         }
     }
 
@@ -523,9 +518,9 @@ fun EditorScreen(
 /** A titled white card for one part of the form. */
 @Composable
 private fun FormCard(title: String, subtitle: String? = null, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontFamily = PaperSerif)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             content()
         }

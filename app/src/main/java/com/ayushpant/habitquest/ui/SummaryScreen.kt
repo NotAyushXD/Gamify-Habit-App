@@ -118,12 +118,12 @@ class SummaryViewModel(private val repo: HabitRepository) : ViewModel() {
 }
 
 // Ring colours: fixed (not from the wallpaper theme) so each ring always means the same thing.
-private val HABITS_COLOR = Color(0xFF30D158)
-private val TASKS_COLOR = Color(0xFF0A84FF)
-private val PERFECT_COLOR = Color(0xFFFF9F0A)
+private val HABITS_COLOR = Color(0xFF337864)
+private val TASKS_COLOR = Color(0xFF507599)
+private val PERFECT_COLOR = Color(0xFFB77A32)
 private val HABIT_PALETTE = listOf(
-    Color(0xFFBF5AF2), Color(0xFFFF453A), Color(0xFF40C8E0), Color(0xFFFFD60A),
-    Color(0xFFFF375F), Color(0xFF5E5CE6), Color(0xFF66D4CF), Color(0xFFAC8E68),
+    Color(0xFF6F6791), Color(0xFFBB624A), Color(0xFF408887), Color(0xFFBE913C),
+    Color(0xFF994B69), Color(0xFF456C85), Color(0xFF60936F), Color(0xFF936F53),
 )
 /** Per-habit rings in a calendar day: more would be too thin to read. */
 private const val MAX_DAY_HABIT_RINGS = 4
@@ -138,7 +138,7 @@ private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy")
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SummaryScreen(vm: SummaryViewModel, embedded: Boolean = false) {
+fun SummaryScreen(vm: SummaryViewModel, embedded: Boolean = false, introduction: (@Composable () -> Unit)? = null) {
     val period by vm.period.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     var showBadges by remember { mutableStateOf(false) }
@@ -150,6 +150,7 @@ fun SummaryScreen(vm: SummaryViewModel, embedded: Boolean = false) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val st = state
+            if (introduction != null) item { introduction() }
             item {
                 PeriodBar(
                     period = period,
@@ -203,30 +204,29 @@ private fun HighlightsRow(s: Summary, growth: List<String>, onBadges: () -> Unit
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Highlights", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(growth) { line -> HighlightCard("📈", "You're growing", line, accent = HABITS_COLOR) }
-            items(list) { h -> HighlightCard(h.emoji, h.title, h.value) }
+            items(growth) { line -> HighlightCard("You're growing", line, accent = HABITS_COLOR) }
+            items(list) { h -> HighlightCard(h.title, h.value) }
             item {
                 HighlightCard(
-                    "🏅", "Badges · ${earned.count { it.earned }} of ${earned.size}",
+                    "Badges · ${earned.count { it.earned }} of ${earned.size}",
                     next?.let { "Next: ${it.emoji} ${it.title} (${it.progress.coerceAtMost(it.target)}/${it.target})" } ?: "All earned!",
                     onClick = onBadges,
                 )
             }
             if (list.isEmpty() && growth.isEmpty()) {
-                item { HighlightCard("🌱", "Just starting", "Tick a habit to see your highlights here") }
+                item { HighlightCard("Just starting", "Tick a habit to see your highlights here") }
             }
         }
     }
 }
 
 @Composable
-private fun HighlightCard(emoji: String, title: String, value: String, accent: Color? = null, onClick: (() -> Unit)? = null) {
+private fun HighlightCard(title: String, value: String, accent: Color? = null, onClick: (() -> Unit)? = null) {
     Card(
         modifier = Modifier.width(156.dp).height(118.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         colors = if (accent != null) CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.16f)) else CardDefaults.cardColors(),
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text(emoji, fontSize = 24.sp)
             Text(title, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp), maxLines = 1)
             Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 3)
         }
@@ -390,11 +390,10 @@ private fun BalanceCard(s: Summary) {
                 for (score in s.balance) {
                     val d = score.dimension
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        StackedRings(rings = listOf(Ring(score.rate, d.color())), size = 84.dp, hole = 28.dp) {
-                            Text(d.emoji, fontSize = 22.sp)
+                        StackedRings(rings = listOf(Ring(score.rate, d.color())), size = 84.dp, hole = 48.dp) {
+                            Text(score.percentText(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         }
                         Text(d.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
-                        Text(score.percentText(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = d.color())
                         Text("+${score.points} pts", style = MaterialTheme.typography.labelSmall)
                     }
                 }

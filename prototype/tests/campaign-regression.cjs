@@ -370,7 +370,7 @@ async function run() {
     await page.locator(".battle-return").click();
     await page.locator(".focus-field").waitFor({state:"detached"});
     await page.reload();
-    await button("Companidex").click();
+    await button("Team").click();
     await button("Switch").click();
     await page.getByRole("button",{name:/Sprigby.*power/i}).click();
     await page.locator(".vale-partner-name").filter({hasText:"Sprigby"}).waitFor();
@@ -530,13 +530,13 @@ async function run() {
     await checkpoint("rest-willowby",4,6,"up",[],{hp:34,fieldHealth:{sprigby:18}});
     await button("See Ivy").click();
     await dialog.waitFor();
-    assert.match(await dialog.innerText(),/whole party/);
+    assert.match(await dialog.innerText(),/All healed/);
     assert.equal((await read()).db.world.hp,100);
     await close();
     for (const [room,x,y] of [["rest-willowby",5,3],["home-willowby",1,2]]) {
       await checkpoint(room,x,y,"up",[],{hp:100,fieldHealth:{sprigby:18}});
       await interact();
-      assert.match(await dialog.innerText(),/whole party|Everyone wakes/);
+      assert.match(await dialog.innerText(),/All healed|Everyone wakes/);
       await close();
       await button("Journey menu").click();
       await page.getByRole("menuitem",{name:"Party",exact:true}).click();
@@ -562,7 +562,7 @@ async function run() {
     }
     finally { await page.evaluate(timer => clearInterval(timer),playTurns); }
     await dialog.waitFor();
-    assert.match(await dialog.innerText(),/whole party/);
+    assert.match(await dialog.innerText(),/Ivy healed your team/);
     await page.reload();
     await map("rest-summit").waitFor();
     assert.equal((await read()).db.world.hp,100);
@@ -620,7 +620,7 @@ async function run() {
       }
     }
     await tracker.locator(".device-tools summary").click();
-    await tracker.getByRole("button",{name:"Companidex",exact:true}).click();
+    await tracker.getByRole("button",{name:"Team",exact:true}).click();
     await tracker.getByText(/An egg is ready/).waitFor();
     await tracker.getByRole("button",{name:"Go to World",exact:true}).click();
     for (const name of ["Meet the couriers","Shellby","Choose Shellby","Set out together"])

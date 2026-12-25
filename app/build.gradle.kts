@@ -12,8 +12,8 @@ android {
         applicationId = "com.ayushpant.habitquest"
         minSdk = 29 // Android 10 (spec section 4)
         targetSdk = 36
-        versionCode = 25
-        versionName = "0.20.2"
+        versionCode = 28
+        versionName = "0.21.2"
     }
 
     // Release key for APKs shared with friends. The key and passwords live outside the project,

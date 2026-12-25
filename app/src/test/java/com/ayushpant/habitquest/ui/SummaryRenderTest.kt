@@ -88,6 +88,41 @@ class SummaryRenderTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun challengeCountsDistinctDaysAndSurvivesReopening() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val start = LocalDate.of(2026, 12, 18)
+        val clock = StepClock(start.atTime(9, 0).atZone(zone).toInstant(), zone)
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val repo = HabitRepository(db, clock)
+        val ids = runBlocking {
+            listOf("Read", "Walk").map { name ->
+                repo.saveHabit(Habit(name = name, windowStart = LocalTime.of(7, 0), windowEnd = LocalTime.of(10, 0),
+                    basePoints = 10, creatureLine = CreatureLine.CALM, daysMask = EVERY_DAY_MASK, createdDate = start))
+            }
+        }
+        val mounted = mutableStateOf(true)
+        compose.setContent { HabitQuestTheme { if (mounted.value) InsightsIntro(repo) {} } }
+        fun waitForLine(line: String) = compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(line, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("2 days").performClick()
+        waitForLine("0 of 2 days")
+        runBlocking { ids.forEach { repo.tickHabit(it) } }
+        waitForLine("1 of 2 days")
+        compose.runOnIdle { mounted.value = false }
+        compose.waitForIdle()
+        clock.now = start.plusDays(2).atTime(9, 0).atZone(zone).toInstant()
+        runBlocking { repo.tickHabit(ids.first()) }
+        compose.runOnIdle { mounted.value = true }
+        waitForLine("Challenge complete")
+        waitForLine("2 of 2 days")
+        compose.runOnIdle { mounted.value = false }
+        compose.waitForIdle()
+        db.close()
+    }
+
+    @Test
     fun render() {
         val zone = ZoneId.of("Asia/Kolkata")
         val start = LocalDate.of(2026, 10, 26)
@@ -156,7 +191,7 @@ class SummaryRenderTest {
         val log = JournalLog(db.journal(), repo, scope)
         val mounted = mutableStateOf(true)
         compose.setContent { HabitQuestTheme {
-            if (mounted.value) JournalScreen(repo, log, false, {}, {}, {}, {}, summary = {})
+            if (mounted.value) JournalScreen(repo, log, {}, {})
         } }
         fun awaitCell(state: String) = compose.waitUntil(5_000) {
             compose.onAllNodes(hasContentDescription("Read, $day, $state") and isEnabled()).fetchSemanticsNodes().size == 1
@@ -215,7 +250,7 @@ class SummaryRenderTest {
         val write = mutableStateOf(false)
         val mounted = mutableStateOf(true)
         compose.setContent { HabitQuestTheme {
-            if (mounted.value) JournalScreen(repo, log, false, {}, {}, {}, {}, summary = {}, visit = visit.value,
+            if (mounted.value) JournalScreen(repo, log, {}, {}, visit = visit.value,
                 openToday = write.value, onTodayOpened = { write.value = false })
         } }
         val format = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)
@@ -266,7 +301,7 @@ class SummaryRenderTest {
         val log = JournalLog(db.journal(), repo, scope)
         val mounted = mutableStateOf(true)
         compose.setContent { HabitQuestTheme {
-            if (mounted.value) JournalScreen(repo, log, false, {}, {}, {}, {}, summary = {})
+            if (mounted.value) JournalScreen(repo, log, {}, {})
         } }
         val note = "Note for $day"
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(note).fetchSemanticsNodes().isNotEmpty() }
@@ -360,7 +395,7 @@ class SummaryRenderTest {
         }
         awaitText("Walk")
         compose.onNodeWithContentDescription("Options for Read").performClick()
-        compose.onNodeWithText("✏️  Edit habit").performClick()
+        compose.onNodeWithText("Edit habit").performClick()
         assertEquals(ids.first(), edited)
         assertEquals(0, runBlocking { db.sessions().getConfirmed(ids.first(), date).size })
         compose.onNodeWithText("Read").performClick()
@@ -540,7 +575,7 @@ class SummaryRenderTest {
                     PaperNavigation(screen.value) { screen.value = it }
                 }) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                        if (screen.value == "journal") JournalScreen(repo, log, false, {}, {}, {}, {}, summary = {})
+                        if (screen.value == "journal") JournalScreen(repo, log, {}, {})
                         else TodayScreen(todayVm, onAdd = {}, onEditHabit = {}, onEditTask = {}, campaign = db.campaign(),
                             onWorld = { destination = "world" }, onCollection = { destination = "companions" })
                     }

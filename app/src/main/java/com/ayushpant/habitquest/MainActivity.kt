@@ -96,7 +96,6 @@ class MainActivity : ComponentActivity() {
                 val firstScreen = remember { if (Welcome.seen(this@MainActivity)) "today" else "start" }
                 var gameTab by rememberSaveable { mutableStateOf("world") }
                 var previousGameTab by rememberSaveable { mutableStateOf<String?>(null) }
-                var insights by rememberSaveable { mutableStateOf(false) }
                 var journalVisit by rememberSaveable { mutableIntStateOf(0) }
                 fun finishStart() {
                     Welcome.markSeen(this@MainActivity)
@@ -105,9 +104,8 @@ class MainActivity : ComponentActivity() {
                         launchSingleTop = true
                     }
                 }
-                fun openTab(tab: String, journalInsights: Boolean = false) {
+                fun openTab(tab: String) {
                     if (tab == "journal") {
-                        insights = journalInsights
                         journalVisit++
                     }
                     val destination = if (tab == "companion") "world" else tab
@@ -166,8 +164,7 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("world") {
                             WorldScreen(app.database, repo, section = gameTab, onNavigate = { destination ->
-                                if (destination == "insights") { openTab("journal", journalInsights = true) }
-                                else if (PaperTab.entries.any { it.route == destination }) openTab(destination)
+                                if (PaperTab.entries.any { it.route == destination }) openTab(destination)
                                 else nav.navigate(destination) { launchSingleTop = true }
                             }, onExit = {
                                 val previous = previousGameTab
@@ -176,12 +173,14 @@ class MainActivity : ComponentActivity() {
                             })
                         }
                         composable("journal") {
-                            BackHandler(enabled = insights) { insights = false }
+                            JournalScreen(repo, app.journalLog, onEditHabit = { nav.navigate("habit/$it") },
+                                onAddHabit = { nav.navigate("habit/0") }, visit = journalVisit)
+                        }
+                        composable("insights") {
                             val summary: SummaryViewModel = viewModel(factory = viewModelFactory { initializer { SummaryViewModel(repo) } })
-                            JournalScreen(repo, app.journalLog, insights, { insights = it },
-                                onHistory = { nav.navigate("history") }, onEditHabit = { nav.navigate("habit/$it") },
-                                onAddHabit = { nav.navigate("habit/0") }, summary = { SummaryScreen(summary, embedded = true) },
-                                visit = journalVisit)
+                            SummaryScreen(summary, embedded = true, introduction = {
+                                com.ayushpant.habitquest.ui.InsightsIntro(repo) { nav.navigate("history") }
+                            })
                         }
                         composable("history") {
                             val vm: HistoryViewModel = viewModel(factory = viewModelFactory { initializer { HistoryViewModel(repo) } })
@@ -205,7 +204,7 @@ class MainActivity : ComponentActivity() {
                                     GuideAction.ADD_TASK -> nav.navigate("task/0")
                                     GuideAction.PLACES -> nav.navigate("zones")
                                     GuideAction.SETTINGS -> nav.popBackStack()
-                                    GuideAction.SUMMARY -> { openTab("journal", journalInsights = true) }
+                                    GuideAction.SUMMARY -> { openTab("insights") }
                                     GuideAction.HISTORY -> nav.navigate("history")
                                 }
                             }

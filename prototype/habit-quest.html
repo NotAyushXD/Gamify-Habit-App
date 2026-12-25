@@ -1,8 +1,13 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
 <link rel="preload" as="image" href="art/willowby-valley.jpg" fetchpriority="high">
-<link rel="preload" as="font" href="art/fonts/baskervville.ttf" type="font/ttf" crossorigin>
 <script>
+// A crossorigin font preload fails for standalone file previews.
+if (location.protocol !== "file:") {
+  const font = document.createElement("link");
+  Object.assign(font,{rel:"preload",as:"font",href:"art/fonts/baskervville.ttf",type:"font/ttf",crossOrigin:"anonymous"});
+  document.head.append(font);
+}
 try {
   const mode = location.hostname === "appassets.androidplatform.net" ? new URLSearchParams(location.search).get("appearance") || "light" : localStorage.getItem("habit-quest:appearance");
   if (mode === "light" || mode === "dark") document.documentElement.dataset.theme = mode;
@@ -761,35 +766,35 @@ const LOOKS = [
 const GYMS = [
   { id: "c1", n: 1, region: "willowby", name: "Stone Dojo", dim: "ROCK", leader: "Coach Bram", cid: "geodon", crest: "Stone Crest", roof: "#A8884E", power: 9, energy: 62,
     look: { shirt: "#E0705A", hair: "#3A2A22", skin: "#E7B28C", band: "#FFD166", style: "short", pants: "#4A3A30" }, lesson: "Show up",
-    hello: "I unlock this gate at six every morning. My knee ended my racing days, but turning up never stopped. Let's see if you turn up too!", win: "Ha! There’s the mark your shoes made in the chalk. I’ll leave it for the next time you come by.",
+    hello: "I open this gate every morning. Ready to try?", win: "Ha! There’s the mark your shoes made in the chalk. I’ll leave it for the next time you come by.",
     students: [["Lifter Jo", "pebbit"], ["Runner Kai", "cragg"]] },
   { id: "c2", n: 2, region: "willowby", name: "Spark Dojo", dim: "ELECTRIC", leader: "Sage Lio", cid: "lumicoil", crest: "Spark Crest", roof: "#E0A812", power: 10, energy: 65,
     look: { shirt: "#6F6DDF", hair: "#D9D4CC", skin: "#C98E68", style: "bald", beard: "#D9D4CC", pants: "#2E2E3A" }, lesson: "Find your rhythm",
-    hello: "Forty years I've lit these lanterns. One night I forgot, and two children got lost. I came back the next night, and every night since. Show me you come back.", win: "The path doesn't need a perfect lamplighter. It needs one who returns. Well done.",
+    hello: "I light these lanterns every night. Your turn.", win: "The path doesn't need a perfect lamplighter. It needs one who returns. Well done.",
     students: [["Reader Pim", "zappip"], ["Chess Nell", "amperoo"]] },
   { id: "c3", n: 3, region: "willowby", name: "Bloom Dojo", dim: "GRASS", leader: "Elder Fen", cid: "petalynx", crest: "Bloom Crest", roof: "#4FAE55", power: 12, energy: 68,
     look: { shirt: "#D9962A", hair: "#F2F0EA", skin: "#F0C9A6", style: "bun", face: "elder", pants: "#5A6B3A" }, lesson: "Plan a small day",
-    hello: "I once ran the whole harvest alone and fell ill from it. Now I plan small days and finish them. Care for a cup before we begin?", win: "A small day, finished gently. That's real strength.",
+    hello: "I learned to take small steps. Ready?", win: "A small day, finished gently. That's real strength.",
     students: [["Gardener Lu", "mossle"], ["Singer Bo", "sprigby"]] },
   { id: "c4", n: 4, region: "coast", name: "Harbor Gym", dim: "WATER", leader: "Captain Maris", cid: "tidefin", crest: "Wave Crest", roof: "#3D8FE0", power: 13, energy: 72,
     look: { shirt: "#2F86C9", hair: "#1F1B18", skin: "#8D5A3B", hat: "#F3F3F3", style: "short", pants: "#F3F3F3", shoes: "#1F3A5A" }, lesson: "Begin again",
-    hello: "A storm took my ferry. I rebuilt her plank by plank, most days, not every day. The sea cares about your usual, not your best. Ready?", win: "Steady as the tide. Welcome aboard, friend.",
+    hello: "I rebuilt this ferry one plank at a time. Let’s spar.", win: "Steady as the tide. Welcome aboard, friend.",
     students: [["Sailor Ren", "shellby"], ["Diver Ama", "puddlin"]] },
   { id: "c5", n: 5, region: "ridge", name: "Forge Gym", dim: "FIRE", leader: "Smith Dara", cid: "kilnox", crest: "Forge Crest", roof: "#E0603A", power: 15, energy: 76,
     look: { shirt: "#7A4A2E", hair: "#C0392B", skin: "#E3AE86", band: "#FFB347", style: "ponytail", coat: "#5A3A28", pants: "#3A2A22" }, lesson: "One small repair",
-    hello: "This was my father's hammer. He showed me one small repair at a time. Shall we see what you and your partner have learned?", win: "Forged true. Dad would have liked you.",
+    hello: "My father taught me one repair at a time. Show me your move.", win: "Forged true. Dad would have liked you.",
     students: [["Miner Tor", "pebbit"], ["Climber Vee", "zappip"]] },
   { id: "c6", n: 6, region: "woods", name: "Grove Gym", dim: "BUG", leader: "Ranger Ilo", cid: "silkwing", crest: "Grove Crest", roof: "#8FAF2A", power: 16, energy: 80,
     look: { shirt: "#4E8F4A", hair: "#5A3A22", skin: "#C98E68", hat: "#7A5A3A", style: "short", pack: "#7A5A3A", pants: "#4A4A3A" }, lesson: "Notice a little more",
-    hello: "…Eleven years. One page every dawn. (Ilo shows you a worn notebook, then nods at the court.)", win: "…Good. You'd make a fine ranger.",
+    hello: "One page every dawn. Eleven years. Your move.", win: "…Good. You'd make a fine ranger.",
     students: [["Forager Mei", "mossle"], ["Poet Ash", "amperoo"]] },
   { id: "c7", n: 7, region: "frost", name: "Frost Gym", dim: "ICE", leader: "Master Rhea", cid: "glacia", crest: "Frost Crest", roof: "#4FBCD0", power: 18, energy: 85,
     look: { shirt: "#DCEBF7", hair: "#2B2F3A", skin: "#F0C9A6", band: "#7FA9D6", style: "long", coat: "#7FA9D6", pants: "#3A4A6A" }, lesson: "Keep someone company",
-    hello: "I quit every resolution by February for twenty years. Then I climbed this pass every day for two weeks. I’m glad you kept coming back.", win: "Ice-clear. You didn't flinch. Neither did I, in the end.",
+    hello: "Two weeks of climbing brought me here. Ready?", win: "Ice-clear. You didn't flinch. Neither did I, in the end.",
     students: [["Skier Lars", "frostlet"], ["Monk Tashi", "shellby"]] },
   { id: "c8", n: 8, region: "summit", name: "Summit Gym", dim: "FLYING", leader: "Keeper Aurelia", cid: "gustfeather", crest: "Summit Crest", roof: "#8C9BE8", power: 20, energy: 90,
     look: { shirt: "#8E6BC9", hair: "#F2F0EA", skin: "#E9BE98", band: "#FFD166", style: "long", coat: "#5E4A9A", pants: "#3A2E5A" }, lesson: "Become the person who does it",
-    hello: "So Rue sent you. I've kept her seat for twenty years. Before we talk about her, show me the person your habits made.", win: "There you are. Welcome, Keeper. Now… is that Rue I hear on the path?",
+    hello: "Rue sent you? Let’s see what you learned.", win: "There you are. Welcome, Keeper. Now… is that Rue I hear on the path?",
     students: [["Ace Juno", "cragg"], ["Ace Theo", "kitewing"]] },
 ];
 const gymOf = (id) => GYMS.find((g) => g.id === id);
@@ -894,12 +899,12 @@ const REGION_LIST = [
       { id: "mart", kind: "MART", name: "Poké Mart", x: 15, y: 29, w: 3, h: 2, roof: "#3D7BD8" },
     ],
     npcs: [
-      { id: "mina", kind: "TRAINER", name: "Reader Mina", x: 8, y: 13, dir: "right", cid: "glimmet", look: { shirt: "#7C7AE8", hair: "#3B2F2A", skin: "#D9A07A", style: "long", glasses: true },
-        hello: "Twenty pages every night, and my Glimmet got so sharp. Want to spar?", win: "You two are really in sync. Keep that reading going!" },
-      { id: "theo", kind: "TRAINER", name: "Runner Theo", x: 11, y: 17, dir: "left", cid: "amperoo", look: { shirt: "#E06C55", hair: "#2B2522", skin: "#8D5A3B", band: "#F7D154", style: "spiky", pants: "#2E2E3A" },
-        hello: "Just finished my morning run and I still have energy. Battle?", win: "Wow. Rest well tonight, you earned it." },
-      { id: "ana", kind: "TRAINER", name: "Gardener Ana", x: 12, y: 7, dir: "left", cid: "beetlebop", look: { shirt: "#7DB26A", hair: "#7A4B2A", skin: "#F0C29E", hat: "#E9CF8A", style: "ponytail", coat: "#5A7A3A" },
-        hello: "The meadow grows slowly, like any good habit. Shall we?", win: "Lovely. Come back when the flowers open." },
+      { id: "mina", kind: "TRAINER", name: "Mina", x: 8, y: 13, dir: "right", cid: "glimmet", look: { shirt: "#7C7AE8", hair: "#3B2F2A", skin: "#D9A07A", style: "long", glasses: true },
+        hello: "My Glimmet loves a good book. Want to spar?", win: "You two are really in sync. Keep that reading going!" },
+      { id: "theo", kind: "TRAINER", name: "Theo", x: 11, y: 17, dir: "left", cid: "amperoo", look: { shirt: "#E06C55", hair: "#2B2522", skin: "#8D5A3B", band: "#F7D154", style: "spiky", pants: "#2E2E3A" },
+        hello: "Still got energy after my run. Battle?", win: "Wow. Rest well tonight, you earned it." },
+      { id: "ana", kind: "TRAINER", name: "Ana", x: 12, y: 7, dir: "left", cid: "beetlebop", look: { shirt: "#7DB26A", hair: "#7A4B2A", skin: "#F0C29E", hat: "#E9CF8A", style: "ponytail", coat: "#5A7A3A" },
+        hello: "I grow a little every day. Want to battle?", win: "Lovely. Come back when the flowers open." },
       june(2, 12, 12, "left", 14, 100, "Okay, I missed two days. Big deal. Battle me so I can feel like a winner again?", "…Thanks. I needed to laugh. See you on the path tomorrow?"),
       { id: "rue", kind: "HELPER", name: "Nana Rue", x: 7, y: 27, dir: "down", look: { shirt: "#B9A7E8", hair: "#E8E6E1", skin: "#E9BE98", style: "bun", face: "elder", glasses: true, coat: "#7A6AA8", pants: "#5A5568" } },
     ],
@@ -916,8 +921,8 @@ const REGION_LIST = [
       "~..BBBB..==..BBBB..~", "~...============...~", "~........==........~", "~~.,,,,..==.......~~", "~~,,,,,..==...BBB.~~", "~~,,,,,..==...BBB.~~", "~~~,,,...==..s.==.~~",
       "~~~......==...,,,~~~", "~~~~.*...==...,,,~~~", "~~~~.....==..,,,,~~~", "~~~~~....==....~~~~~", "~~~~~~...==...~~~~~~", "~~~~~~...==...~~~~~~", "~~~~~~~..==..~~~~~~~", "TTTTTTTTTEETTTTTTTTT"],
     buildings: [{ id: "g4", kind: "GYM", gym: "c4", x: 3, y: 5, w: 4, h: 3 }, { id: "rest", kind: "REST", name: "Ivy’s Clinic", x: 13, y: 5, w: 4, h: 3, roof: "#3FA38A" }, { id: "mart", kind: "MART", name: "Poké Mart", x: 14, y: 11, w: 3, h: 2, roof: "#3D7BD8" }],
-    npcs: [{ id: "rt-coast", kind: "TRAINER", name: "Surfer Noa", x: 12, y: 15, dir: "left", cid: "shellby", look: LOOKS[0], power: 20, energy: 100,
-      hello: "The tide comes in twice a day, every day. That's my kind of habit. Battle?", win: "Smooth sailing. You've got rhythm." }],
+    npcs: [{ id: "rt-coast", kind: "TRAINER", name: "Noa", x: 12, y: 15, dir: "left", cid: "shellby", look: LOOKS[0], power: 20, energy: 100,
+      hello: "The tide always returns. Up for a round?", win: "Smooth sailing. You've got rhythm." }],
     signs: { "13,13": ["Mistral Coast", "Captain Maris runs the Harbor Gym. The road north climbs to Ember Ridge."] },
     exits: { "9,0": { to: "ridge", x: 9, y: 20, dir: "up", need: "c4" }, "10,0": { to: "ridge", x: 10, y: 20, dir: "up", need: "c4" }, "9,21": { to: "willowby", x: 18, y: 4, dir: "left" }, "10,21": { to: "willowby", x: 18, y: 4, dir: "left" } },
   },
@@ -926,8 +931,8 @@ const REGION_LIST = [
       "R..BBBB..==..BBBB..R", "R...============...R", "RR.......==.......RR", "R,,,,R...==...R,,,,R", "R,,,,,...==...,,,,,R", "R,,,,,...==...,,,,,R", "RR,,,....==....,,,RR",
       "R....R...==...s.R..R", "R..*.....==.....*..R", "RR..,,,..==..,,,..RR", "R...,,,..==..,,,...R", "RR.......==.......RR", "RRR......==......RRR", "RRRR.....==.....RRRR", "TTTTTTTTTEETTTTTTTTT"],
     buildings: [{ id: "g5", kind: "GYM", gym: "c5", x: 3, y: 5, w: 4, h: 3 }, { id: "rest", kind: "REST", name: "Ivy’s Clinic", x: 13, y: 5, w: 4, h: 3, roof: "#3FA38A" }],
-    npcs: [{ id: "rt-ridge", kind: "TRAINER", name: "Hiker Oda", x: 8, y: 11, dir: "right", cid: "cragg", look: LOOKS[3], power: 23, energy: 110,
-      hello: "Every summit starts with one step. Then another. Want to test your legs?", win: "Strong climb! Keep that pace." },
+    npcs: [{ id: "rt-ridge", kind: "TRAINER", name: "Oda", x: 8, y: 11, dir: "right", cid: "cragg", look: LOOKS[3], power: 23, energy: 110,
+      hello: "One step at a time. Want to spar?", win: "Strong climb! Keep that pace." },
       june(5, 11, 4, "down", 22, 120, "One push-up a day. That's my whole plan now. Tiny, but I haven't missed one. Want to see how strong that's made us?", "Still tiny. Still going. Next time I'm winning!")],
     signs: { "14,14": ["Ember Ridge", "Smith Dara works the Forge Gym. Starfall Woods lies past the gate."] },
     exits: { "9,0": { to: "woods", x: 9, y: 20, dir: "up", need: "c5" }, "10,0": { to: "woods", x: 10, y: 20, dir: "up", need: "c5" }, "9,21": { to: "coast", x: 9, y: 1, dir: "down" }, "10,21": { to: "coast", x: 10, y: 1, dir: "down" } },
@@ -937,8 +942,8 @@ const REGION_LIST = [
       "T..BBBB..==..BBBB..T", "T...============...T", "TT.......==.......TT", "T,,T,,...==...,,T,,T", "T,,,,,,..==..,,,,,,T", "TT,,T,,..==..,,T,,TT", "T,,,,,...==...,,,,,T",
       "TT..*....==....s..TT", "T..T..*..==..*..T..T", "T,,,,....==....,,,,T", "TT,,,T...==...T,,,TT", "T........==........T", "TT.*.....==.....*.TT", "TTT......==......TTT", "TTTTTTTTTEETTTTTTTTT"],
     buildings: [{ id: "g6", kind: "GYM", gym: "c6", x: 3, y: 5, w: 4, h: 3 }, { id: "rest", kind: "REST", name: "Ivy’s Clinic", x: 13, y: 5, w: 4, h: 3, roof: "#3FA38A" }],
-    npcs: [{ id: "rt-woods", kind: "TRAINER", name: "Stargazer Lin", x: 12, y: 16, dir: "left", cid: "glimmet", look: LOOKS[4], power: 26, energy: 115,
-      hello: "I watch the stars every night. Missing one feels strange now. Battle?", win: "Bright as a shooting star." }],
+    npcs: [{ id: "rt-woods", kind: "TRAINER", name: "Lin", x: 12, y: 16, dir: "left", cid: "glimmet", look: LOOKS[4], power: 26, energy: 115,
+      hello: "See those stars? Let’s battle under them.", win: "Bright as a shooting star." }],
     signs: { "15,14": ["Starfall Woods", "Ranger Ilo keeps the Grove Gym. Frostpeak Pass is north, past the gate."] },
     exits: { "9,0": { to: "frost", x: 9, y: 20, dir: "up", need: "c6" }, "10,0": { to: "frost", x: 10, y: 20, dir: "up", need: "c6" }, "9,21": { to: "ridge", x: 9, y: 1, dir: "down" }, "10,21": { to: "ridge", x: 10, y: 1, dir: "down" } },
   },
@@ -947,8 +952,8 @@ const REGION_LIST = [
       "T..BBBB..==..BBBB..T", "T...============...T", "T........==........T", "T~~~~~...==...,,,,,T", "T~~~~~~..==..,,,,,,T", "T~~~~~...==...,,,,,T", "T.~~~....==....,,,.T",
       "T........==..s.....T", "TR..,,,..==..,,,..RT", "T...,,,..==..,,,...T", "T.R......==......R.T", "TT.......==.......TT", "TTT.*....==....*.TTT", "TTTT.....==.....TTTT", "TTTTTTTTTEETTTTTTTTT"],
     buildings: [{ id: "g7", kind: "GYM", gym: "c7", x: 3, y: 5, w: 4, h: 3 }, { id: "rest", kind: "REST", name: "Ivy’s Clinic", x: 13, y: 5, w: 4, h: 3, roof: "#3FA38A" }],
-    npcs: [{ id: "rt-frost", kind: "TRAINER", name: "Skater Iris", x: 12, y: 13, dir: "left", cid: "frostlet", look: LOOKS[7], power: 29, energy: 120,
-      hello: "Cold mornings are the real test. Did you get up today?", win: "Brr, that was fierce!" },
+    npcs: [{ id: "rt-frost", kind: "TRAINER", name: "Iris", x: 12, y: 13, dir: "left", cid: "frostlet", look: LOOKS[7], power: 29, energy: 120,
+      hello: "The ice is clear. Ready?", win: "Brr, that was fierce!" },
       june(7, 11, 4, "down", 28, 140, "Remember when I wanted to beat you to all eight crests? Now I just want to keep going with you. One more battle?", "Whoever wins, we both made it up a frozen mountain. Not bad for two people who used to quit.")],
     signs: { "13,14": ["Frostpeak Pass", "Master Rhea trains at the Frost Gym. The Summit waits above."] },
     exits: { "9,0": { to: "summit", x: 9, y: 20, dir: "up", need: "c7" }, "10,0": { to: "summit", x: 10, y: 20, dir: "up", need: "c7" }, "9,21": { to: "woods", x: 9, y: 1, dir: "down" }, "10,21": { to: "woods", x: 10, y: 1, dir: "down" } },
@@ -958,8 +963,8 @@ const REGION_LIST = [
       "T..BBBB..==..BBBB..T", "T...============...T", "TR.......==.......RT", "T,,,,....==....,,,,T", "T,,,,R...==...R,,,,T", "T,,,,,...==...,,,,,T", "TR,,,....==....,,,RT",
       "T........==..s.....T", "TR..*....==....*..RT", "T...,,,..==..,,,...T", "TR..,,,..==..,,,..RT", "T........==........T", "TRR......==......RRT", "TRRR.....==.....RRRT", "TTTTTTTTTEETTTTTTTTT"],
     buildings: [{ id: "g8", kind: "GYM", gym: "c8", x: 3, y: 5, w: 4, h: 3 }, { id: "rest", kind: "REST", name: "Ivy’s Clinic", x: 13, y: 5, w: 4, h: 3, roof: "#3FA38A" }],
-    npcs: [{ id: "rt-summit", kind: "TRAINER", name: "Veteran Hal", x: 7, y: 12, dir: "right", cid: "kitewing", look: LOOKS[6], power: 32, energy: 130,
-      hello: "Thirty years of morning walks. Show me what your habits built.", win: "You're nearly a Keeper. I can feel it." }],
+    npcs: [{ id: "rt-summit", kind: "TRAINER", name: "Hal", x: 7, y: 12, dir: "right", cid: "kitewing", look: LOOKS[6], power: 32, energy: 130,
+      hello: "One last climb. One more battle?", win: "You're nearly a Keeper. I can feel it." }],
     signs: { "13,14": ["The Summit", "Keeper Aurelia guards the last crest. The monument stands past the gate."] },
     exits: { "9,21": { to: "frost", x: 9, y: 1, dir: "down" }, "10,21": { to: "frost", x: 10, y: 1, dir: "down" } },
   },
@@ -974,15 +979,15 @@ function makeInterior(b, r, back) {
       { id: `rv-${r.id}`, kind: "VISITOR", name: "Visitor", x: 7, y: 5, dir: "left", look: LOOKS[(r.id.length + 2) % LOOKS.length] }] };
   if (b.kind === "MART") return { ...base, id: `mart-${r.id}`, name: "Poké Mart", entry: { x: 4, y: 6 },
     rows: ["WWWWWWWWWW", "Wmmmm.mmmW", "W........W", "Wcc......W", "W...mm.m.W", "W........W", "Wp..rr..pW", "WWWWDDWWWW"],
-    npcs: [{ id: `clerk-${r.id}`, kind: "CLERK", name: "Clerk Pip", x: 1, y: 2, dir: "down", look: { shirt: "#3D7BD8", hair: "#2B2522", skin: "#D9A07A", cap: "#3D7BD8", style: "short", coat: "#3D7BD8" } }] };
+    npcs: [{ id: `clerk-${r.id}`, kind: "CLERK", name: "Pip", x: 1, y: 2, dir: "down", look: { shirt: "#3D7BD8", hair: "#2B2522", skin: "#D9A07A", cap: "#3D7BD8", style: "short", coat: "#3D7BD8" } }] };
   if (b.kind === "HOME") return { ...base, id: `home-${r.id}`, name: "Your home", entry: { x: 3, y: 5 },
     rows: ["WWWWWWWW", "Wbb.kkdW", "W......W", "W.tt...W", "W......W", "Wp.rr.pW", "WWWDDWWW"],
     npcs: [{ id: "mum", kind: "MUM", name: "Mum", x: 5, y: 3, dir: "left", look: { shirt: "#E9A23B", hair: "#6B3E26", skin: "#E7B28C", style: "long", pants: "#5A4A6A" } }] };
   const g = gymOf(b.gym);
   const student = (i, x, y, dir) => ({ id: `${g.id}-s${i}`, kind: "TRAINER", gym: g.id, name: g.students[i][0], x, y, dir, cid: g.students[i][1], look: LOOKS[(g.n * 2 + i) % LOOKS.length],
     power: g.power - 2 + i, energy: 55 + g.n * 3, coins: WCFG.studentCoins, stage: g.n === 1 ? 1 : 2,
-    hello: i === 0 ? `You want the ${g.crest}? You'll have to get past me first!` : `I train here every single day. Let's see if you do too.`,
-    win: i === 0 ? "Okay, okay. You've earned a shot at the next one." : `You're ready for ${g.leader}. Good luck!` });
+    hello: i === 0 ? `You want the ${g.crest}? You'll have to get past me first!` : `Ready for one more round?`,
+    win: i === 0 ? "Nice work. You’re through!" : `You're ready for ${g.leader}. Good luck!` });
   return { ...base, id: `gym-${g.id}`, name: g.name, gym: g.id, entry: { x: 5, y: 11 },
     rows: ["WWWWWWWWWWW", "Wo...x...oW", "W..xxxxx..W", "W.........W", "Wkk.....kkW", "W......x..W", "W.........W", "Wpp.....ppW", "W..x......W", "W.........W", "Wo.......oW", "W....r....W", "WWWWWDWWWWW"],
     npcs: [student(0, 3, 8, "right"), student(1, 7, 5, "left"), { id: `${g.id}-leader`, kind: "LEADER", gym: g.id, name: g.leader, x: 5, y: 1, dir: "down", look: g.look },
@@ -2235,8 +2240,7 @@ function useFocusSeconds(focus) {
 const focusClock = seconds => Math.floor(seconds/60) + ":" + String(seconds%60).padStart(2,"0");
 function FocusLink({focus,nav}) {
   const seconds = useFocusSeconds(focus);
-  return <button type="button" onClick={()=>nav.push("focus")} style={{pointerEvents:"auto",background:"#22483f",
-    color:"white",padding:"10px 16px",borderRadius:24,fontSize:14}}>
+  return <button type="button" onClick={()=>nav.push("focus")} className="paper-focus-link">
     {focus ? seconds ? "Focus · "+focusClock(seconds) : "Time’s up · Review habit" : "Focus together"}
   </button>;
 }
@@ -2271,29 +2275,15 @@ function FocusHome({db,D,act,nav,now}) {
   return <section className="h-full overflow-y-auto">
     <TopBar title="Focus together" onBack={nav.back}/>
     <div style={{maxWidth:440,margin:"0 auto",padding:"4px 20px 28px",textAlign:"center"}}>
-      <div style={{position:"relative",overflow:"hidden",borderRadius:24,background:"#e8cf9d"}}>
-        <svg viewBox="0 0 340 205" width="100%" aria-hidden="true">
-          <defs><linearGradient id="home-light" x2="0" y2="1"><stop stopColor="#87c6cb"/><stop offset="1" stopColor="#ffecbd"/></linearGradient></defs>
-          <path fill="#a77550" d="M0 135H340V205H0z"/>
-          {[0,1,2,3,4].map(i=><path key={i} d={`M0 ${140+16*i}h340`} stroke="#744934" opacity=".45"/>)}
-          <rect x="93" y="12" width="154" height="108" rx="5" fill="url(#home-light)" stroke="#775039" strokeWidth="7"/>
-          <circle cx="198" cy="45" r="15" fill="#fff4c3"/>
-          <path fill="#668f78" d="M97 87Q140 38 186 87Q217 57 243 70V117H97Z"/>
-          <path d="M170 14V120M96 61H244M83 121H257" stroke="#815536" strokeWidth="6"/>
-          <path d="M18 165L61 145H279L322 165L278 192H62Z" fill="#30675c" stroke="#f4d497" strokeWidth="4"/>
-          <path d="M47 122Q7 77 41 92L53 112Q67 65 78 91L55 128" fill="#497851"/>
-          <path d="M29 119H73L66 149H37Z" fill="#bc6240"/>
-          <path d="M257 142h48v9h-48zM262 132h37v9h-37z" fill="#643f2e"/>
-          <path d="M258 146h45M263 136h34" stroke="#fff2cc" strokeWidth="4"/>
-        </svg>
-        {friend && <div style={{position:"absolute",bottom:"17%",left:"50%",transform:"translateX(-50%)"}}>
+      <div className="paper-focus-view">
+        {friend && <div>
           <CreatureArt c={friend} size={108} artHeight={82} mood="resting"/>
         </div>}
       </div>
       <p style={{margin:"16px 0",fontSize:14}}>Willowby · {friend ? "At home with "+friend.name : "Choose your first partner to sit together."}</p>
       {focus ? <>
         <strong>{habit?.habit.name || "Habit unavailable"}</strong>
-        <div role="timer" style={{fontSize:56,fontVariantNumeric:"tabular-nums",fontFamily:"Georgia,serif"}}>{focusClock(seconds)}</div>
+        <div role="timer" className="paper-clock">{focusClock(seconds)}</div>
         {!habit ? <p>This habit is unavailable. Nothing was logged.</p>
           : seconds ? <p>You can leave this screen. Your timer will keep going.</p>
           : priorDay ? <>
@@ -2308,7 +2298,7 @@ function FocusHome({db,D,act,nav,now}) {
         <Btn kind="text" onClick={()=>{act.setFocus(null);nav.back();}}>{seconds ? "Cancel timer" : "Close without logging"}</Btn>
       </> : friend && (habit ? <>
         <select aria-label="Focus habit" value={habit.habit.id} onChange={e=>select(available.find(h=>String(h.habit.id)===e.target.value)?.habit.id)}
-          style={{width:"100%",borderRadius:14,padding:14,border:"1px solid #97ab9d",background:"transparent"}}>
+          className="paper-habit">
           {available.map(({habit:h})=><option key={h.id} value={h.id}>{h.name}</option>)}
         </select>
         <div style={{display:"flex",gap:8,justifyContent:"center",margin:"18px 0"}}>
@@ -2336,7 +2326,7 @@ function Postcards({cards}) {
   if (!cards?.length) return null;
   const card = cards[Math.min(index,cards.length-1)], place = ValeChapters[card.chapter];
   return <section aria-label="Postcards" style={{marginBottom:18}}>
-    <div style={{padding:10,background:"#fffbef",color:"#24473c",borderRadius:5,boxShadow:"0 2px 10px #3d362628"}}>
+    <div className="paper-postcard">
       <div style={{position:"relative"}}>
         <img src={place.view} alt={place.name} style={{width:"100%",height:158,objectFit:"cover"}}/>
         <svg width="48" height="54" viewBox="-24 -27 48 54" aria-hidden="true"
@@ -2346,7 +2336,7 @@ function Postcards({cards}) {
       </div>
       <div style={{padding:"10px 4px",display:"flex",alignItems:"center",gap:12}}>
         {card.partner && <CreatureArt c={creature(card.partner)} size={50}/>}
-        <div><div style={{fontFamily:"Georgia,serif",fontSize:22}}>{place.name}</div>
+        <div><div className="paper-place">{place.name}</div>
           <small>{fmtShort(card.day)} · {dd(card.day).getUTCFullYear()}{card.partner && " · with "+creature(card.partner).name}</small>
         </div>
       </div>
@@ -2644,7 +2634,31 @@ function summarize(db, c, from, to, today) {
 function periodRange(p, a) { if (p === "Day") return [a, a]; if (p === "Week") return [weekStart(a), weekStart(a) + 6]; return [monthStart(a), monthEnd(a)]; }
 const HABIT_COLORS = ["rgb(var(--primary))", "rgb(var(--tertiary))", "rgb(var(--amber))", "rgb(var(--coral))"];
 
-function ProgressScreen({ db, D, act, embedded }) {
+function WeeklyChallenge({db,D,act}) {
+  const [choosing,setChoosing] = useState(false);
+  const challenge = db.challenge;
+  if (!challenge || choosing) return <section className="paper-challenge">
+    <h3>Your next seven days</h3>
+    <p>Choose a check-in goal. Any habit counts, once per day.</p>
+    <div>{[2,3,5].map(goal=><button key={goal} onClick={()=>{
+      act.setChallenge({start:D.today,goal});
+      setChoosing(false);
+    }}>{goal} days</button>)}</div>
+    {challenge && <button onClick={()=>setChoosing(false)}>Keep current challenge</button>}
+  </section>;
+  const {start,goal} = challenge, end = start + 6;
+  const days = new Set(db.sessions.filter(s=>s.status==="CONFIRMED" && s.day>=start &&
+    s.day<=Math.min(end,D.today)).map(s=>s.day)).size;
+  const complete = days>=goal || D.today>end;
+  return <section className="paper-challenge">
+    <h3>{days>=goal ? "Challenge complete" : complete ? "Week complete" : "Your challenge"}</h3>
+    <p>{fmtShort(start)} – {fmtShort(end)} · {days} of {goal} days</p>
+    <progress aria-label="Challenge days" max={goal} value={Math.min(days,goal)}/>
+    <button onClick={()=>setChoosing(true)}>{complete ? "New challenge" : "Change goal"}</button>
+  </section>;
+}
+
+function ProgressScreen({ db, D, act }) {
   const [period, setPeriod] = useState("Week");
   const [anchor, setAnchor] = useState(D.today);
   const [day, setDay] = useState(null);
@@ -2678,8 +2692,9 @@ function ProgressScreen({ db, D, act, embedded }) {
   const recent = []; for (let d = D.today; d > D.today - 7 && d >= D.c.minDay; d--) recent.push(d);
   return (
     <div className="h-full flex flex-col">
-      {!embedded && <TopBar title="Progress" />}
+      <TopBar title="Insights" />
       <div className="flex-1 overflow-y-auto thin-scroll px-4 pb-6 flex flex-col gap-4 [&>*]:shrink-0">
+        <WeeklyChallenge db={db} D={D} act={act}/>
         <div className="flex items-center gap-2">
           <div className="w-[150px]"><Segmented small value={period} onChange={(p) => { setPeriod(p); setAnchor(D.today); }} options={["Week", "Month"].map((p) => ({ value: p, label: p }))} /></div>
           <div className="flex-1" />
@@ -3104,15 +3119,14 @@ function PartnerNote({db,D,act}) {
     return ()=>clearTimeout(timer);
   },[note]);
   if (!note || note.day !== D.today || !D.confirmedToday) return null;
-  return <div data-partner-note role="status" style={{display:"flex",alignItems:"center",gap:10,
-    marginTop:6,padding:"8px 14px",background:"#173f37f2",color:"#fffaf0",borderRadius:16,fontSize:14,lineHeight:1.35,overflowWrap:"anywhere"}}>
+  return <div data-partner-note role="status">
     <CreatureArt c={note.friend} size={44}/>
-    <div><strong style={{color:"#f9d890"}}>{note.friend.name}</strong><br/>{note.text}</div>
+    <div><strong>{note.friend.name}</strong><br/>{note.text}</div>
   </div>;
 }
 function AlmostThere({db,D}) {
   const goal = nearestGoal(db,D);
-  return goal && <div data-almost role="status" style={{background:"#fffaf0",color:"#214539",padding:"9px 14px",borderRadius:16,fontSize:13,lineHeight:1.4,boxShadow:"0 2px 12px #14352c20"}}>
+  return goal && <div data-almost role="status">
     <strong>Almost there</strong> · {goal}
   </div>;
 }
@@ -3178,11 +3192,11 @@ function Companidex({ db, act, open, setOpen }) {
   return (
     <section>
       <SectionHead title="Area sets" right="Regular encounters" />
-      <div data-area-sets style={{marginBottom:16}}>
-        {areaSets(db).map(({name,ids,count}) => <details key={name} style={{borderBottom:"1px solid #82988844",padding:"10px 0"}}>
-          <summary style={{cursor:"pointer",fontSize:14}}><strong style={{float:"right"}}>{count} of {ids.length}</strong>{name}</summary>
-          <div style={{display:"flex",flexWrap:"wrap",gap:8,paddingTop:10}}>
-            {ids.map(id => <button key={id} onClick={()=>setOpen(creature(id))} style={{width:"30%",fontSize:12,display:"grid",justifyItems:"center",gap:4}}>
+      <div data-area-sets>
+        {areaSets(db).map(({name,ids,count}) => <details key={name}>
+          <summary><strong>{count} of {ids.length}</strong>{name}</summary>
+          <div>
+            {ids.map(id => <button key={id} onClick={()=>setOpen(creature(id))}>
               <CreatureArt c={creature(id)} size={48} grey={!st.caught.has(id)}/>
               {st.caught.has(id) ? "✓ " : ""}{creature(id).name}
             </button>)}
@@ -4290,7 +4304,7 @@ const MapArt = React.memo(function MapArt({ map, gateOpen, badges, night, artId,
 /* Inside a building: walls with wainscoting, floors by building type (planks, tiles, gym mats) and furniture you can talk to. */
 const ROOM = {
   REST: { floor: ["#e3e6cf", "#d3dfcc"], plank: false, wall: "#fff4da", trim: "#498376", rug: "#408475" },
-  MART: { floor: ["#dfd9c7", "#dad4c2"], plank: false, wall: "#ede7d9", trim: "#627e78", rug: "#738e85" },
+  MART: { floor: ["#ead7b7", "#e1c79f"], plank: true, wall: "#ffebc8", trim: "#38766a", rug: "#738e85" },
   HOME: { floor: ["#D9B98C", "#CFAE80"], plank: true, wall: "#F4EBD9", trim: "#9C7B62", rug: "#7FB2E0" },
   GYM: { floor: ["#EEE8DA", "#E4DCCB"], plank: false, wall: "#ECE6F2", trim: "#5C5867", rug: "#D9534F" },
 };
@@ -4301,7 +4315,7 @@ const InteriorArt = React.memo(function InteriorArt({ map, artId, groundOnly=fal
     const t = tileIn(map, x, y), X = x * T, Y = y * T, k = `${x},${y}`, h = thash(x, y);
     if (t !== "W") {
       out.push(<rect key={"f" + k} x={X} y={Y} width={T} height={T} fill={gym ? ["#e0cfac","#e5d5b5","#e4d2af"][(y+Math.floor(x/3))%3] : R.floor[(x + y) % 2 && !R.plank ? 1 : 0]} />);
-      if(map.theme==="MART") out.push(<g key={"stone"+k}>
+      if(map.theme==="MART" && !R.plank) out.push(<g key={"stone"+k}>
         <rect x={X+1} y={Y+1} width={T-2} height={T-2} rx="1.5" fill="none" stroke="#b8b3a4" strokeWidth=".75"/>
         <path d={h%3===0?`M${X+5} ${Y+19}l5 -2 8 1 5 -2m-14 3 4 1`:`M${X+16} ${Y+9}l4 1 3 -1`} fill="none" stroke="#bcb6a3" strokeWidth=".7" opacity=".6"/>
       </g>);
@@ -4334,6 +4348,12 @@ const InteriorArt = React.memo(function InteriorArt({ map, artId, groundOnly=fal
     if (t === "o") out.push(<g key={"o" + k}><ellipse cx={X + 16} cy={Y + 29} rx="11" ry="3" fill="rgba(0,0,0,.2)" /><rect x={X + 6} y={Y + 18} width="20" height="10" rx="2" fill="#B9B3A8" /><path d={`M${X + 10} ${Y + 18} L${X + 12} ${Y + 4} L${X + 20} ${Y + 4} L${X + 22} ${Y + 18} Z`} fill="#D8D2C6" />{gym && <text x={X + 16} y={Y + 15} textAnchor="middle" fontSize="11">{dimOf(gym.dim).emoji}</text>}</g>);
   }
   return <svg width={WW * T} height={WH * T} className="absolute left-0 top-0" aria-hidden="true"><g id={artId}>{out}
+    {map.theme==="MART" && <g transform={`translate(${WW*T/2} ${WH*T*.65})`}>
+      <rect x="-43" y="-27" width="86" height="54" rx="3" fill="#39746b"/>
+      <rect x="-39" y="-23" width="78" height="46" rx="2" fill="none" stroke="#ead5a5" strokeWidth="2"/>
+      <path d="M-12 0L0 -12L12 0L0 12Z M-5 0L0 -5L5 0L0 5Z" fill="#ead5a5" fillRule="evenodd"/>
+      {[-1,1].map(side=><path key={side} d="M18 0h11m-5 -5v10" transform={`scale(${side} 1)`} stroke="#ead5a5" strokeWidth="2"/>)}
+    </g>}
     {map.theme==="REST" && <g transform="translate(160 141)" data-clinic-mat="">
       <rect x="-65" y="-32" width="130" height="64" rx="12" fill="#477c6e"/>
       <rect x="-61" y="-28" width="122" height="56" rx="9" stroke="#e9d6a0" strokeWidth="1.5" fill="#599382"/>
@@ -4364,7 +4384,7 @@ const Butterfly = ({ x, y, color, delay }) => (
 );
 
 /* ---------- Story routes and meadow trailheads ---------- */
-const MENU = ["Story", "Party", WillowCamp.name, "Companidex", "Bag", "Practice match", "Battle Tower", "Field post", "Journal", "Town map", "How it works", "Focus together", "Save", "Close"];
+const MENU = ["Story", "Party", WillowCamp.name, "Companidex", "Bag", "Practice match", "Battle Tower", "Field post", "Journal", "Town map", "How it works", "Focus together", "Lighting", "Save", "Close"];
 const ROUTE_RIDER_SIZE = 47;
 const ROUTE_RIDER_HEIGHT = ROUTE_RIDER_SIZE * 1.12;
 const FIELD_RIDER_HEIGHT = 57;
@@ -4519,6 +4539,7 @@ const IsoLandscape = React.memo(function IsoLandscape({map, clearing, left=0, to
     const cols=map.rows[0].length,rows=map.rows.length,inside=map.kind==="in",tower=map.id===TOWER_COURT.id;
     const th=THEMES[map.theme]||THEMES.meadow,room=ROOM[map.theme]||ROOM.GYM;
     for(const [x,y] of map.lanterns || []){
+      if(night)add("lamplight",(x+.21)*32,(y+.28)*32);
       add("lantern",(x+.21)*32,(y+.28)*32,{lit:night},1,null,5);
     }
     if(tower) {
@@ -4574,11 +4595,11 @@ const IsoLandscape = React.memo(function IsoLandscape({map, clearing, left=0, to
         if(end){
           const offset=side?(x===0?6:-6):0;
           add("wall",X+offset,Y,{w:side?20:32,l:8,h:y===0?37:5,color:room.wall,trim,
-            panel:y===0&&!side && x%3===2 ? (map.gym?"lattice":"window") : null});
+            cottage:!map.gym,lamp:!map.gym&&!side&&x%3===1,panel:y===0&&!side && x%3===2 ? (map.gym?"lattice":"window") : null});
         }
         if(side){
           const offset=end?(y===0?6:-6):0;
-          add("wall",X,Y+offset,{w:8,l:end?20:32,h:x===0?37:5,color:room.wall,trim});
+          add("wall",X,Y+offset,{w:8,l:end?20:32,h:x===0?37:5,color:room.wall,trim,cottage:!map.gym,lamp:!map.gym&&!end&&y%3===1});
         }
       } else if(t==="p")add("plant",X,Y);
       else if(t==="b" || t==="t"){
@@ -4864,7 +4885,7 @@ function WorldScreen({ db, D, act, nav, now }) {
   };
   const epilogue = {who:"Epilogue", icon:"🏆", text:"“That seat still free?” Rue made it. Aurelia hugs her, then names you the Vale’s ninth Keeper.", detail:STORY.end, detailLabel:"Read the ending", actions:[{label:"OK", primary:true, run:()=>act.markSeen("end")}]};
   const invitation = () => say({who:"Nana Rue",look:npcById("rue").look,opening:"letter",
-    text:"Twenty years, and she still saves me a seat. I’d love to go back. Will you walk with me? These three know the way.",
+    text:"She saved my seat for twenty years. Walk home with me? Pick a friend to lead us.",
     actions:[{label:"Meet the couriers",primary:true,run:()=>setStarter({sel:0,confirm:false})}]});
   const firstWalk = id => {
     const friend=creature(id),rival=creature(RIVAL_PICK[id]);
@@ -5018,7 +5039,7 @@ function WorldScreen({ db, D, act, nav, now }) {
     if (lost) prepareClinic();
     setClosing(true);
     // Prepare the destination under the arena so the dialogue fades in with the room.
-    if (lost) say({ who: "Ivy’s Clinic", icon: "💚", text: "Nurse Ivy restored your whole party. Everyone is ready to travel again." });
+    if (lost) say({ who: "Ivy’s Clinic", icon: "💚", text: "Ivy healed your team." });
     else if (result === "won" && encounter.opponent && encounter.kind !== "practice") {
       const gym = encounter.match.dojo && gymOf(encounter.match.dojo);
       say({who:encounter.opponent.name,look:encounter.opponent.look,text:encounter.opponent.kind==="RIVAL" && hasAllCrests(w.badges) ? "I’m writing that one down, Keeper. Same time tomorrow?" : (gym || encounter.opponent).win,
@@ -5041,19 +5062,19 @@ function WorldScreen({ db, D, act, nav, now }) {
       if (!db.starterChosen) return say({ who: n.name, look: n.look, text: "My three couriers are here. Ready to meet them?", actions: [{ label: "Later" }, { label: "Meet them", primary: true, run: invitation }] });
       const lines = !comp ? "Every adventurer needs a friend. Come and see the grass!"
         : hasAllCrests(w.badges) ? "Aurelia saved my seat all those years. Now you have a seat of your own, dear. Will you come walking with me tomorrow?"
-        : noHabits ? "Pick one small thing you want to do. Add it on Today and check in when you’ve done it. You can walk to the dojo with your partner right now."
+        : noHabits ? "Add one habit on Today. The dojo is open whenever you’re ready."
         : w.hp < 40 ? `${comp.name} looks sleepy, dear. Ivy can help at the clinic by your house.`
-        : `The eight Keepers are waiting, dear. Each habit you finish gives you ${WCFG.perHabit} 👣 and a Poké Ball. ${worldHint(db, D)}.`;
+        : `Check in for ${WCFG.perHabit} steps and a Poké Ball. ${worldHint(db, D)}.`;
       return say({ who: n.name, look: n.look, text: lines, actions: [{ label: "Thanks" }, { label: "The story", primary: true, run: storyNow }] });
     }
     if (n.kind === "NURSE") {
       const tired = db.owned.some(({id}) => (id === db.companion ? w.hp : w.fieldHealth?.[id] ?? 100) < 100);
       if (tired) act.heal();
       return say({who:n.name, look:n.look, text:!comp ? "Bring your first partner here whenever they need a rest." : tired
-        ? "There we are. I’ve looked after your whole party. Everyone is back to full energy."
-        : "Everyone in your party is already full of energy."});
+        ? "All healed. You’re ready to go!"
+        : "Everyone’s healthy."});
     }
-    if (n.kind === "CLERK") return say({ who: n.name, look: n.look, text:`Poké Balls are ${WCFG.ballPrice} coins each. Buy nine and I’ll throw in a tenth.`, actions: [{ label: "Leave" }, { label: "Shop", primary: true, run: () => { setShopMsg(""); setShop(0); } }] });
+    if (n.kind === "CLERK") return say({ who: n.name, look: n.look, text:`Poké Balls cost ${WCFG.ballPrice} coins. Buy nine, get one free.`, actions: [{ label: "Leave" }, { label: "Shop", primary: true, run: () => { setShopMsg(""); setShop(0); } }] });
     if (n.kind === "MUM") return say({who:n.name,look:n.look,text:!comp
       ? "Three muddy visitors on moving day! I left a towel by the door."
       : w.badges.length===0 ? "Rue walks a little farther every day now. I’ve unpacked your journal. It’s on the desk by the window."
@@ -5327,7 +5348,15 @@ function WorldScreen({ db, D, act, nav, now }) {
   const chooseMenu = (i) => {
     setMenu(null);
     const item = MENU[i];
-    if (item === WillowCamp.name) visitCampsite();
+    if (item === "Lighting") {
+      say({who:"World lighting",text:"Auto follows your local time.",actions:["Auto","Day","Night"].map(mode=>({
+        label:mode,primary:lighting===mode,run:()=>{
+          setLighting(mode);
+          try { localStorage.setItem("vale-lighting",mode) } catch {}
+        }
+      }))});
+    }
+    else if (item === WillowCamp.name) visitCampsite();
     else if (item === "Story") storyNow();
     else if (item === "Party") { if (!comp) say({ who: "Party", icon: "🎒", text: "No partner yet. Talk to Nana Rue: she’ll introduce you to her three couriers." }); else setParty(0); }
     else if (item === "Companidex") nav.tab("companion");
@@ -5535,8 +5564,12 @@ function WorldScreen({ db, D, act, nav, now }) {
   const routeFoot={x:(riderX+.5)*T,y:(riderY+.9375)*T};
   const storyShift=wideIntro ? (opening==="letter" ? 60 : 10) : size.h*(starter ? -.24 : opening==="letter" ? -.015 : -.075);
   const {zoom:routeZoom,shift:cameraShift,dx:cameraX=0,matrix:routeMatrix}=fieldCameraFor(m,size,routeFoot,pos.y,porch,wideIntro,storyShift);
-  const hr = now.min / 60, night = !indoor && (hr >= 20 || hr < 5.5);
-  const tint = indoor ? "transparent" : night ? "rgba(64,101,168,.12)" : hr >= 17.5 ? "rgba(255,166,83,.075)" : hr < 7 ? "rgba(255,213,143,.07)" : "transparent";
+  const [lighting,setLighting]=useState(()=>{
+    try { return localStorage.getItem("vale-lighting") || "Auto" } catch { return "Auto" }
+  });
+  const hr=now.min/60, afterDark=lighting==="Night" || (lighting==="Auto" && (hr>=20 || hr<5.5));
+  const night=!indoor && afterDark;
+  const tint = indoor ? "transparent" : night ? "rgba(64,101,168,.12)" : lighting==="Day" ? "transparent" : hr >= 17.5 ? "rgba(255,166,83,.075)" : hr < 7 ? "rgba(255,213,143,.07)" : "transparent";
   const dur = strideMs / 1000;
   const previousView = useRef(null);
   const glide = fade || previousView.current!==size ? "none" : `transform ${dur}s linear`;
@@ -5602,7 +5635,7 @@ function WorldScreen({ db, D, act, nav, now }) {
     if(speaker?.look)return RouteScenery.whenIdle(()=>ValeIso.preparePortrait(speaker.look));
   },[m,next,approachingShop,pos.x,pos.y,encounter,fade,moving,choosing]);
   const nextGate=next && (!next.gateNeed || w.badges.includes(next.gateNeed));
-  const nextNight=next?.kind==="out" && (hr>=20 || hr<5.5);
+  const nextNight=next?.kind==="out" && afterDark;
   const landing=next && (next.entry || m.back || Object.values(m.exits).find(ex=>ex.to===next.id));
   const nextView=landing && fieldCameraFor(next,size,{x:(landing.x+.5)*T,y:(landing.y+.9375)*T},landing.y);
   const marker = (n) => ((n.kind === "TRAINER" || n.kind === "RIVAL") && w.beaten[n.id] !== D.today) || (n.kind === "LEADER" && !w.badges.includes(n.gym));
@@ -5718,11 +5751,11 @@ function WorldScreen({ db, D, act, nav, now }) {
               <div className="rounded-full bg-card/95 shadow-[0_2px_10px_rgba(0,0,0,.12)] px-2 h-8 flex items-center gap-1 font-retro text-[19px] leading-none tabular-nums text-fg" aria-label={`${w.badges.length} of 8 crests`}><I.Award size={15}/> {w.badges.length}/8</div>
             </div>
             {!showCampNews && !opening && !encounter && !msg && menu == null && !townMap && !party && shop == null && !starter &&
-              <div style={{position:"absolute",top:64,left:12,right:12,zIndex:12,pointerEvents:"none",maxWidth:390,margin:"auto"}}>
+              <div className="paper-trail">
                 <AlmostThere db={db} D={D}/>
                 <PartnerNote db={db} D={D} act={act}/>
                 {db.postcards?.[0]?.day === D.today && <button type="button" onClick={()=>nav.push("post")}
-                  style={{pointerEvents:"auto",marginTop:6,marginRight:6,borderRadius:18,background:"#fffaf0",color:"#284c40",fontSize:13,padding:"9px 14px"}}>
+                  className="paper-post-link">
                   View today’s postcard
                 </button>}
                 {db.focus && <FocusLink focus={db.focus} nav={nav}/>}
@@ -5890,7 +5923,7 @@ function ReflectCard({ db, D, onOpen }) {
   );
 }
 
-const journalMemo = { view: "Tracker", edit: false, month: null };
+const journalMemo = { edit: false, month: null };
 function TrackerPage({ db, D, act, nav, edit, setEdit }) {
   const [month, setMonthRaw] = useState(() => journalMemo.month ?? monthStart(D.today));
   const setMonth = (m) => { journalMemo.month = m; setMonthRaw(m); };
@@ -5986,18 +6019,15 @@ function TrackerPage({ db, D, act, nav, edit, setEdit }) {
   );
 }
 function JournalScreen({ db, D, act, nav }) {
-  const [view, setViewRaw] = useState(journalMemo.view);
   const [edit, setEditRaw] = useState(journalMemo.edit);
-  const setView = (v) => { journalMemo.view = v; setViewRaw(v); };
   const setEdit = (e) => { journalMemo.edit = e; setEditRaw(e); };
   return (
     <div className="h-full flex flex-col">
-      <TopBar title="Journal" actions={view === "Tracker" && (
+      <TopBar title="Journal" actions={(
         <button type="button" aria-pressed={edit} onClick={() => setEdit(!edit)} className={cx("h-9 mr-3 px-4 rounded-full text-[14px] font-semibold flex items-center gap-1.5 transition", edit ? "bg-primary text-onprimary" : "bg-card text-fg hover:bg-fg/5")}>
           {edit ? <><I.Check size={16} strokeWidth={2.6} />Done</> : <><I.Pencil size={15} />Edit</>}
         </button>)} />
-      <div className="px-4 pb-3 shrink-0"><Segmented small value={view} onChange={setView} options={[{ value: "Tracker", label: "Tracker" }, { value: "Insights", label: "Insights" }]} /></div>
-      <div className="flex-1 min-h-0">{view === "Tracker" ? <TrackerPage db={db} D={D} act={act} nav={nav} edit={edit} setEdit={setEdit} /> : <ProgressScreen db={db} D={D} act={act} embedded />}</div>
+      <div className="flex-1 min-h-0"><TrackerPage db={db} D={D} act={act} nav={nav} edit={edit} setEdit={setEdit} /></div>
     </div>
   );
 }
@@ -6170,7 +6200,7 @@ function PopupCard({ p, D, db, now, act, onClose }) {
 /* =============================================================================================
  * The phone: status bar, app content with bottom NavigationBar, Android 3-button navigation
  * ============================================================================================= */
-const TABS = [["today", "Today", I.Sun], ["journal", "Journal", I.BookOpen], ["world", "World", I.Map], ["companion", "Companidex", I.Sprout]];
+const TABS = [["today", "Today", I.Sun], ["journal", "Journal", I.BookOpen], ["progress", "Insights", I.BarChart3], ["world", "World", I.Map], ["companion", "Team", I.Sprout]];
 
 const CAMPAIGN_KEY = "habit-quest:campaign:v1";
 function readCampaign(raw, tracker) {
@@ -6560,6 +6590,7 @@ function App({saved, roomRevision, firstRewardDay}) {
       else state.timer = setTimeout(flushSave,240);
     },
     saveWorld: (p) => upd((x) => campaignRevision.current === revision ? { ...x, world: { ...x.world, ...p } } : x),
+    setChallenge: challenge => upd(x=>({...x,challenge})),
     setFocus: focus => upd(x=>({...x,focus})),
     rememberPartnerDay: day => upd(x => x.partnerDay >= day ? x : {...x,partnerDay:day}),
     markSeen: (k) => upd((x) => ({ ...x, world: { ...x.world, seen: [...new Set([...(x.world.seen || []), k])] } })),
@@ -6753,7 +6784,8 @@ function App({saved, roomRevision, firstRewardDay}) {
     case "focus": screen = <FocusHome now={now} db={db} D={D} act={act} nav={nav}/>; break;
     case "post": screen = <section className="h-full overflow-y-auto"><TopBar title="Field post" onBack={ANDROID_WORLD ? nav.back : undefined}/><FieldPost db={db} D={D} nav={nav}/><a className="block px-4 py-3 font-semibold text-primary" href="habit-quest-characters.html">Open field guide</a></section>; break;
     case "today": screen = <TodayScreen D={D} db={db} now={now} act={act} nav={nav} hop={hop} />; break;
-    case "journal": case "progress": screen = <JournalScreen db={db} D={D} act={act} nav={nav} />; break;
+    case "progress": screen = <ProgressScreen db={db} D={D} act={act} />; break;
+    case "journal": screen = <JournalScreen db={db} D={D} act={act} nav={nav} />; break;
     case "world": screen = db.world.camp?.inside && D.companion
       ? <StoryField db={db} D={D} act={act} now={now} params={{camp:true, pool:areaIn(MAPS.willowby,MEADOW_CAMP.y).wild, power:Math.max(6,D.power-3)}} onExit={act.leaveCamp}/>
       : <WorldScreen db={db} D={D} act={act} nav={nav} now={now} />; break;
@@ -8728,7 +8760,7 @@ function LegendsField({ partner0, power, today, onExit, journey, act, backRef, c
       B.move = mv.name;
       if (side === "P") B.recap.moves++;
       const name = side === "P" ? pt.c.name : duel ? B.w.c.name : `${B.w.elder ? "Elder " : "Wild "}${B.w.c.name}`, tag = st === "normal" ? "" : ` · ${LF_STYLE[st].label}`;
-      const caller=side==="P" ? "Comet Rider" : duel?.name;
+      const caller=side==="P" ? "You" : duel?.name;
       const warden=tower && side==="W";
       let cue=mv.kind==="guard"?"brace":mv.kind==="heal"?"rally":"point";
       let order=att.c.name+", "+mv.name+"!";

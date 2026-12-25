@@ -60,9 +60,9 @@ private val monthTitle = DateTimeFormatter.ofPattern("MMMM")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun JournalScreen(repo: HabitRepository, log: JournalLog, insights: Boolean, selectInsights: (Boolean) -> Unit,
-                  onHistory: () -> Unit, onEditHabit: (Long) -> Unit, onAddHabit: () -> Unit,
-                  summary: @Composable () -> Unit, visit: Int = 0, openToday: Boolean = false, onTodayOpened: () -> Unit = {}) {
+fun JournalScreen(repo: HabitRepository, log: JournalLog,
+                  onEditHabit: (Long) -> Unit, onAddHabit: () -> Unit,
+                  visit: Int = 0, openToday: Boolean = false, onTodayOpened: () -> Unit = {}) {
     var today by remember(repo) { mutableStateOf(repo.today()) }
     var selected by remember { mutableStateOf<LocalDate?>(null) }
     val activeDay = selected ?: today
@@ -108,14 +108,9 @@ fun JournalScreen(repo: HabitRepository, log: JournalLog, insights: Boolean, sel
                     Text(today.format(dateFormat), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (insights) TextButton(onClick = onHistory) { Text("Habit history") }
-                else if (activeDay != today) TextButton(onClick = { select(today, false) }) { Text("Today") }
-                GlassAction(onClick = { focus.clearFocus(); selectInsights(!insights) }) {
-                    Text(if (insights) "Tracker" else "Insights", style = MaterialTheme.typography.labelLarge)
-                    Text(if (insights) "‹" else "›", fontSize = 17.sp)
-                }
+                if (activeDay != today) TextButton(onClick = { select(today, false) }) { Text("Today") }
             }
-            if (insights) summary() else key(month, visit, arrival) {
+            key(month, visit, arrival) {
                 val range by remember(repo, month) { repo.observeRange(month.atDay(1), month.atEndOfMonth()) }
                     .collectAsStateWithLifecycle(initialValue = null)
                 val data = range

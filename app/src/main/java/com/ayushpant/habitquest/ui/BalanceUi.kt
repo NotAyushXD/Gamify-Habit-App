@@ -19,9 +19,9 @@ import kotlin.math.roundToInt
 
 /** Fixed colours, so a dimension always looks the same everywhere. */
 fun Dimension.color(): Color = when (this) {
-    Dimension.MIND -> Color(0xFF5E5CE6)
-    Dimension.BODY -> Color(0xFFFF453A)
-    Dimension.SOUL -> Color(0xFFFF9F0A)
+    Dimension.MIND -> Color(0xFF456C85)
+    Dimension.BODY -> Color(0xFFBB624A)
+    Dimension.SOUL -> Color(0xFFB77A32)
 }
 
 fun DimensionScore.percentText(): String = rate?.let { "${(it * 100).roundToInt()}%" } ?: "–"
