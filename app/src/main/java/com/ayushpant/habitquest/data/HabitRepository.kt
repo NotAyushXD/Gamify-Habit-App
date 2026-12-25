@@ -452,6 +452,20 @@ class HabitRepository(
         }
     }
 
+    /** A user confirmed the start time of a finished timer. Never duplicate a manual entry. */
+    suspend fun confirmPastFocus(habitId: Long, day: LocalDate, time: LocalTime): Boolean =
+        applyDayChange(day, habitId, emptyList()) {
+            val habit = db.habits().get(habitId) ?: return@applyDayChange false
+            if (!habit.active || day < habit.createdDate || day >= today() ||
+                db.sessions().getConfirmed(habitId, day).isNotEmpty()) return@applyDayChange false
+            val start = millisOf(day, time)
+            db.sessions().insert(Session(
+                habitId = habitId, day = day, startTime = start, endTime = start,
+                status = SessionStatus.CONFIRMED, source = SessionSource.MANUAL, evidenceFound = false,
+            ))
+            true
+        }
+
     suspend fun setJournalDone(habitId: Long, day: LocalDate, done: Boolean): JournalChange? {
         var change: JournalChange? = null
         val reversals = if (done) emptyList() else listOf(habitKey(habitId, day), bonusKey(day))

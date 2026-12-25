@@ -3,6 +3,8 @@ const withAndroidWorld = require("./android-world.cjs");
 
 withAndroidWorld(async ({p, origin, errors, shot, stick, button}) => {
   p.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  // Keep the same-day case deterministic even when CI starts at 23:59.
+  await p.clock.setFixedTime(new Date("2026-12-25T12:00:00+05:30"));
   await p.setViewportSize({width:412,height:780});
   await p.goto(origin+"habit-quest.html#world");
   await p.waitForFunction(()=>typeof emptyDb==="function");
@@ -135,6 +137,7 @@ withAndroidWorld(async ({p, origin, errors, shot, stick, button}) => {
   console.log("Focus persisted, cancelled freely and waited for confirmation");
   // In the standalone game the confirmation goes through the existing manual tick.
   const web=await p.context().browser().newPage({offline:true,viewport:{width:412,height:780}});
+  await web.clock.setFixedTime(new Date("2026-12-25T12:00:00+05:30"));
   web.on("pageerror",e=>errors.push(e.message));
   web.on("console",m=>{if(m.type()==="error")errors.push(m.text())});
   await web.addInitScript(db=>{

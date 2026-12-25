@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("world") {
-                            WorldScreen(app.database, section = gameTab, onNavigate = { destination ->
+                            WorldScreen(app.database, repo, section = gameTab, onNavigate = { destination ->
                                 if (destination == "insights") { openTab("journal", journalInsights = true) }
                                 else if (PaperTab.entries.any { it.route == destination }) openTab(destination)
                                 else nav.navigate(destination) { launchSingleTop = true }

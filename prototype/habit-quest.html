@@ -2240,7 +2240,7 @@ function FocusLink({focus,nav}) {
     {focus ? seconds ? "Focus · "+focusClock(seconds) : "Time’s up · Review habit" : "Focus together"}
   </button>;
 }
-function FocusHome({db,D,act,nav}) {
+function FocusHome({db,D,act,nav,now}) {
   const focus = db.focus, seconds = useFocusSeconds(focus);
   const available = D.habits.filter(h=>!h.done && !h.inProgress);
   const [selected,select] = useState(null);
@@ -2248,12 +2248,25 @@ function FocusHome({db,D,act,nav}) {
   const habit = focus ? D.habits.find(h=>h.habit.id===focus.habitId)
     : available.find(h=>h.habit.id===selected) || available[0];
   const friend = focus ? creature(focus.partner) : D.form;
+  const [legacyStart,setLegacyStart] = useState("");
+  const priorDay = focus && focus.day < (ANDROID_WORLD ? realToday() : D.today);
+  const startTime = focus?.startMin != null ? hhmm(focus.startMin) : legacyStart;
   const finish = () => {
-    if (Date.now()<focus.end || !habit || habit.done) return;
-    if (ANDROID_WORLD) return nav.tab("today");
-    act.tick(habit.habit.id);
+    if (!focus || Date.now()<focus.end || !habit) return;
+    // A new day's check-in is independent of the one being reviewed. The
+    // native clock can cross midnight between rendering the button and tapping it.
+    if (ANDROID_WORLD) return focus.day === realToday() ? nav.tab("today") : nav.push("focusReview");
+    if (priorDay) {
+      if (!startTime) return;
+      act.addMissed(focus.habitId,focus.day,parseHM(startTime));
+    } else if (!habit.done) act.tick(focus.habitId);
     act.setFocus(null);
     nav.back();
+  };
+  const startFocus = () => {
+    const clock = ANDROID_WORLD ? nativeClock() : now;
+    act.setFocus({habitId:habit.habit.id,day:clock.day,startMin:clock.min,
+      partner:friend.id,end:Date.now()+minutes*60000});
   };
   return <section className="h-full overflow-y-auto">
     <TopBar title="Focus together" onBack={nav.back}/>
@@ -2281,9 +2294,16 @@ function FocusHome({db,D,act,nav}) {
       {focus ? <>
         <strong>{habit?.habit.name || "Habit unavailable"}</strong>
         <div role="timer" style={{fontSize:56,fontVariantNumeric:"tabular-nums",fontFamily:"Georgia,serif"}}>{focusClock(seconds)}</div>
-        {!habit || habit.done || focus.day!==D.today ? <p>{habit?.done ? "Already checked in." : "Review this session in your history."}</p>
+        {!habit ? <p>This habit is unavailable. Nothing was logged.</p>
           : seconds ? <p>You can leave this screen. Your timer will keep going.</p>
-          : <><p style={{marginBottom:16}}>Did you finish “{habit.habit.name}”?</p>
+          : priorDay ? <>
+            <p style={{marginBottom:12}}>Did you finish “{habit.habit.name}” for {fmtShort(focus.day)}?</p>
+            {!ANDROID_WORLD && focus.startMin == null && <label>Start time <input type="time" value={legacyStart}
+              onChange={e=>setLegacyStart(e.target.value)}/></label>}
+            <Btn full disabled={!ANDROID_WORLD && !startTime} onClick={finish}>
+              {ANDROID_WORLD ? "Review start time" : "Confirm for "+fmtShort(focus.day)}
+            </Btn>
+          </> : <><p style={{marginBottom:16}}>Did you finish “{habit.habit.name}”?</p>
             <Btn full onClick={finish}>{ANDROID_WORLD ? "Confirm on Today" : "Confirm habit"}</Btn></>}
         <Btn kind="text" onClick={()=>{act.setFocus(null);nav.back();}}>{seconds ? "Cancel timer" : "Close without logging"}</Btn>
       </> : friend && (habit ? <>
@@ -2294,7 +2314,7 @@ function FocusHome({db,D,act,nav}) {
         <div style={{display:"flex",gap:8,justifyContent:"center",margin:"18px 0"}}>
           {[5,10,25].map(n=><Btn key={n} kind={minutes===n?"filled":"outlined"} aria-pressed={minutes===n} onClick={()=>setMinutes(n)}>{n} min</Btn>)}
         </div>
-        <Btn full onClick={()=>act.setFocus({habitId:habit.habit.id,day:D.today,partner:friend.id,end:Date.now()+minutes*60000})}>Start focus</Btn>
+        <Btn full onClick={startFocus}>Start focus</Btn>
         <p style={{fontSize:13,marginTop:14}}>Only you can confirm a check-in.</p>
       </> : <p>No open habits right now.</p>)}
     </div>
@@ -6400,7 +6420,7 @@ function App({saved, roomRevision, firstRewardDay}) {
     return () => { window.removeEventListener("pagehide",flushSave); document.removeEventListener("visibilitychange",visibility); };
   }, []);
   const D = useMemo(() => deriveToday(db, now), [db, now.day]);
-  // Android confirms in Room on Today. A timer is never a session or a score.
+  // Wait for confirmation in the tracker, including a previous day in Room.
   useEffect(()=>{
     if (db.focus && db.sessions.some(s=>s.habitId===db.focus.habitId &&
         s.day===db.focus.day && s.status==="CONFIRMED")) setDb(x=>x.focus===db.focus ? {...x,focus:null} : x);
@@ -6447,7 +6467,7 @@ function App({saved, roomRevision, firstRewardDay}) {
   function openNative(route, params = {}) {
     if (!ANDROID_WORLD) return false;
     const gameTab = ["world","companion"].includes(route) && route !== nativeGameTab();
-    const page = gameTab ? route : {today:"today", journal:"journal", progress:"insights", settings:"settings", zones:"zones",
+    const page = gameTab ? route : {focusReview:"focus-review",today:"today", journal:"journal", progress:"insights", settings:"settings", zones:"zones",
       editor:params.kind === "TASK" ? "task" : "habit"}[route];
     if (!page) return false;
     flushSave();
@@ -6730,7 +6750,7 @@ function App({saved, roomRevision, firstRewardDay}) {
 
   let screen;
   switch (top.route) {
-    case "focus": screen = <FocusHome db={db} D={D} act={act} nav={nav}/>; break;
+    case "focus": screen = <FocusHome now={now} db={db} D={D} act={act} nav={nav}/>; break;
     case "post": screen = <section className="h-full overflow-y-auto"><TopBar title="Field post" onBack={ANDROID_WORLD ? nav.back : undefined}/><FieldPost db={db} D={D} nav={nav}/><a className="block px-4 py-3 font-semibold text-primary" href="habit-quest-characters.html">Open field guide</a></section>; break;
     case "today": screen = <TodayScreen D={D} db={db} now={now} act={act} nav={nav} hop={hop} />; break;
     case "journal": case "progress": screen = <JournalScreen db={db} D={D} act={act} nav={nav} />; break;

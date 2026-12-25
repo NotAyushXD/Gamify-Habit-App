@@ -333,6 +333,25 @@ class HabitRepositoryTest {
     // ---- History edits on closed days (replay) ----------------------------------------------------
 
     @Test
+    fun `overnight focus only confirms its original day once and preserves today`() = runBlocking {
+        val id = newHabit()
+        val tue = monday.plusDays(1)
+        val start = LocalTime.of(23, 58)
+        setTime(monday, 23, 58)
+        assertFalse(repo.confirmPastFocus(id, monday, start))
+        setTime(tue, 0, 4)
+        repo.tickHabit(id)
+        val todayId = db.sessions().getConfirmed(id, tue).single().id
+        assertTrue(db.sessions().getConfirmed(id, monday).isEmpty())
+        assertTrue(repo.confirmPastFocus(id, monday, start))
+        assertFalse(repo.confirmPastFocus(id, monday, start))
+        assertEquals(start, repo.localTimeOf(db.sessions().getConfirmed(id, monday).single().startTime))
+        assertEquals(todayId, db.sessions().getConfirmed(id, tue).single().id)
+        assertFalse(repo.confirmPastFocus(id, monday.minusDays(1), start))
+        assertFalse(repo.confirmPastFocus(id, tue.plusDays(1), start))
+    }
+
+    @Test
     fun `adding a missed session in History restores the streak and the points`() = runBlocking {
         val id = newHabit()
         val tue = monday.plusDays(1)

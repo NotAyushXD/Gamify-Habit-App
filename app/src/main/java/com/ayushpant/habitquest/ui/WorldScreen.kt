@@ -1,8 +1,11 @@
 package com.ayushpant.habitquest.ui
 
 import android.annotation.SuppressLint
+import android.app.TimePickerDialog
 import android.content.Context
+import android.content.DialogInterface
 import android.net.Uri
+import android.text.format.DateFormat
 import android.webkit.JavascriptInterface
 import android.webkit.MimeTypeMap
 import android.webkit.WebResourceRequest
@@ -11,13 +14,17 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -27,25 +34,30 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ayushpant.habitquest.data.AppDatabase
 import com.ayushpant.habitquest.data.CampaignStore
-import com.ayushpant.habitquest.data.JournalEntry
 import com.ayushpant.habitquest.data.Habit
+import com.ayushpant.habitquest.data.HabitRepository
+import com.ayushpant.habitquest.data.JournalEntry
 import com.ayushpant.habitquest.data.Session
 import com.ayushpant.habitquest.data.Task
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 private const val ORIGIN = "https://appassets.androidplatform.net"
 private const val GAME = "$ORIGIN/vale/habit-quest.html"
 private const val ATLAS = "$ORIGIN/vale/habit-quest-characters.html"
 private val destinations = mapOf(
+    "focus-review" to "focus-review",
     "world" to "world", "companion" to "companion", "insights" to "insights", "today" to "today", "journal" to "journal", "history" to "history", "habit" to "habit/0",
     "task" to "task/0", "settings" to "settings", "zones" to "zones",
 )
@@ -170,13 +182,20 @@ private class CampaignClient(
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun WorldScreen(db: AppDatabase, section: String, onNavigate: (String) -> Unit, onExit: () -> Unit) {
+fun WorldScreen(db: AppDatabase, repo: HabitRepository, section: String, onNavigate: (String) -> Unit, onExit: () -> Unit) {
     val context = LocalContext.current
     val navigate by rememberUpdatedState(onNavigate)
     val exit by rememberUpdatedState(onExit)
     val background = MaterialTheme.colorScheme.background
     val appearance = if (background.luminance() > .5f) "light" else "dark"
-    val client = remember(context) { CampaignClient(context, section, appearance) { navigate(it) } }
+    var reviewing by remember { mutableStateOf(false) }
+    val client = remember(context) { CampaignClient(context, section, appearance) {
+        if (it == "focus-review") reviewing = true else navigate(it)
+    } }
+    val focusScope = rememberCoroutineScope()
+    if (reviewing) PastFocusReview(db, repo, { reviewing = false }) { id, day, time ->
+        focusScope.launch { repo.confirmPastFocus(id, day, time) }
+    }
     val data by remember(db) {
         combine(db.habits().observeAll(),
             db.sessions().observeConfirmedBetween(LocalDate.of(1970, 1, 1), LocalDate.of(9999, 12, 31)),
@@ -226,4 +245,46 @@ fun WorldScreen(db: AppDatabase, section: String, onNavigate: (String) -> Unit, 
         onRelease = { it.destroy() }, update = {
             client.appearance(it, appearance); client.select(it, section); client.update(it, data)
         })
+}
+
+// The page may request a review, never a write. Read the timer from the saved
+// campaign and require an explicit tap in the native time picker.
+@Composable
+fun PastFocusReview(
+    db: AppDatabase,
+    repo: HabitRepository,
+    close: () -> Unit,
+    confirm: (Long, LocalDate, LocalTime) -> Unit,
+) {
+    val context = LocalContext.current
+    val payload by remember(db) { db.campaign().observePayload() }.collectAsStateWithLifecycle(initialValue = null)
+    val focus = remember(payload) {
+        payload?.let { runCatching { JSONObject(it).getJSONObject("db").optJSONObject("focus") }.getOrNull() }
+    }
+    val id = focus?.optLong("habitId") ?: 0L
+    val end = focus?.optLong("end") ?: 0L
+    val day = focus?.optLong("day")?.takeIf { it in 0..repo.today().toEpochDay() }?.let(LocalDate::ofEpochDay)
+    var habit by remember(id, day, end) { mutableStateOf<Habit?>(null) }
+    LaunchedEffect(payload != null, id, day, end) {
+        if (payload == null) return@LaunchedEffect
+        if (day == null) { close(); return@LaunchedEffect }
+        val item = repo.getHabit(id)
+        if (item == null || !item.active || day < item.createdDate || day >= repo.today() ||
+            end <= 0 || end > System.currentTimeMillis()) close()
+        else habit = item
+    }
+    val item = habit ?: return
+    if (day == null) return
+    DisposableEffect(id, day, end) {
+        val minute = focus.optInt("startMin", -1)
+        val time = if (minute in 0..1439) LocalTime.ofSecondOfDay(minute * 60L) else item.windowStart
+        val picker = TimePickerDialog(context, { _, h, m ->
+            confirm(id, day, LocalTime.of(h, m))
+        }, time.hour, time.minute, DateFormat.is24HourFormat(context))
+        picker.setTitle(item.name + " · " + day.format(DateTimeFormatter.ofPattern("d MMM yyyy")))
+        picker.setOnDismissListener { close() }
+        picker.show()
+        picker.getButton(DialogInterface.BUTTON_POSITIVE).text = "Confirm habit"
+        onDispose { picker.setOnDismissListener(null); picker.dismiss() }
+    }
 }
