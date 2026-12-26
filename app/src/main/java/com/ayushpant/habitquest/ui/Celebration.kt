@@ -57,6 +57,9 @@ fun celebrationFor(before: TodayData, after: TodayData): Celebration? {
     val points = habit?.points ?: task!!.points
     val coins = after.coins - before.coins
     val gain = "+$points points" + if (coins > 0) " · +$coins coins" else ""
+    // Finishing the last habit also pays the daily bonus: say so in every receipt, not only the plain one.
+    val perfectDay = after.dailyBonus > 0 && before.dailyBonus == 0
+    val gainWithBonus = gain + if (perfectDay) " · Perfect day +${after.dailyBonus}" else ""
     // Kept promises share the bonus column. Don't label those points as a comeback.
     val comeback = habit?.takeIf { it.promise == null }?.done?.sumOf { it.bonusPoints } ?: 0
     val id = System.nanoTime()
@@ -72,8 +75,8 @@ fun celebrationFor(before: TodayData, after: TodayData): Celebration? {
         starterNow -> Celebration(id, "🥚 It hatched!", "Choose your starter! $gain", big = true)
         hatched != null -> Celebration(id, "🥚 It hatched!", after.rewards.theme.text.hatched(hatched.def.name, hatched.def.dimension) + " $gain", big = true)
         eggDone -> Celebration(id, "🎉 It hatched!", "${after.rewards.theme.text.fullCollection} $gain", big = true)
-        level.number > before.level.number -> Celebration(id, "Level ${level.number}!", "You are now: ${level.title}", big = true)
-        milestone != null -> Celebration(id, "🔥 $milestone-day streak!", "${habit.habit.name}, $milestone days in a row. Incredible.", big = true)
+        level.number > before.level.number -> Celebration(id, "Level ${level.number}!", "You are now: ${level.title} · $gainWithBonus", big = true)
+        milestone != null -> Celebration(id, "🔥 $milestone-day streak!", "${habit.habit.name}, $milestone days in a row. Incredible. $gainWithBonus", big = true)
         habit?.promise?.status == PromiseStatus.KEPT -> Celebration(id, "🤝 Promise kept!", "You did what you said you would. $gain", big = true)
         comeback > 0 -> Celebration(id, "Welcome back", gain, big = false)
         after.dailyBonus > 0 && before.dailyBonus == 0 -> Celebration(id, "Daily habit bonus", "$gain · ${after.dailyBonus} bonus points", big = false)
