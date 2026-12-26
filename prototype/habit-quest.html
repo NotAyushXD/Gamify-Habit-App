@@ -6329,6 +6329,7 @@ const nativeGameTab = () => location.hash === "#companion" ? "companion" : "worl
 const nativeClock = () => { const d = new Date(); return {day:realToday(),min:d.getHours()*60+d.getMinutes()}; };
 
 // Room owns the tracker. Keep campaign-only data and the companion that earned each check-in.
+// A check-in made before the first partner was chosen has no companion yet: it is stamped once one exists (same day or later), so it is never lost.
 function projectTracker(db, incoming, day) {
   const since = db.world.since;
   const oldHabits = new Map(db.habits.map(h => [h.id,h]));
@@ -6341,13 +6342,13 @@ function projectTracker(db, incoming, day) {
   const companionOn = d => d >= (db.journeyDay ?? Infinity) ? db.companion : null;
   const sessions = incoming.sessions.filter(s => s.day >= since && plans.has(s.habitId)).map(s => {
     const old = oldSessions.get(s.id), h = plans.get(s.habitId);
-    return {...s, scheduled:old?.scheduled ?? h.days[weekday(s.day)], comp:old ? old.comp : companionOn(s.day),
+    return {...s, scheduled:old?.scheduled ?? h.days[weekday(s.day)], comp:old && old.comp != null ? old.comp : companionOn(s.day),
       ws:old?.ws ?? h.ws, we:old?.we ?? h.we};
   });
   const tasks = incoming.tasks.filter(t => t.doneDay == null || t.doneDay >= since).map(t => {
     const old = oldTasks.get(t.id);
     return {...t, deleted:!t.active, comp:t.doneDay == null ? null :
-      old?.doneDay === t.doneDay ? old.comp : companionOn(t.doneDay)};
+      old?.doneDay === t.doneDay && old.comp != null ? old.comp : companionOn(t.doneDay)};
   });
   return {...db, habits, sessions, tasks, journal:incoming.journal || {}};
 }

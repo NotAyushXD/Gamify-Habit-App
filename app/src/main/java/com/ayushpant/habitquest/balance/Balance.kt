@@ -90,5 +90,19 @@ fun balance(items: List<BalanceItem>): List<DimensionScore> {
             }
         }
     }
-    return Dimension.entries.map { DimensionScore(it, planned[it.ordinal], done[it.ordinal], Math.round(points[it.ordinal]).toInt()) }
+    val shown = shareRounded(points)
+    return Dimension.entries.map { DimensionScore(it, planned[it.ordinal], done[it.ordinal], shown[it.ordinal]) }
+}
+
+/**
+ * Rounds the three shares so that they add up to the rounded total (largest remainder), instead of
+ * rounding each one alone, which could show +3 +2 +2 for 9 points.
+ */
+internal fun shareRounded(shares: DoubleArray): IntArray {
+    val total = Math.round(shares.sum()).toInt()
+    val floors = IntArray(shares.size) { Math.floor(shares[it] + 1e-9).toInt() }
+    var left = total - floors.sum()
+    val order = shares.indices.sortedByDescending { shares[it] - floors[it] }
+    for (i in order) { if (left <= 0) break; floors[i]++; left-- }
+    return floors
 }

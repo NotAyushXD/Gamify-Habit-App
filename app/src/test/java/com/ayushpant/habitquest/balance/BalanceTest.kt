@@ -59,4 +59,12 @@ class BalanceTest {
         assertEquals(1.0, scores[MIND]!!.rate!!, 1e-9)
         assertNull(scores[BODY]!!.rate)
     }
+
+    @Test
+    fun `dimension points add up to the total`() {
+        val shown = shareRounded(doubleArrayOf(2.5, 2.5, 4.0)).toList()
+        assertEquals(9, shown.sum())
+        assertEquals(9, shareRounded(doubleArrayOf(3.0, 3.0, 3.0)).sum())
+        assertEquals(10, shareRounded(doubleArrayOf(3.33, 3.33, 3.34)).sum())
+    }
 }
