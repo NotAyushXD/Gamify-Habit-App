@@ -552,6 +552,7 @@ function praise(s, when) {
   const rate = s.habitRate, wins = s.wins, tasks = s.tasksCompleted;
   if (rate == null && wins === 0 && tasks === 0) return ["Ready when you are", "Add a habit or a task and get your first win."];
   if (rate == null && tasks > 0) return ["Getting things done", `You finished ${tasks} task${plural(tasks)} ${when}. That's real progress.`];
+  if (rate != null && rate >= 0.9 && s.scheduled < 7) return ["Great start", `${s.done} of ${s.scheduled} planned habits done ${when}. Keep it going.`];
   if (rate != null && rate >= 0.9) return ["Outstanding!", `You showed up for ${s.done} of ${s.scheduled} planned habits ${when}. This is who you are now.`];
   if (rate != null && rate >= 0.7) return ["Strong work", `${s.done} of ${s.scheduled} done ${when}. Consistency is building, one day at a time.`];
   if (rate != null && rate >= 0.4) return ["You kept going", `${wins} win${plural(wins)} ${when}. Every single one counts.`];
@@ -4914,7 +4915,7 @@ function WorldScreen({ db, D, act, nav, now }) {
   };
   const epilogue = {who:"Epilogue", icon:"🏆", text:"“That seat still free?” Rue made it. Aurelia hugs her, then names you the Vale’s ninth Keeper.", detail:STORY.end, detailLabel:"Read the ending", actions:[{label:"OK", primary:true, run:()=>act.markSeen("end")}]};
   const invitation = () => say({who:"Nana Rue",look:npcById("rue").look,opening:"letter",
-    text:"She saved my seat for twenty years. Walk home with me? Pick a friend to lead us.",
+    text:"She saved my seat for twenty years. Walk home with me? Every habit you check in becomes steps on this road. Pick a friend to lead us.",
     actions:[{label:"Meet the couriers",primary:true,run:()=>setStarter({sel:0,confirm:false})}]});
   const firstWalk = id => {
     const friend=creature(id),rival=creature(RIVAL_PICK[id]);

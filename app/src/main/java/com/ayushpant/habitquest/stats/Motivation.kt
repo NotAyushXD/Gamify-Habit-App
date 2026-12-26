@@ -11,6 +11,9 @@ import kotlin.math.roundToInt
 
 data class Praise(val title: String, val message: String)
 
+/** Fewer planned habit-days than this and a perfect score is "Great start", not "Outstanding!". */
+private const val MIN_DAYS_FOR_BIG_PRAISE = 7
+
 /** [when_] is how the period reads in a sentence: "today", "this week", "that month", … */
 fun praise(s: Summary, when_: String): Praise {
     val rate = s.habitRate
@@ -21,6 +24,9 @@ fun praise(s: Summary, when_: String): Praise {
             Praise("Ready when you are", "Add a habit or a task and get your first win.")
         rate == null && tasks > 0 ->
             Praise("Getting things done", "You finished $tasks task${plural(tasks)} $when_. That's real progress.")
+        // Too few habit-days to say "this is who you are": call it a good start instead of crowning it.
+        rate != null && rate >= 0.9 && s.scheduled < MIN_DAYS_FOR_BIG_PRAISE ->
+            Praise("Great start", "${s.done} of ${s.scheduled} planned habits done $when_. Keep it going.")
         rate != null && rate >= 0.9 ->
             Praise("Outstanding!", "You showed up for ${s.done} of ${s.scheduled} planned habits $when_. This is who you are now.")
         rate != null && rate >= 0.7 ->
