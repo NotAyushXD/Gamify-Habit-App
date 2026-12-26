@@ -75,7 +75,7 @@ fun RewardsScreen(repo: HabitRepository, onBack: () -> Unit, onCollection: () ->
         topBar = {
             TopAppBar(
                 title = { Text("Rewards") },
-                actions = { TextButton(onClick = onCollection) { Text("Reward collection") } },
+                actions = { TextButton(onClick = onCollection) { Text("Team") } },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
             )
         },

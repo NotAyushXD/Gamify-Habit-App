@@ -103,8 +103,8 @@ private fun WillowbyWelcome() {
             art.drop(1).forEachIndexed { i, portrait ->
                 Box(Modifier.weight(1f).aspectRatio(1f).offset(y = if (i == 1) 4.dp else 0.dp),
                     contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.padding(bottom = 2.dp).fillMaxWidth(.68f).height(10.dp)
-                        .background(Color(0x752C351B), CircleShape))
+                    Box(Modifier.padding(bottom = 3.dp).fillMaxWidth(.5f).height(7.dp)
+                        .background(Color(0x332C351B), CircleShape))
                     Image(portrait, null, Modifier.fillMaxSize())
                 }
             }

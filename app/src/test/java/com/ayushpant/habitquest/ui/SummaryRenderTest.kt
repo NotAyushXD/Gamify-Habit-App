@@ -520,7 +520,7 @@ class SummaryRenderTest {
             compose.waitUntil(5_000) { compose.onAllNodesWithText("4 of 6").fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(hasText("Read") and hasText("Check in") and hasText("Up next", substring = true)).assertIsDisplayed()
             // A user can name a habit "Journal". Its row still logs it and the tab still navigates.
-            compose.onNode(hasText("Journal") and hasText("21:00–22:00")).performClick()
+            compose.onNode(hasText("Journal") and hasText("21:00–22:00", substring = true)).performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithText("5 of 6").fetchSemanticsNodes().isNotEmpty() }
             assertEquals(null, requestedTab)
             compose.onNode(hasText("Journal") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()

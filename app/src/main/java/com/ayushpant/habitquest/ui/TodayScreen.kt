@@ -492,7 +492,7 @@ private fun TodayScenery(journey: JourneyCardData, day: LocalDate, title: String
                     letterSpacing = (-.8).sp)
                 val destination = when {
                     partner == null && checkIns > 0 -> "Choose a partner"
-                    partner == null -> "Visit Willowby"
+                    partner == null -> "Open World"
                     else -> journey.nextCrest?.let { crestNames[it] } ?: "Explore the Vale"
                 }
                 Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Open World, ${journey.earned} of ${crestNames.size} crests earned", onClick = onWorld)
@@ -608,9 +608,13 @@ private fun HabitRow(
                 val (status, color) = habitStatus(h)
                 val detail = buildList {
                     if (status == null || (firstDone == null && h.inProgress == null && h.suggested == null)) {
-                        if (focused && status == null) {
-                            if (time in h.habit.windowStart..h.habit.windowEnd) add("Open now")
-                            else if (time < h.habit.windowStart) add("Up next")
+                        if (status == null && h.plannedToday) {
+                            // Every open habit says where its window stands, not only the highlighted one.
+                            when {
+                                time in h.habit.windowStart..h.habit.windowEnd -> add("Open now")
+                                time < h.habit.windowStart -> add(if (focused) "Up next" else "Later today")
+                                else -> add("Window passed")
+                            }
                         }
                         add("${h.habit.windowStart.format(HHMM)}–${h.habit.windowEnd.format(HHMM)}")
                     }
@@ -634,6 +638,10 @@ private fun HabitRow(
                 }
                 Text(verb, Modifier.background(colors.primary, CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = colors.onPrimary)
+            } else if (!h.isDone && h.inProgress == null && h.suggested == null && h.plannedToday && h.skip == null) {
+                // The whole row logs the habit, so every open row shows the same button (outlined when not highlighted).
+                Text("Check in", Modifier.border(1.dp, colors.primary.copy(alpha = .6f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = colors.primary)
             }
             TextButton(onClick = onOpen, modifier = Modifier.semantics {
                 contentDescription = "Options for ${h.habit.name}"
@@ -694,7 +702,7 @@ private fun HabitActions(h: HabitToday, timeOf: (Session) -> LocalTime, onAction
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (done == null) {
-            SheetButton("I did it", primary = true) { onAction(HabitAction.DONE_NOW) }
+            SheetButton("Check in", primary = true) { onAction(HabitAction.DONE_NOW) }
             when (h.habit.type) {
                 HabitType.APP -> SheetButton("Open the app") { onAction(HabitAction.OPEN_APP) }
                 else -> if (h.inProgress == null) SheetButton("Start now, finish later") { onAction(HabitAction.START) }
@@ -793,16 +801,16 @@ internal fun SessionDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (confirmRemove) "Remove this session?" else "Done at ${start.format(HHMM)}") },
+        title = { Text(if (confirmRemove) "Undo this check-in?" else "Done at ${start.format(HHMM)}") },
         text = {
             Text(
-                if (confirmRemove) "Its points are removed from today."
+                if (confirmRemove) "Its points are taken off today."
                 else "+${session.points} points. If you did it at another time, change the time: points follow the time."
             )
         },
         confirmButton = {
             if (confirmRemove) {
-                TextButton(onClick = onRemove) { Text("Remove") }
+                TextButton(onClick = onRemove) { Text("Undo check-in") }
             } else {
                 TextButton(onClick = {
                     TimePickerDialog(
@@ -815,7 +823,7 @@ internal fun SessionDialog(
         },
         dismissButton = {
             Row {
-                if (!confirmRemove) TextButton(onClick = { confirmRemove = true }) { Text("Not done") }
+                if (!confirmRemove) TextButton(onClick = { confirmRemove = true }) { Text("Undo check-in") }
                 TextButton(onClick = onDismiss) { Text("Close") }
             }
         },

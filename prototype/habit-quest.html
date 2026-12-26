@@ -3347,7 +3347,7 @@ function CompanionScreen({ db, D, act, nav, asTab }) {
   const nextStage = D.stage === 3 ? null : D.stage === 2 ? CFG.stage3 : CFG.stage2;
   return (
     <div className="h-full flex flex-col">
-      <TopBar title="Companidex" onBack={asTab ? null : nav.back} />
+      <TopBar title={asTab ? "Team" : "Companidex"} onBack={asTab ? null : nav.back} />
       <div className="flex-1 overflow-y-auto thin-scroll px-4 pb-6 flex flex-col gap-4 [&>*]:shrink-0">
         {db.starterPending && <StarterCard onChoose={act.chooseStarter} />}
         {c ? (

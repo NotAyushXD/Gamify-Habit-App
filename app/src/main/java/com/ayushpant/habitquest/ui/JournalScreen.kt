@@ -149,7 +149,7 @@ private fun MonthGrid(month: YearMonth, today: LocalDate, activeDay: LocalDate, 
     val habits = remember(data.habits, data.sessions) {
         val recorded = data.sessions.mapTo(hashSetOf()) { it.habitId }
         data.habits.filter { it.createdDate <= month.atEndOfMonth() && (it.active || it.id in recorded) }
-            .sortedWith(compareBy({ it.windowStart }, { it.name }, { it.id }))
+            .sortedWith(compareBy({ it.windowStart }, { it.id }))
     }
     val colors = MaterialTheme.colorScheme
     val line = colors.outlineVariant
