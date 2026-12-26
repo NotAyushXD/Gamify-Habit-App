@@ -60,7 +60,7 @@ private val PAGES = ScoringConfig.DEFAULT.let { cfg ->
                 "🕖" to "Do it in its planned time for full points",
                 "🔥" to "Days in a row grow your streak: points × up to 2",
                 "🌟" to "Do all of today's habits: +${cfg.dailyBonus} bonus",
-                "❄️" to "Missed a day? One free miss a week keeps your streak",
+                "❄️" to "Missed a day? Two free misses a week keep your streak",
             ),
         ),
         Page(

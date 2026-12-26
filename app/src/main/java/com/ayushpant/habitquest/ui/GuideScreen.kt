@@ -73,7 +73,7 @@ private fun topics(cfg: ScoringConfig = ScoringConfig.DEFAULT, rc: ReminderConfi
         ),
     ),
     Topic(
-        "🔥", "Streaks and the freeze", "Days in a row. One free miss a week.",
+        "🔥", "Streaks and the freeze", "Days in a row. Two free misses a week.",
         listOf(
             "Each planned day you do a habit, its streak grows by 1.",
             "Days you didn't plan the habit (rest days) never break a streak.",

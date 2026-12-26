@@ -440,7 +440,7 @@ const I = LucideReact;
 const CFG = {
   capHabits: 10, capTasks: 6, trainCap: 24, powerCap: 42,
   base: 10, inWindow: 1.0, nearWindow: 0.6, nearMinutes: 60, otherTime: 0.3, evidence: 1.2,
-  streakTiers: [[30, 2.0], [14, 1.5], [7, 1.2], [1, 1.0]], freezesPerWeek: 1, comeback: 5, promiseKept: 5, dailyBonus: 10,
+  streakTiers: [[30, 2.0], [14, 1.5], [7, 1.2], [1, 1.0]], freezesPerWeek: 2, comeback: 5, promiseKept: 5, dailyBonus: 10,
   taskOnTime: 1.2, taskLate: [[14, 0.2], [7, 0.4], [3, 0.6], [1, 0.8]],
   minDetected: 2, evidenceAudio: 5, catchUpMin: 3, zoneDwell: 5, zoneEvidence: 30, minRadius: 150, levelStep: 50,
   levelTitles: [[20, "Legend"], [16, "Unstoppable"], [12, "Disciplined"], [8, "Committed"], [5, "Steady"], [3, "Starter"], [1, "Beginner"]],
@@ -6057,7 +6057,7 @@ function JournalScreen({ db, D, act, nav }) {
 /* ---------- ui/WelcomeScreen.kt ---------- */
 const PAGES = [
   ["🌱", "Welcome to Habit Quest", "Build good habits one small win at a time. Every habit you do gives points, grows your streak and levels you up.", []],
-  ["⭐", "How points work", "Simple and fair: every habit is worth the same.", [["🕖", "Do it in its planned time for full points"], ["🔥", "Scheduled check-ins grow your streak: points × up to 2"], ["❄️", "Missed a day? One free miss a week keeps your streak"], ["🌟", `Do all of today's habits: +${CFG.dailyBonus} bonus`]]],
+  ["⭐", "How points work", "Simple and fair: every habit is worth the same.", [["🕖", "Do it in its planned time for full points"], ["🔥", "Scheduled check-ins grow your streak: points × up to 2"], ["❄️", "Missed a day? Two free misses a week keep your streak"], ["🌟", `Do all of today's habits: +${CFG.dailyBonus} bonus`]]],
   ["🧠", "Mind · Body · Soul", "Each habit feeds one or more. Meditating feeds Mind and Soul, the gym feeds Body and Mind.", [["🧠", "Mind: learning, focus, calm"], ["💪", "Body: moving, sleep, food"], ["✨", "Soul: gratitude, people, joy"]]],
   ["🔔", "Friendly reminders", "Habit Quest reminds you at your time, and it can notice when you use your meditation app or go to the gym.", [["✓", "One tap to mark a habit done"], ["🤝", "Can't today? Promise a time for tomorrow"], ["🛠️", "Set up reminders and detection later in Settings"]]],
   ["🚀", "Ready?", "Start with one habit you really want. You can add more any time.", []],
@@ -6086,7 +6086,7 @@ function GuideScreen({ nav }) {
   const steps = [
     ["➕", "Add a habit", "Name it, pick when you usually do it, and which days. Every habit is worth 10 points.", ["Add a habit", () => nav.push("editor", { kind: "HABIT" })]],
     ["✓", "Tick it when you've done it", "Tap the round button on Today. Tap a habit for more: start now and finish later, change the time, or “Can't today”."],
-    ["🔥", "Keep your streak", "Scheduled check-ins raise your points (×1.2 at 7 days, ×1.5 at 14, ×2 at 30). One missed day a week is forgiven."],
+    ["🔥", "Keep your streak", "Scheduled check-ins raise your points (×1.2 at 7 days, ×1.5 at 14, ×2 at 30). Two missed days a week are forgiven."],
     ["🎧", "Link a meditation app", "With Notification access, Habit Quest hears when the app plays audio and asks you to confirm. 5 minutes or more gives ×1.2.", ["Settings", () => nav.back()]],
     ["📍", "Track a habit at a place", "Add the gym as a place. Stay 5 minutes and you're asked if you're doing it.", ["Places", () => nav.push("zones")]],
     ["🪙", "Coins, eggs and creatures", "Every point is a coin. Coins grow your egg, and you can spend them on rewards you choose."],
