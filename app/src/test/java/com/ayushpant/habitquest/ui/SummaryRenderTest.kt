@@ -476,6 +476,9 @@ class SummaryRenderTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp-xhdpi")
     fun sixHabitsOnToday() {
+        // A user with reminders on does not see the "Reminders are off" card.
+        org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
+            .grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val day = LocalDate.of(2026, 12, 18)
         val zone = ZoneId.systemDefault()
         val clock = StepClock(day.atTime(7, 0).atZone(zone).toInstant(), zone)

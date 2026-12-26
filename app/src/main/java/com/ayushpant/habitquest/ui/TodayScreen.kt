@@ -1,5 +1,9 @@
 package com.ayushpant.habitquest.ui
 
+import com.ayushpant.habitquest.reminders.ReminderScheduler
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import com.ayushpant.habitquest.scoring.isAnytime
 import com.ayushpant.habitquest.scoring.windowLabel
 import android.app.TimePickerDialog
@@ -292,8 +296,30 @@ fun TodayScreen(
         previous = now
     }
 
+    // Reminders need either the notification permission or "display over other apps". A new user has neither
+    // (Android asks nothing by itself), so ask once after the first habit exists, and keep a card until it is on.
+    var resumes by remember { mutableIntStateOf(0) }
+    val canRemind = remember(resumes) { ReminderScheduler.canNotify(context) || ReminderScheduler.canDrawOverlays(context) }
+    val prefs = remember { context.getSharedPreferences("habitquest_ui", android.content.Context.MODE_PRIVATE) }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { resumes++ }
+    fun turnOnReminders() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU && !prefs.getBoolean("asked_notifications", false)) {
+            prefs.edit().putBoolean("asked_notifications", true).apply()
+            askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            // Android will not show its question again after a refusal: open the app's notification page instead.
+            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+        }
+    }
+    val hasHabits = data?.habits?.isNotEmpty() == true
+    LaunchedEffect(hasHabits, canRemind) {
+        if (hasHabits && !canRemind && !prefs.getBoolean("asked_notifications", false)) turnOnReminders()
+    }
+
     LifecycleResumeEffect(Unit) {
         vm.refresh()
+        resumes++
         onPauseOrDispose { }
     }
 
@@ -345,6 +371,9 @@ fun TodayScreen(
                         TodayScenery(journey, today.day, title, companionMood(today.habits, time),
                             today.habits.count { it.isDone }, onWorld, onCollection)
                         if (today.habits.isNotEmpty()) WeekCheckIns(today.day, week)
+                    }
+                    if (!canRemind && today.habits.isNotEmpty()) item(key = "reminder-permission") {
+                        ReminderPermissionCard(onTurnOn = ::turnOnReminders)
                     }
                     if (today.idleDays >= 3 && today.habits.isNotEmpty()) item {
                         WelcomeBackCard(today.idleDays)
@@ -860,5 +889,22 @@ private fun WelcomeBackCard(idleDays: Int) {
             else "Your points and World are safe. Check in any one habit today and you are back on the trail.",
             style = MaterialTheme.typography.bodyMedium,
         )
+    }
+}
+
+/** Shown while no reminder can reach the user (no notification permission and no overlay permission). */
+@Composable
+private fun ReminderPermissionCard(onTurnOn: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
+            .background(colors.secondaryContainer, RoundedCornerShape(16.dp)).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Reminders are off", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Allow notifications so Habit Quest can nudge you when a habit is due.", style = MaterialTheme.typography.bodyMedium)
+        }
+        Button(onClick = onTurnOn) { Text("Turn on") }
     }
 }
