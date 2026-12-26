@@ -193,8 +193,9 @@ private fun MonthGrid(month: YearMonth, today: LocalDate, activeDay: LocalDate, 
             val headingsHeight = (maxHeight * .24f).coerceIn(40.dp, 96.dp)
             val dayWidth = 26.dp
             val moodWidth = 29.dp
-            val available = (maxWidth - dayWidth - moodWidth - 118.dp).coerceAtLeast(0.dp)
-            val cell = (available / habits.size.coerceAtLeast(1)).coerceIn(30.dp, 48.dp)
+            // Seven habits fit on a normal phone without a sideways scroll; more than that scroll.
+            val available = (maxWidth - dayWidth - moodWidth - 100.dp).coerceAtLeast(0.dp)
+            val cell = (available / habits.size.coerceAtLeast(1)).coerceIn(24.dp, 48.dp)
             val habitWidth = (cell * habits.size).coerceAtMost(available)
             val noteWidth = maxWidth - dayWidth - moodWidth - habitWidth
             val habitStrip = Modifier.width(habitWidth).horizontalScroll(horizontal)
@@ -204,10 +205,19 @@ private fun MonthGrid(month: YearMonth, today: LocalDate, activeDay: LocalDate, 
                         Box(Modifier.width(dayWidth).height(44.dp).clickable(role = Role.Button, onClick = onAddHabit),
                             contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, "Add habit", Modifier.size(16.dp), tint = colors.primary) }
                     } else Spacer(Modifier.width(dayWidth))
-                    Row(Modifier.semantics { contentDescription = "Habit columns" }.then(habitStrip)) {
-                        habits.forEach { habit ->
-                            VerticalLabel(habit.name, Modifier.width(cell).fillMaxHeight().then(
-                                if (habit.active) Modifier.clickable(onClickLabel = "Edit ${habit.name}") { onEditHabit(habit.id) } else Modifier))
+                    Box(Modifier.width(habitWidth).fillMaxHeight()) {
+                        Row(Modifier.semantics { contentDescription = "Habit columns" }.then(habitStrip)) {
+                            habits.forEach { habit ->
+                                VerticalLabel(habit.name, Modifier.width(cell).fillMaxHeight().then(
+                                    if (habit.active) Modifier.clickable(onClickLabel = "Edit ${habit.name}") { onEditHabit(habit.id) } else Modifier))
+                            }
+                        }
+                        // More habits than fit: show an arrow so the sideways scroll is not a secret.
+                        if (horizontal.maxValue - horizontal.value > with(LocalDensity.current) { 8.dp.toPx() }) {
+                            Box(Modifier.align(Alignment.CenterEnd).width(16.dp).fillMaxHeight()
+                                .background(colors.surfaceContainerLow.copy(alpha = .9f)), contentAlignment = Alignment.BottomCenter) {
+                                Text("›", Modifier.padding(bottom = 4.dp), fontSize = 22.sp, color = colors.primary)
+                            }
                         }
                     }
                     VerticalLabel("Happy score", Modifier.width(moodWidth).fillMaxHeight())

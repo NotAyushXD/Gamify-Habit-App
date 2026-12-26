@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
@@ -111,6 +112,7 @@ import com.ayushpant.habitquest.data.TodayData
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -154,7 +156,11 @@ class TodayViewModel(private val repo: HabitRepository, private val saved: Saved
     private val clockMinute = MutableStateFlow(currentMinute())
     val localTime = clockMinute.asStateFlow()
 
-    val state: StateFlow<TodayData?> = day
+    // Bumping this restarts the data stream, so a Today page that never got its data can recover.
+    private val reloads = MutableStateFlow(0)
+    fun reload() { reloads.value++ }
+
+    val state: StateFlow<TodayData?> = combine(day, reloads) { date, _ -> date }
         .flatMapLatest { repo.observeToday(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -290,7 +296,17 @@ fun TodayScreen(
 
     Box(Modifier.fillMaxSize()) {
         Scaffold { padding ->
-            val today = data ?: return@Scaffold
+            val today = data ?: run {
+                // No data yet. Show a message instead of an empty page, and ask again every 3 seconds.
+                LaunchedEffect(Unit) { while (true) { delay(3_000); vm.reload() } }
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator()
+                        Text("Loading your day…", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                return@Scaffold
+            }
             val planned = today.habits.filter { it.plannedToday || it.isDone || it.inProgress != null || it.suggested != null }
             val resting = today.habits - planned.toSet()
             val scheduled = today.habits.count { it.plannedToday }
