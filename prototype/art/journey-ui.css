@@ -261,6 +261,8 @@
 .vale-section {margin-bottom:9px}
 .vale-card,.vale-feature {border:1px solid var(--vale-line);border-radius:var(--vale-radius)}
 .vale-feature {background:linear-gradient(120deg,var(--vale-pale),var(--vale-card));overflow:hidden}
+/* A feature card inside a scrolling column must keep its content height: with overflow hidden it could otherwise shrink to its padding (the empty Team card). */
+.vale-feature,.vale-card {flex-shrink:0}
 .vale-partner-name {margin:.2em 0 .08em}
 .vale-screen .vale-button {min-height:40px;border-radius:9px}
 .vale-screen .vale-chip {border-radius:6px}
