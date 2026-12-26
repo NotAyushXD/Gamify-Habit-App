@@ -12,6 +12,10 @@ data class ReminderConfig(
     val snoozeMinutes: Long = 15,
     /** "Anytime" habits get one reminder at this time (no window, so no last chance). */
     val anytimeReminder: LocalTime = LocalTime.of(19, 0),
+    /** After this many days with no check-in, habit reminders become one gentle popup a day. */
+    val gentleAfterIdleDays: Int = 3,
+    /** After this many days with no check-in, habit reminders stop until the user comes back. */
+    val quietAfterIdleDays: Int = 7,
     val checklistTime: LocalTime = LocalTime.of(23, 0),
     /** Seconds before "I promise" can be tapped on the "Can't today" screen. */
     val promiseWaitSeconds: Int = 5,

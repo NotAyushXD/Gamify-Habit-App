@@ -85,6 +85,9 @@ interface SessionDao {
     @Query("SELECT MAX(day) FROM session WHERE status = 'CONFIRMED' AND day < :day")
     fun observeLastConfirmedDayBefore(day: LocalDate): Flow<LocalDate?>
 
+    @Query("SELECT MAX(day) FROM session WHERE status = 'CONFIRMED' AND day < :day")
+    suspend fun lastConfirmedDayBefore(day: LocalDate): LocalDate?
+
     /** Confirmed sessions on [day]: each one is a spar ticket (5h). */
     @Query("SELECT COUNT(*) FROM session WHERE status = 'CONFIRMED' AND day = :day")
     fun observeConfirmedCountOn(day: LocalDate): Flow<Int>

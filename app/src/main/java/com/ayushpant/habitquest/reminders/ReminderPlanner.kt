@@ -98,10 +98,18 @@ fun planDay(
     logs: List<PlanLog>,
     rules: ReminderRules,
     tasks: List<PlanTask> = emptyList(),
+    /** Days since the last check-in of any habit (0 = checked in today or never started). */
+    idleDays: Int = 0,
 ): List<Planned> {
     val cfg = rules.config
     val endOfDay = day.atTime(LocalTime.MAX)
     val planned = mutableListOf<Planned>()
+
+    // A user who stopped checking in gets fewer popups, not more: one gentle one a day, then none.
+    // Promises and tasks (the user's own choices) keep their reminders.
+    val gentle = idleDays >= cfg.gentleAfterIdleDays
+    val quiet = idleDays >= cfg.quietAfterIdleDays
+    val gentleHabitId = if (gentle && !quiet) habits.filter { !it.done && it.scheduled && !it.skipped }.minByOrNull { it.windowStart }?.id else null
 
     for (h in habits) {
         if (h.done) continue
@@ -112,11 +120,12 @@ fun planDay(
             planned += Planned(h.id, ReminderKind.PROMISE, day.atTime(h.promiseAt), endOfDay)
         }
         if (!h.scheduled || h.skipped) continue
+        if (quiet || (gentle && h.id != gentleHabitId)) continue
         // The early heads-up ends when the window starts (then the start reminder comes). An early
         // time before midnight would belong to the day before: none then.
         val anytime = isAnytime(h.windowStart, h.windowEnd)
         val startTime = if (anytime) cfg.anytimeReminder else h.windowStart
-        val early = if (anytime) null else h.remindBefore?.let { day.atTime(h.windowStart).minusMinutes(it.toLong()) }
+        val early = if (anytime || gentle) null else h.remindBefore?.let { day.atTime(h.windowStart).minusMinutes(it.toLong()) }
         if (early != null && early.toLocalDate() == day && mine.none { it.kind == ReminderKind.EARLY }) {
             planned += Planned(h.id, ReminderKind.EARLY, early, day.atTime(h.windowStart))
         }
@@ -128,7 +137,7 @@ fun planDay(
             planned += Planned(h.id, ReminderKind.START, day.atTime(startTime), windowEnd)
         }
         val lastChance = h.windowEnd.minusMinutes(cfg.lastChanceMinutes)
-        if (!anytime && lastChance > h.windowStart && rules.maxPerHabit >= 2 && mine.none { it.kind == ReminderKind.LAST_CHANCE }) {
+        if (!anytime && !gentle && lastChance > h.windowStart && rules.maxPerHabit >= 2 && mine.none { it.kind == ReminderKind.LAST_CHANCE }) {
             planned += Planned(h.id, ReminderKind.LAST_CHANCE, day.atTime(lastChance), windowEnd)
         }
         if (left > 0) {
@@ -150,7 +159,7 @@ fun planDay(
         }
     }
 
-    if (rules.checklistEnabled && logs.none { it.kind == ReminderKind.CHECKLIST }) {
+    if (rules.checklistEnabled && !gentle && logs.none { it.kind == ReminderKind.CHECKLIST }) {
         planned += Planned(null, ReminderKind.CHECKLIST, day.atTime(cfg.checklistTime), endOfDay)
     }
     return planned

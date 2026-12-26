@@ -213,7 +213,9 @@ class ReminderRepository(
         // Open tasks with a due time get reminders; a task without a time keeps the old behaviour.
         val planTasks = db.tasks().getOpen().mapNotNull { t -> t.dueTime?.let { PlanTask(t.id, t.dueDate.atTime(it), t.remindBefore) } }
         val logs = db.reminders().getForDay(day).map { PlanLog(it.id, it.habitId, it.kind, toLocal(it.dueAt), it.result, it.taskId) }
-        return planDay(day, planHabits, logs, rules, planTasks) to rules
+        val lastDone = db.sessions().lastConfirmedDayBefore(day.plusDays(1))
+        val idle = lastDone?.let { java.time.temporal.ChronoUnit.DAYS.between(it, day).toInt() } ?: 0
+        return planDay(day, planHabits, logs, rules, planTasks, idle) to rules
     }
 
     /** When the next alarm must ring. After the last popup of the day: just after midnight, to plan the new day. */
