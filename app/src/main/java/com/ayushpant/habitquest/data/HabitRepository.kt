@@ -73,6 +73,8 @@ data class HabitToday(
     val streakDays: Int,
     /** This week's freeze was used: the next miss resets the streak. */
     val freezeUsed: Boolean = false,
+    /** The longest streak this habit has ever had (kept after a reset, so a miss never erases it). */
+    val bestStreak: Int = 0,
     /** Set when the user chose "Skip today" or "Can't today". */
     val skip: HabitSkip? = null,
     /** A promise for today (open or kept). */
@@ -260,6 +262,7 @@ class HabitRepository(
                     suggested = mine.lastOrNull { it.status == SessionStatus.SUGGESTED && it.endTime != null },
                     done = done,
                     streakDays = if (done.isNotEmpty()) stored + 1 else stored,
+                    bestStreak = maxOf(row?.bestDays ?: 0, if (done.isNotEmpty()) stored + 1 else stored),
                     freezeUsed = row != null && row.freezeWeek == weekStart(day) && row.freezesUsed >= cfg.freezesPerWeek,
                 )
             },

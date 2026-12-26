@@ -152,11 +152,12 @@ class ScoringTest {
     }
 
     @Test
-    fun `spec 12_3 - miss 2 days - freeze, then the streak resets to 0`() {
+    fun `spec 12_3 - miss 3 days - two freezes, then the streak resets to 0`() {
         var s = StreakState(currentDays = 10, bestDays = 10)
-        s = closeDay(s, mon, DayOutcome.MISSED)               // freeze: 10 kept
+        s = closeDay(s, mon, DayOutcome.MISSED)               // freeze 1: 10 kept
+        s = closeDay(s, mon.plusDays(1), DayOutcome.MISSED)   // freeze 2: 10 kept
         assertEquals(10, s.currentDays)
-        s = closeDay(s, mon.plusDays(1), DayOutcome.MISSED)   // no freeze left: reset
+        s = closeDay(s, mon.plusDays(2), DayOutcome.MISSED)   // no freeze left: reset
         assertEquals(0, s.currentDays)
         assertEquals(10, s.bestDays)                          // the best streak is remembered
         assertTrue(s.comebackPending)
@@ -164,11 +165,22 @@ class ScoringTest {
 
     @Test
     fun `after a reset the streak starts again from 1`() {
-        var s = StreakState(currentDays = 3, freezeWeek = mon, freezesUsed = 1)
+        var s = StreakState(currentDays = 3, freezeWeek = mon, freezesUsed = 2)
         s = closeDay(s, mon.plusDays(1), DayOutcome.MISSED)
         assertEquals(0, s.currentDays)
         s = closeDay(s, mon.plusDays(2), DayOutcome.DONE)
         assertEquals(1, s.currentDays)
+    }
+
+    @Test
+    fun `a weekend off keeps the streak`() {
+        val saturday = mon.plusDays(5)
+        var s = StreakState(currentDays = 20, bestDays = 20)
+        s = closeDay(s, saturday, DayOutcome.MISSED)
+        s = closeDay(s, saturday.plusDays(1), DayOutcome.MISSED)
+        assertEquals(20, s.currentDays)
+        s = closeDay(s, saturday.plusDays(2), DayOutcome.DONE)
+        assertEquals(21, s.currentDays)
     }
 
     @Test

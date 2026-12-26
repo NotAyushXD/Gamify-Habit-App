@@ -701,6 +701,7 @@ private fun HabitActions(h: HabitToday, timeOf: (Session) -> LocalTime, onAction
             buildString {
                 append("Planned ${windowLabel(h.habit.windowStart, h.habit.windowEnd)}")
                 if (h.streakDays > 0) append(" · ${h.streakDays}-day streak")
+                if (h.bestStreak > h.streakDays && h.bestStreak >= 3) append(" · best ${h.bestStreak}")
                 if (done != null) append(" · done at ${timeOf(done).format(HHMM)}, +${h.points}")
             },
             style = MaterialTheme.typography.bodyMedium,

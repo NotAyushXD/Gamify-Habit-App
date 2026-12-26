@@ -31,9 +31,9 @@ data class ScoringConfig(
         1 to 1.0,
     ),
 
-    // 7.3 Missed days: the first misses of a week use a freeze (streak kept); any other miss
+    // 7.3 Missed days: the first two misses of a week use a freeze (a weekend off no longer breaks a streak) (streak kept); any other miss
     // resets the streak to 0 (decision after the spec, which halved it and never went below 1).
-    val freezesPerWeek: Int = 1,
+    val freezesPerWeek: Int = 2,
     val comebackBonus: Int = 5,
 
     // Promise (decision after the spec): doing the habit on the day you promised gives this extra.
