@@ -113,6 +113,23 @@ class HabitRepositoryTest {
     }
 
     @Test
+    fun `an anytime habit scores full points late at night and a weekend off keeps its streak`() = runBlocking {
+        val id = runBlocking {
+            repo.saveHabit(Habit(name = "Sleep", windowStart = com.ayushpant.habitquest.scoring.ANYTIME_START,
+                windowEnd = com.ayushpant.habitquest.scoring.ANYTIME_END, basePoints = 10, creatureLine = CreatureLine.CALM,
+                daysMask = EVERY_DAY_MASK, createdDate = monday))
+        }
+        for (d in 0L..4L) { setTime(monday.plusDays(d), 23, 10); repo.tickHabit(id) }   // Mon–Fri, all late evening
+        assertEquals(10, habitToday(id).points)   // full points at 23:10, no timing cut
+        // Saturday and Sunday off, back on Monday.
+        setTime(monday.plusDays(7), 9, 0)
+        repo.closePendingDays()
+        assertEquals(5, db.streaks().get(id)!!.currentDays)   // two freezes kept it
+        repo.tickHabit(id)
+        assertEquals(6, habitToday(id).streakDays)
+    }
+
+    @Test
     fun `idle days count the days since the last check-in and reset when the user checks in`() = runBlocking {
         val id = newHabit()
         setTime(monday, 7, 0); repo.tickHabit(id)
