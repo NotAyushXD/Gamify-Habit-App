@@ -13,6 +13,19 @@ import java.time.temporal.TemporalAdjusters
  * unit tests in app/src/test run on the Mac in seconds.
  */
 
+/**
+ * "Anytime" habits (Sleep, Time for myself, …) have no time of day. They are stored as a window
+ * covering the whole day, so every check-in is in the window and earns full timing points, and no
+ * database change is needed. Reminders and screens treat this window specially.
+ */
+val ANYTIME_START: LocalTime = LocalTime.of(0, 0)
+val ANYTIME_END: LocalTime = LocalTime.of(23, 59)
+fun isAnytime(windowStart: LocalTime, windowEnd: LocalTime): Boolean = windowStart == ANYTIME_START && windowEnd == ANYTIME_END
+
+/** "Anytime" or "07:00–08:00". */
+fun windowLabel(windowStart: LocalTime, windowEnd: LocalTime): String =
+    if (isAnytime(windowStart, windowEnd)) "Anytime" else "%02d:%02d–%02d:%02d".format(windowStart.hour, windowStart.minute, windowEnd.hour, windowEnd.minute)
+
 /** Spec 7.1: timing factor. Window boundaries are inclusive. Windows do not cross midnight. */
 fun timingFactor(
     start: LocalTime,

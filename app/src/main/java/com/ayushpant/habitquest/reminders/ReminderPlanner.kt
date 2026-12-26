@@ -4,6 +4,7 @@ import com.ayushpant.habitquest.data.ReminderKind
 import com.ayushpant.habitquest.data.ReminderResult
 import java.time.LocalDate
 import java.time.LocalDateTime
+import com.ayushpant.habitquest.scoring.isAnytime
 import java.time.LocalTime
 
 /*
@@ -79,7 +80,8 @@ private val SHOWN_RESULTS = ReminderResult.entries - setOf(ReminderResult.PENDIN
  * limit is kept for the last-chance reminder, so snoozing can never take away the last chance.
  */
 fun startAndSnoozeLeft(windowStart: LocalTime, windowEnd: LocalTime, logs: List<PlanLog>, rules: ReminderRules): Int {
-    val hasLastChance = windowEnd.minusMinutes(rules.config.lastChanceMinutes) > windowStart && rules.maxPerHabit >= 2
+    val hasLastChance = !isAnytime(windowStart, windowEnd) &&
+        windowEnd.minusMinutes(rules.config.lastChanceMinutes) > windowStart && rules.maxPerHabit >= 2
     val cap = rules.maxPerHabit - if (hasLastChance) 1 else 0
     val used = logs.count { it.kind in setOf(ReminderKind.START, ReminderKind.SNOOZE) && it.result in SHOWN_RESULTS }
     return (cap - used).coerceAtLeast(0)
@@ -112,7 +114,9 @@ fun planDay(
         if (!h.scheduled || h.skipped) continue
         // The early heads-up ends when the window starts (then the start reminder comes). An early
         // time before midnight would belong to the day before: none then.
-        val early = h.remindBefore?.let { day.atTime(h.windowStart).minusMinutes(it.toLong()) }
+        val anytime = isAnytime(h.windowStart, h.windowEnd)
+        val startTime = if (anytime) cfg.anytimeReminder else h.windowStart
+        val early = if (anytime) null else h.remindBefore?.let { day.atTime(h.windowStart).minusMinutes(it.toLong()) }
         if (early != null && early.toLocalDate() == day && mine.none { it.kind == ReminderKind.EARLY }) {
             planned += Planned(h.id, ReminderKind.EARLY, early, day.atTime(h.windowStart))
         }
@@ -121,10 +125,10 @@ fun planDay(
         val left = startAndSnoozeLeft(h.windowStart, h.windowEnd, mine, rules)
 
         if (left > 0 && mine.none { it.kind == ReminderKind.START }) {
-            planned += Planned(h.id, ReminderKind.START, day.atTime(h.windowStart), windowEnd)
+            planned += Planned(h.id, ReminderKind.START, day.atTime(startTime), windowEnd)
         }
         val lastChance = h.windowEnd.minusMinutes(cfg.lastChanceMinutes)
-        if (lastChance > h.windowStart && rules.maxPerHabit >= 2 && mine.none { it.kind == ReminderKind.LAST_CHANCE }) {
+        if (!anytime && lastChance > h.windowStart && rules.maxPerHabit >= 2 && mine.none { it.kind == ReminderKind.LAST_CHANCE }) {
             planned += Planned(h.id, ReminderKind.LAST_CHANCE, day.atTime(lastChance), windowEnd)
         }
         if (left > 0) {

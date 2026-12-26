@@ -1,5 +1,7 @@
 package com.ayushpant.habitquest.reminders
 
+import com.ayushpant.habitquest.scoring.isAnytime
+import com.ayushpant.habitquest.scoring.windowLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -225,7 +227,7 @@ private fun ReminderContent(
                 style = MaterialTheme.typography.bodyLarge,
             )
         } else {
-            Text("Window ${model.windowStart.format(HHMM)}–${model.windowEnd.format(HHMM)}")
+            Text(if (isAnytime(model.windowStart, model.windowEnd)) "Anytime today" else "Window ${windowLabel(model.windowStart, model.windowEnd)}")
         }
         if (model.streakDays > 0) {
             Text("🔥 ${model.streakDays}-day streak. Keep it alive today.", style = MaterialTheme.typography.bodyMedium)
@@ -271,7 +273,7 @@ private fun ChecklistContent(
         if (model.habits.isNotEmpty()) {
             Text("Habits", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
             for (h in model.habits) {
-                CheckRow(h.name, "${h.windowStart.format(HHMM)}–${h.windowEnd.format(HHMM)}", h.id in habits) {
+                CheckRow(h.name, windowLabel(h.windowStart, h.windowEnd), h.id in habits) {
                     habits = if (h.id in habits) habits - h.id else habits + h.id
                 }
             }

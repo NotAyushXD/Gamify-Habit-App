@@ -1,5 +1,7 @@
 package com.ayushpant.habitquest.ui
 
+import com.ayushpant.habitquest.scoring.isAnytime
+import com.ayushpant.habitquest.scoring.windowLabel
 import android.app.TimePickerDialog
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -311,12 +313,14 @@ fun TodayScreen(
             val resting = today.habits - planned.toSet()
             val scheduled = today.habits.count { it.plannedToday }
             val logged = today.habits.count { it.plannedToday && it.isDone }
-            val order = compareBy<HabitToday>({ it.habit.windowStart }, { it.habit.id })
+            // Habits with a time come first; "Anytime" habits follow, so they never crowd out a timed one.
+            val order = compareBy<HabitToday>({ isAnytime(it.habit.windowStart, it.habit.windowEnd) }, { it.habit.windowStart }, { it.habit.id })
             val focus = planned.asSequence().filter { !it.isDone && (it.inProgress != null || it.suggested != null || (it.plannedToday && it.skip == null)) }
                 .minWithOrNull(compareBy<HabitToday> {
                     when {
                         it.inProgress != null -> 0
                         it.suggested != null -> 1
+                        isAnytime(it.habit.windowStart, it.habit.windowEnd) -> 5
                         time in it.habit.windowStart..it.habit.windowEnd -> 2
                         time < it.habit.windowStart -> 3
                         else -> 4
@@ -611,12 +615,13 @@ private fun HabitRow(
                         if (status == null && h.plannedToday) {
                             // Every open habit says where its window stands, not only the highlighted one.
                             when {
+                                isAnytime(h.habit.windowStart, h.habit.windowEnd) -> add("Anytime today")
                                 time in h.habit.windowStart..h.habit.windowEnd -> add("Open now")
                                 time < h.habit.windowStart -> add(if (focused) "Up next" else "Later today")
                                 else -> add("Window passed")
                             }
                         }
-                        add("${h.habit.windowStart.format(HHMM)}–${h.habit.windowEnd.format(HHMM)}")
+                        if (!isAnytime(h.habit.windowStart, h.habit.windowEnd)) add(windowLabel(h.habit.windowStart, h.habit.windowEnd))
                     }
                     if (status != null) add(status)
                     else when (h.habit.type) {
@@ -694,7 +699,7 @@ private fun HabitActions(h: HabitToday, timeOf: (Session) -> LocalTime, onAction
         Text(h.habit.name, style = MaterialTheme.typography.titleLarge)
         Text(
             buildString {
-                append("Planned ${h.habit.windowStart.format(HHMM)}–${h.habit.windowEnd.format(HHMM)}")
+                append("Planned ${windowLabel(h.habit.windowStart, h.habit.windowEnd)}")
                 if (h.streakDays > 0) append(" · ${h.streakDays}-day streak")
                 if (done != null) append(" · done at ${timeOf(done).format(HHMM)}, +${h.points}")
             },

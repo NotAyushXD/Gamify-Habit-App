@@ -1,5 +1,8 @@
 package com.ayushpant.habitquest.ui
 
+import com.ayushpant.habitquest.scoring.ANYTIME_END
+import com.ayushpant.habitquest.scoring.ANYTIME_START
+import com.ayushpant.habitquest.scoring.isAnytime
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
@@ -112,8 +115,8 @@ fun EditorScreen(
 
     // Habit fields
     var loadedHabit by remember { mutableStateOf<Habit?>(null) }
-    var windowStart by remember { mutableStateOf(preset?.from ?: LocalTime.of(7, 0)) }
-    var windowEnd by remember { mutableStateOf(preset?.to ?: LocalTime.of(8, 0)) }
+    var windowStart by remember { mutableStateOf(preset?.from ?: ANYTIME_START) }
+    var windowEnd by remember { mutableStateOf(preset?.to ?: ANYTIME_END) }
     var daysMask by remember { mutableStateOf(EVERY_DAY_MASK) }
     // App habit (Step 3): opens and watches an app, e.g. a meditation app.
     var habitType by remember { mutableStateOf(startType ?: HabitType.MANUAL) }
@@ -313,7 +316,7 @@ fun EditorScreen(
             when (kind) {
                 // ---- When (habit) -------------------------------------------------------------------
                 ItemKind.HABIT -> FormCard("Schedule") {
-                    if (showOptions) ChipFlow {
+                    if (showOptions || !starting) ChipFlow {
                         for (preset in TIME_PRESETS) {
                             FilterChip(
                                 selected = windowStart == preset.from && windowEnd == preset.to,
@@ -322,13 +325,18 @@ fun EditorScreen(
                             )
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (isAnytime(windowStart, windowEnd)) {
+                        Text(
+                            "Any time of day. You get full points whenever you check in, and one reminder at 19:00 if it is still open.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(onClick = { pickTime(windowStart) { windowStart = it } }) { Text(windowStart.format(HHMM)) }
                         Text("to")
                         OutlinedButton(onClick = { pickTime(windowEnd) { windowEnd = it } }) { Text(windowEnd.format(HHMM)) }
                     }
                     if (!windowValid) Text("The end must be after the start.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    reminderRules?.takeIf { windowValid }?.let { rules ->
+                    reminderRules?.takeIf { windowValid && !isAnytime(windowStart, windowEnd) }?.let { rules ->
                         val quiet = "${rules.quietStart.format(HHMM)}–${rules.quietEnd.format(HHMM)}"
                         val lastChance = windowEnd.minusMinutes(rules.config.lastChanceMinutes).format(HHMM)
                         when (quietClash(windowStart, windowEnd, rules)) {
@@ -549,12 +557,14 @@ internal val QUICK_HABITS = listOf(
     QuickHabit("🚶", "Walk", LocalTime.of(17, 0), LocalTime.of(18, 0)),
     QuickHabit("💧", "Drink water", LocalTime.of(9, 0), LocalTime.of(20, 0)),
     QuickHabit("✍️", "Journal", LocalTime.of(21, 30), LocalTime.of(22, 0)),
-    QuickHabit("😴", "Sleep by 11", LocalTime.of(22, 30), LocalTime.of(23, 0)),
+    QuickHabit("😴", "Sleep 7+ hours", ANYTIME_START, ANYTIME_END),
+    QuickHabit("🌿", "Time for myself", ANYTIME_START, ANYTIME_END),
 )
 
 private data class TimePreset(val emoji: String, val label: String, val from: LocalTime, val to: LocalTime)
 
 private val TIME_PRESETS = listOf(
+    TimePreset("♾️", "Anytime", ANYTIME_START, ANYTIME_END),
     TimePreset("🌅", "Morning", LocalTime.of(6, 0), LocalTime.of(9, 0)),
     TimePreset("☀️", "Midday", LocalTime.of(12, 0), LocalTime.of(14, 0)),
     TimePreset("🌤️", "Afternoon", LocalTime.of(14, 0), LocalTime.of(17, 0)),
