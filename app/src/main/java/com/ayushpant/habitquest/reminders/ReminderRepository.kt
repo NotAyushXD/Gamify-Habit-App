@@ -1,5 +1,6 @@
 package com.ayushpant.habitquest.reminders
 
+import com.ayushpant.habitquest.scoring.usualTime
 import androidx.room.withTransaction
 import com.ayushpant.habitquest.data.AppDatabase
 import com.ayushpant.habitquest.data.AppState
@@ -391,7 +392,7 @@ class ReminderRepository(
     suspend fun promiseContext(logId: Long, habitId: Long): PromiseContext? {
         val habit = db.habits().get(habitId) ?: return null
         val misses = habits.priorConsecutiveMisses(habitId)
-        return PromiseContext(logId, habit.id, habit.name, habit.windowStart, misses, oathRequired(misses))
+        return PromiseContext(logId, habit.id, habit.name, usualTime(habit.windowStart, habit.windowEnd), misses, oathRequired(misses))
     }
 
     /** The promise is made: today is skipped and the habit is promised for [dueAt]. */
@@ -419,7 +420,7 @@ class ReminderRepository(
         val day = now().toLocalDate()
         for (id in habitIds) {
             val habit = db.habits().get(id) ?: continue
-            habits.addSession(id, day, habit.windowStart, SessionSource.CHECKLIST)
+            habits.addSession(id, day, usualTime(habit.windowStart, habit.windowEnd), SessionSource.CHECKLIST)
         }
         for (id in taskIds) habits.completeTask(id)
         resolve(logId, if (habitIds.isEmpty() && taskIds.isEmpty()) ReminderResult.CLOSED else ReminderResult.DONE)

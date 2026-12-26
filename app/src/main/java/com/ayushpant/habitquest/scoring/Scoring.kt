@@ -22,6 +22,10 @@ val ANYTIME_START: LocalTime = LocalTime.of(0, 0)
 val ANYTIME_END: LocalTime = LocalTime.of(23, 59)
 fun isAnytime(windowStart: LocalTime, windowEnd: LocalTime): Boolean = windowStart == ANYTIME_START && windowEnd == ANYTIME_END
 
+/** A sensible clock time to pre-fill for a habit: the window start, or midday for an "Anytime" habit (not 00:00). */
+fun usualTime(windowStart: LocalTime, windowEnd: LocalTime): LocalTime =
+    if (isAnytime(windowStart, windowEnd)) LocalTime.NOON else windowStart
+
 /** "Anytime" or "07:00–08:00". */
 fun windowLabel(windowStart: LocalTime, windowEnd: LocalTime): String =
     if (isAnytime(windowStart, windowEnd)) "Anytime" else "%02d:%02d–%02d:%02d".format(windowStart.hour, windowStart.minute, windowEnd.hour, windowEnd.minute)

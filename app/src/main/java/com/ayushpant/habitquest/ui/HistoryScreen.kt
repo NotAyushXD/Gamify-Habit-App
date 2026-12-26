@@ -1,5 +1,6 @@
 package com.ayushpant.habitquest.ui
 
+import com.ayushpant.habitquest.scoring.usualTime
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
@@ -90,7 +91,7 @@ fun HistoryScreen(vm: HistoryViewModel) {
     fun addMissed(habit: Habit, day: LocalDate) {
         TimePickerDialog(
             context, { _, h, m -> vm.addMissed(habit.id, day, LocalTime.of(h, m)) },
-            habit.windowStart.hour, habit.windowStart.minute, DateFormat.is24HourFormat(context),
+            usualTime(habit.windowStart, habit.windowEnd).hour, usualTime(habit.windowStart, habit.windowEnd).minute, DateFormat.is24HourFormat(context),
         ).show()
     }
 

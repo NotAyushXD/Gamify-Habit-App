@@ -530,7 +530,8 @@ private fun NextVisit(day: LocalDate, next: NextHabit) {
         .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
-            Text("$date · ${next.time.format(HHMM)}" + if (next.promised) " · Promised" else "",
+            val at = if (isAnytime(next.habit.windowStart, next.habit.windowEnd) && !next.promised) "Anytime" else next.time.format(HHMM)
+            Text("$date · $at" + if (next.promised) " · Promised" else "",
                 style = MaterialTheme.typography.labelMedium, color = colors.primary)
             val cue = next.habit.cueLine?.takeIf { it.isNotBlank() }
             Text(listOfNotNull(next.habit.name, cue).joinToString(" · "),

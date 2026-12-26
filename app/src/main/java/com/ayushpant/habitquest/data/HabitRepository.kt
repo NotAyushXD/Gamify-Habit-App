@@ -1,5 +1,8 @@
 package com.ayushpant.habitquest.data
 
+import com.ayushpant.habitquest.scoring.usualTime
+import com.ayushpant.habitquest.scoring.isAnytime
+import com.ayushpant.habitquest.scoring.ANYTIME_END
 import android.util.Log
 import androidx.room.withTransaction
 import com.ayushpant.habitquest.balance.BalanceItem
@@ -102,7 +105,7 @@ fun nextHabit(
             if (!h.active || h.createdDate > date) return@mapNotNull null
             val promise = open[h.id to date]
             if (promise == null && !isScheduledOn(h.daysMask, date)) return@mapNotNull null
-            val time = promise?.let { Instant.ofEpochMilli(it.dueAt).atZone(zone).toLocalTime() } ?: h.windowStart
+            val time = promise?.let { Instant.ofEpochMilli(it.dueAt).atZone(zone).toLocalTime() } ?: if (isAnytime(h.windowStart, h.windowEnd)) ANYTIME_END else h.windowStart
             NextHabit(h, date, time, promise != null)
         }.minWithOrNull(compareBy({ it.time }, { !it.promised }, { it.habit.id }))
         if (first != null) return first
@@ -481,7 +484,7 @@ class HabitRepository(
             val before = db.sessions().getConfirmed(habitId, day)
             if (before.isNotEmpty() == done) return@applyDayChange false
             if (done) {
-                val time = if (day == today()) now() else millisOf(day, habit.windowStart)
+                val time = if (day == today()) now() else millisOf(day, usualTime(habit.windowStart, habit.windowEnd))
                 val id = db.sessions().insert(Session(habitId=habitId, day=day, startTime=time, endTime=time,
                     status=SessionStatus.CONFIRMED, source=SessionSource.MANUAL, evidenceFound=false))
                 change = JournalChange(habitId, day, emptyList(), emptyList(), id)
