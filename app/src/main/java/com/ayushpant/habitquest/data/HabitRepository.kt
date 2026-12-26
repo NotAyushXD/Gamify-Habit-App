@@ -328,6 +328,23 @@ class HabitRepository(
                 .combine(db.appState().observe(starterPendingKey(theme.id))) { raw, pending -> raw.copy(starterPending = pending != null) }
         }
 
+    /**
+     * Habits saved before a name could be matched (or typed with no Mind / Body / Soul chip) have no dimension,
+     * so they were missing from the meters. Give them the name's suggestion. Never changes a habit that already
+     * has dimensions, and never removes one.
+     */
+    suspend fun fillMissingDimensions(): Int {
+        var changed = 0
+        for (h in db.habits().getActive()) {
+            if (h.mbsMask != 0) continue
+            val suggestion = suggestDimensions(h.name)
+            if (suggestion.isEmpty()) continue
+            db.habits().update(h.copy(mbsMask = maskOf(suggestion)))
+            changed++
+        }
+        return changed
+    }
+
     suspend fun getHabit(id: Long): Habit? = db.habits().get(id)
 
     // ---- Habits --------------------------------------------------------------------------------

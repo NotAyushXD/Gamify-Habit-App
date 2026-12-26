@@ -67,4 +67,11 @@ class BalanceTest {
         assertEquals(9, shareRounded(doubleArrayOf(3.0, 3.0, 3.0)).sum())
         assertEquals(10, shareRounded(doubleArrayOf(3.33, 3.33, 3.34)).sum())
     }
+
+    @Test
+    fun `common habit names all get a dimension`() {
+        for (name in listOf("Personal Project", "Time for myself", "Sleep (7+ hours)", "Read Book", "Journaling", "Gym/workout")) {
+            assertTrue(name, suggestDimensions(name).isNotEmpty())
+        }
+    }
 }

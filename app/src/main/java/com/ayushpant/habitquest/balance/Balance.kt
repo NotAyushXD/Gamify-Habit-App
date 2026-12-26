@@ -44,10 +44,13 @@ private val KEYWORDS: List<Pair<List<String>, Set<Dimension>>> = listOf(
     listOf("music", "piano", "guitar", "violin", "sing", "instrument", "art", "paint", "draw", "sketch", "craft",
         "poem", "poetry") to setOf(M, S),
     listOf("therapy", "counsel") to setOf(M, S),
+    listOf("time for myself", "me time", "myself", "self care", "self-care", "relax", "hobby", "leisure", "unwind",
+        "downtime") to setOf(S),
     listOf("read", "book", "study", "learn", "course", "class", "lecture", "homework", "exam", "revise", "code",
         "coding", "program", "write", "writing", "blog", "language", "duolingo", "spanish", "french", "german",
         "japanese", "hindi", "podcast", "research", "chess", "puzzle", "plan", "focus", "deep work", "no phone",
-        "screen time", "digital detox", "news", "budget", "finance", "invest") to setOf(M),
+        "screen time", "digital detox", "news", "budget", "finance", "invest", "project", "side project",
+        "startup", "business", "design", "build") to setOf(M),
     listOf("clean", "tidy", "declutter", "laundry", "dishes", "organis", "organiz") to setOf(M, B),
 )
 

@@ -193,6 +193,7 @@ class TodayViewModel(private val repo: HabitRepository, private val saved: Saved
     fun refresh() = viewModelScope.launch {
         clockMinute.value = currentMinute()
         repo.closePendingDays()
+        repo.fillMissingDimensions()
         day.value = repo.today()
     }
 
