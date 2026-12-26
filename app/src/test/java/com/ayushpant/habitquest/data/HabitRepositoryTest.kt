@@ -113,6 +113,17 @@ class HabitRepositoryTest {
     }
 
     @Test
+    fun `idle days count the days since the last check-in and reset when the user checks in`() = runBlocking {
+        val id = newHabit()
+        setTime(monday, 7, 0); repo.tickHabit(id)
+        assertEquals(0, today().idleDays)
+        setTime(monday.plusDays(4), 9, 0)
+        assertEquals(4, today().idleDays)
+        repo.tickHabit(id)
+        assertEquals(0, today().idleDays)
+    }
+
+    @Test
     fun `day close catches up after days with no run - freeze, reset, comeback`() = runBlocking {
         val id = newHabit()
         setTime(monday, 7, 0); repo.tickHabit(id)   // Mon: done, streak 1

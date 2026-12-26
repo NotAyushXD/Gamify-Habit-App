@@ -345,6 +345,9 @@ fun TodayScreen(
                             today.habits.count { it.isDone }, onWorld, onCollection)
                         if (today.habits.isNotEmpty()) WeekCheckIns(today.day, week)
                     }
+                    if (today.idleDays >= 3 && today.habits.isNotEmpty()) item {
+                        WelcomeBackCard(today.idleDays)
+                    }
                     item {
                         SectionHeading("Your habits") {
                             if (scheduled > 0) Text("$logged of $scheduled", style = MaterialTheme.typography.labelLarge,
@@ -834,4 +837,26 @@ internal fun SessionDialog(
             }
         },
     )
+}
+
+/**
+ * Shown when the user has been away a few days. Warm and short: nothing was lost, and any one
+ * habit counts as coming back. No numbers about what was missed.
+ */
+@Composable
+private fun WelcomeBackCard(idleDays: Int) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
+            .background(colors.primaryContainer, shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("Welcome back", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            if (idleDays >= 7) "Your points, level and World are exactly where you left them. Check in one habit, even a short one, and you are back."
+            else "Your points and World are safe. Check in any one habit today and you are back on the trail.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
 }

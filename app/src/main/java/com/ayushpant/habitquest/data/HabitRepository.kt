@@ -159,6 +159,8 @@ data class TodayData(
     val coins: Int = 0,
     val rewards: RewardsView = RewardsView(),
     val next: NextHabit? = null,
+    /** Days since the last check-in before today (0 = none yet or checked in today). Used for the welcome-back card. */
+    val idleDays: Int = 0,
 ) {
     val level: Level get() = levelFor(lifetimePoints)
 
@@ -306,7 +308,8 @@ class HabitRepository(
             val starters = if (raw.starterPending) {
                 starterChoices(raw.theme.starters, raw.owned.map { it.creatureId }.toSet()).mapNotNull { raw.theme.creature(it) }
             } else emptyList()
-            data.copy(rewards = RewardsView(raw.theme, egg, owned, companion, starters))
+            val idle = if (doneToday) 0 else raw.lastDoneBefore?.let { java.time.temporal.ChronoUnit.DAYS.between(it, day).toInt() } ?: 0
+            data.copy(rewards = RewardsView(raw.theme, egg, owned, companion, starters), idleDays = idle)
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
