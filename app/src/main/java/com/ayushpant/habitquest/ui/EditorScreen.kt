@@ -418,6 +418,13 @@ fun EditorScreen(
                         }
                         Hint("Points count by the date. The time is only for the reminder.")
                     }
+                    if (id != 0L && name.isNotBlank()) {
+                        val calendarContext = LocalContext.current
+                        OutlinedButton(onClick = {
+                            runCatching { calendarContext.startActivity(
+                                com.ayushpant.habitquest.calendar.CalendarLink.insertIntent(name.trim(), dueDate, dueTime)) }
+                        }) { Text("📅 Add to calendar") }
+                    }
                 }
             }
 

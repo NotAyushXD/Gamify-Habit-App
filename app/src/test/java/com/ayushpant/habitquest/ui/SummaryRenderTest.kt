@@ -783,6 +783,46 @@ class SummaryRenderTest {
     }
 
     @Test
+    @Config(qualifiers = "w390dp-h960dp-xhdpi")
+    fun openTasksSitAboveHabitsAndTasksStayBelowWhenNoneAreOpen() {
+        org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
+            .grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val date = LocalDate.of(2026, 12, 18)
+        val zone = ZoneId.systemDefault()
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val repo = HabitRepository(db, Clock.fixed(date.atTime(9, 15).atZone(zone).toInstant(), zone))
+        val vm = TodayViewModel(repo)
+        try {
+            runBlocking {
+                repo.saveHabit(startingHabit("Read", date))
+                repo.saveTask(com.ayushpant.habitquest.data.Task(name = "Call the bank", dueDate = date.minusDays(1),
+                    basePoints = 10, createdDate = date.minusDays(2)))
+            }
+            compose.setContent { HabitQuestTheme {
+                Scaffold(bottomBar = { PaperNavigation("today") {} }) { pad ->
+                    Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
+                        TodayScreen(vm, onAdd = {}, onEditHabit = {}, onEditTask = {}, campaign = db.campaign())
+                    }
+                }
+            } }
+            compose.waitUntil(8_000) { compose.onAllNodesWithText("Call the bank").fetchSemanticsNodes().isNotEmpty() }
+            val taskTop = compose.onNodeWithText("Call the bank").fetchSemanticsNode().boundsInRoot.top
+            val habitTop = compose.onNodeWithText("Read").fetchSemanticsNode().boundsInRoot.top
+            assertEquals("an open task should be above the habits", true, taskTop < habitTop)
+            save(File("build/render").apply { mkdirs() }, "tasks-first.png")
+            compose.onNodeWithText("Complete").performClick()
+            compose.waitUntil(8_000) { compose.onAllNodesWithText("Reopen").fetchSemanticsNodes().isNotEmpty() }
+            val doneTop = compose.onNodeWithText("Call the bank").fetchSemanticsNode().boundsInRoot.top
+            val habitTop2 = compose.onNodeWithText("Read").fetchSemanticsNode().boundsInRoot.top
+            assertEquals("with no open task the list goes below the habits", true, doneTop > habitTop2)
+        } finally {
+            vm.viewModelScope.cancel()
+            db.close()
+        }
+    }
+
+    @Test
     fun renderWelcome() {
         compose.setContent { HabitQuestTheme { WelcomeScreen {} } }
         compose.mainClock.advanceTimeBy(500)

@@ -237,6 +237,26 @@ fun SettingsScreen(
                     }
                 }
             }
+            Section("Calendar") {
+                val calendarContext = LocalContext.current
+                var showCalendar by remember { mutableStateOf(com.ayushpant.habitquest.calendar.CalendarPrefs.on(calendarContext)
+                    && com.ayushpant.habitquest.calendar.CalendarPrefs.granted(calendarContext)) }
+                val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+                    showCalendar = ok
+                    com.ayushpant.habitquest.calendar.CalendarPrefs.set(calendarContext, ok)
+                }
+                SwitchRow("Show today's calendar on Today", showCalendar) { on ->
+                    if (!on) {
+                        showCalendar = false
+                        com.ayushpant.habitquest.calendar.CalendarPrefs.set(calendarContext, false)
+                    } else if (com.ayushpant.habitquest.calendar.CalendarPrefs.granted(calendarContext)) {
+                        showCalendar = true
+                        com.ayushpant.habitquest.calendar.CalendarPrefs.set(calendarContext, true)
+                    } else askCalendar.launch(Manifest.permission.READ_CALENDAR)
+                }
+                Text("Read only: events are shown next to your tasks and never change your points. " +
+                    "To put a task on your calendar, open the task and tap Add to calendar.", style = MaterialTheme.typography.bodySmall)
+            }
             Section("Quiet hours") {
                 SwitchRow("No popups during quiet hours", s.quietEnabled) { on -> save { it.copy(quietEnabled = on) } }
                 if (s.quietEnabled) {

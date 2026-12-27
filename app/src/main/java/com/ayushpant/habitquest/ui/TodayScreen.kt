@@ -84,6 +84,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -361,6 +362,15 @@ fun TodayScreen(
                         else -> 4
                     }
                 }.then(order))
+            // Today's calendar events (read only), only when the user switched it on and allowed it.
+            val calendarContext = LocalContext.current
+            val calendarEvents by androidx.compose.runtime.produceState(emptyList<com.ayushpant.habitquest.calendar.CalendarEvent>(), today.day) {
+                value = if (com.ayushpant.habitquest.calendar.CalendarPrefs.on(calendarContext)) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.ayushpant.habitquest.calendar.CalendarEvents.today(calendarContext, today.day)
+                    }
+                } else emptyList()
+            }
             Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
@@ -402,6 +412,20 @@ fun TodayScreen(
                         )
                         if (goal != null) item(key = "next-goal") { NextGoalCard(goal) }
                     }
+                    // Open tasks come first: they have a due date and can go overdue. With none open the list stays below.
+                    val tasksFirst = today.tasks.any { !it.isDone }
+                    fun LazyListScope.taskSection() {
+                        if (calendarEvents.isNotEmpty()) item(key = "calendar") { CalendarCard(calendarEvents) }
+                        if (today.tasks.isNotEmpty()) item(key = "tasks-heading") {
+                            SectionHeading("Tasks", "${today.tasks.count { it.isDone }} of ${today.tasks.size}")
+                        }
+                        items(today.tasks.sortedWith(compareBy({ it.isDone }, { it.task.dueDate }, { it.task.dueTime ?: LocalTime.MAX })),
+                            key = { "task-${it.task.id}" }) { t ->
+                            TaskRow(t, onCheck = { if (t.isDone) vm.reopenTask(t.task.id) else vm.completeTask(t.task.id) },
+                                onOpen = { onEditTask(t.task.id) })
+                        }
+                    }
+                    if (tasksFirst) taskSection()
                     item {
                         SectionHeading("Your habits") {
                             if (scheduled > 0) Text("$logged of $scheduled", style = MaterialTheme.typography.labelLarge,
@@ -446,13 +470,7 @@ fun TodayScreen(
                             Text(if (showRest) "Hide resting habits" else "Show resting habits (${resting.size})")
                         }
                     }
-                    if (today.tasks.isNotEmpty()) item {
-                        SectionHeading("Tasks", "${today.tasks.count { it.isDone }} of ${today.tasks.size}")
-                    }
-                    items(today.tasks, key = { "task-${it.task.id}" }) { t ->
-                        TaskRow(t, onCheck = { if (t.isDone) vm.reopenTask(t.task.id) else vm.completeTask(t.task.id) },
-                            onOpen = { onEditTask(t.task.id) })
-                    }
+                    if (!tasksFirst) taskSection()
 
                 }
                 celebration?.let { result ->
@@ -996,5 +1014,23 @@ private fun CoachCard(step: CoachStep, anyDone: Boolean, onCoach: (CoachStep?) -
                 }
             }
         }
+    }
+}
+
+/** Today's calendar events, read only. They never change a task or a point. */
+@Composable
+private fun CalendarCard(events: List<com.ayushpant.habitquest.calendar.CalendarEvent>) {
+    val colors = MaterialTheme.colorScheme
+    val zone = java.time.ZoneId.systemDefault()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
+        .background(colors.surfaceVariant.copy(alpha = .5f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("📅 On your calendar today", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        events.take(3).forEach { e ->
+            val time = if (e.allDay) "All day" else java.time.Instant.ofEpochMilli(e.begin).atZone(zone).toLocalTime().format(HHMM)
+            Text("$time  ${e.title}", style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        if (events.size > 3) Text("+${events.size - 3} more", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
