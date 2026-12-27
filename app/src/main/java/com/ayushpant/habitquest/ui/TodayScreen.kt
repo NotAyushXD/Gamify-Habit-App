@@ -264,6 +264,10 @@ fun TodayScreen(
     campaign: CampaignDao? = null,
     onFirstHabit: () -> Unit = { onAdd(ItemKind.HABIT) },
     onEndEasyWeek: () -> Unit = {},
+    /** The new-user walkthrough: null when finished or never started. */
+    coach: CoachStep? = null,
+    onCoach: (CoachStep?) -> Unit = {},
+    onCoachWorld: () -> Unit = {},
 ) {
     val data by vm.state.collectAsStateWithLifecycle()
     val week by vm.checkedDays.collectAsStateWithLifecycle()
@@ -378,6 +382,9 @@ fun TodayScreen(
                     }
                     PauseRules.activeUntil(today.day)?.let { until ->
                         item(key = "easy-week") { EasyWeekCard(until, onResume = onEndEasyWeek) }
+                    }
+                    if (coach != null && today.habits.isNotEmpty()) item(key = "coach") {
+                        CoachCard(coach, anyDone = today.habits.any { it.isDone }, onCoach = onCoach, onWorld = onCoachWorld)
                     }
                     if (!canRemind && today.habits.isNotEmpty()) item(key = "reminder-permission") {
                         ReminderPermissionCard(onTurnOn = ::turnOnReminders)
@@ -955,5 +962,39 @@ private fun EasyWeekCard(until: java.time.LocalDate, onResume: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium)
         }
         OutlinedButton(onClick = onResume) { Text("Resume") }
+    }
+}
+
+/** Three short steps for a new user, shown on Today one at a time. Every step can be skipped. */
+@Composable
+private fun CoachCard(step: CoachStep, anyDone: Boolean, onCoach: (CoachStep?) -> Unit, onWorld: () -> Unit) {
+    // Checking in moves the first step on by itself.
+    androidx.compose.runtime.LaunchedEffect(step, anyDone) {
+        val next = nextCoachStep(step, anyDone)
+        if (next != step) onCoach(next)
+    }
+    val colors = MaterialTheme.colorScheme
+    val (title, text) = when (step) {
+        CoachStep.CHECK_IN -> "Your first win 🌱" to "Tap Check in next to a habit when you have done it. That is all it takes."
+        CoachStep.FIRST_WIN -> "That is your first win!" to "You earned points and coins, and your egg grew. The Next reward line shows what is coming next."
+        CoachStep.WORLD -> "Your check-ins become steps" to "Open World to walk the trail with your partner. Every habit you finish moves you along."
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
+            .background(colors.primaryContainer, RoundedCornerShape(16.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (step) {
+                CoachStep.CHECK_IN -> TextButton(onClick = { onCoach(null) }) { Text("Skip the tour") }
+                CoachStep.FIRST_WIN -> Button(onClick = { onCoach(CoachStep.WORLD) }) { Text("Got it") }
+                CoachStep.WORLD -> {
+                    Button(onClick = onWorld) { Text("Take a look") }
+                    TextButton(onClick = { onCoach(null) }) { Text("Later") }
+                }
+            }
+        }
     }
 }

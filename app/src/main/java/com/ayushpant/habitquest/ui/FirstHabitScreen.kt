@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,14 +36,11 @@ import com.ayushpant.habitquest.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val starterHabits = listOf("Drink water", "Walk", "Read").map { name ->
-    QUICK_HABITS.single { it.name == name }
-}
-
-/** A suggestion opens the regular editor. Only its Add button writes a habit. */
+/** Pick one to three habits with one tap each. Nothing is saved until Start; "Add my own" opens the regular editor. */
 @Composable
-fun FirstHabitScreen(onChoose: (String?) -> Unit, onSkip: () -> Unit) {
+fun FirstHabitScreen(onStart: (List<String>) -> Unit, onCustom: () -> Unit, onSkip: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(listOf<String>()) }
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.background)) {
         val compact = maxHeight < 715.dp
         Column(Modifier.fillMaxSize()) {
@@ -51,31 +49,38 @@ fun FirstHabitScreen(onChoose: (String?) -> Unit, onSkip: () -> Unit) {
                 .padding(horizontal = if (compact) 15.dp else 20.dp, vertical = if (compact) 10.dp else 18.dp)) {
                 WillowbyWelcome()
                 Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
-                Text("Start with one habit", fontFamily = PaperSerif, fontSize = if (compact) 27.sp else 31.sp,
+                Text("What do you want to build?", fontFamily = PaperSerif, fontSize = if (compact) 27.sp else 31.sp,
                     lineHeight = 37.sp, letterSpacing = (-.8).sp)
-                Text("Your first check-in gives you 20 trail steps. Meet your partner in World.",
+                Text("Pick one to three. Each check-in earns points and grows your egg. You can change them any time.",
                     Modifier.padding(top = 5.dp, bottom = if (compact) 12.dp else 18.dp), style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant)
                 Column(Modifier.fillMaxWidth().glass(radius = 20)) {
-                    starterHabits.forEachIndexed { index, habit ->
+                    START_HABITS.forEachIndexed { index, name ->
+                        val habit = QUICK_HABITS.single { it.name == name }
+                        val on = name in picked
                         if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = colors.outlineVariant)
-                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button,
-                            onClickLabel = "Customize ${habit.name}", onClick = { onChoose(habit.name) })
+                        Row(Modifier.fillMaxWidth().clickable(role = Role.Checkbox, onClickLabel = if (on) "Remove ${habit.name}" else "Add ${habit.name}",
+                            onClick = { picked = if (on) picked - name else if (picked.size < 3) picked + name else picked })
                             .padding(horizontal = 14.dp, vertical = if (compact) 8.dp else 14.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(habit.emoji, fontSize = 24.sp)
                             Column(Modifier.weight(1f)) {
                                 Text(habit.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text("Daily · ${habit.from}–${habit.to}", style = MaterialTheme.typography.bodySmall,
-                                    color = colors.onSurfaceVariant)
+                                Text("Any time of day", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                             }
-
+                            Box(Modifier.size(26.dp).clip(CircleShape).background(if (on) colors.primary else colors.surfaceVariant),
+                                contentAlignment = Alignment.Center) { if (on) Text("✓", color = colors.onPrimary, fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
                 Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
-                OutlinedButton(onClick = { onChoose(null) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-
-                    Text("Create my own habit", style = MaterialTheme.typography.titleMedium)
+                Button(onClick = { onStart(picked) }, enabled = picked.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text(if (picked.isEmpty()) "Pick a habit to start" else "Start with ${picked.size} habit${if (picked.size == 1) "" else "s"}",
+                        style = MaterialTheme.typography.titleMedium)
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onCustom, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text("Add my own", style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

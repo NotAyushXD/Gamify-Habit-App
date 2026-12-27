@@ -44,7 +44,10 @@ import com.ayushpant.habitquest.ui.WorldScreen
 import com.ayushpant.habitquest.ui.EditorScreen
 import com.ayushpant.habitquest.ui.Welcome
 import com.ayushpant.habitquest.ui.WelcomeScreen
+import com.ayushpant.habitquest.ui.Coach
+import com.ayushpant.habitquest.ui.CoachStep
 import com.ayushpant.habitquest.ui.FirstHabitScreen
+import com.ayushpant.habitquest.ui.startingHabit
 import com.ayushpant.habitquest.ui.GuideAction
 import com.ayushpant.habitquest.ui.GuideScreen
 import com.ayushpant.habitquest.ui.ZonesScreen
@@ -97,7 +100,11 @@ class MainActivity : ComponentActivity() {
                 var gameTab by rememberSaveable { mutableStateOf("world") }
                 var previousGameTab by rememberSaveable { mutableStateOf<String?>(null) }
                 var journalVisit by rememberSaveable { mutableIntStateOf(0) }
-                fun finishStart() {
+                val startScope = androidx.compose.runtime.rememberCoroutineScope()
+                var coach by remember { mutableStateOf(Coach.get(this@MainActivity)) }
+                fun setCoach(step: CoachStep?) { coach = step; Coach.set(this@MainActivity, step) }
+                fun finishStart(coached: Boolean = false) {
+                    if (coached) setCoach(CoachStep.CHECK_IN)
                     Welcome.markSeen(this@MainActivity)
                     nav.navigate("today") {
                         popUpTo("start") { inclusive = true }
@@ -137,21 +144,28 @@ class MainActivity : ComponentActivity() {
                     ) {
                         composable("start") {
                             FirstHabitScreen(
-                                onChoose = { name ->
-                                    nav.navigate("firstHabit/" + android.net.Uri.encode(name ?: "custom")) { launchSingleTop = true }
+                                onStart = { names ->
+                                    startScope.launch {
+                                        names.forEach { repo.saveHabit(startingHabit(it, repo.today())) }
+                                        finishStart(coached = true)
+                                    }
                                 },
-                                onSkip = ::finishStart,
+                                onCustom = { nav.navigate("firstHabit/custom") { launchSingleTop = true } },
+                                onSkip = { finishStart() },
                             )
                         }
                         composable("firstHabit/{preset}") { entry ->
                             EditorScreen(repo, ItemKind.HABIT, 0L, onDone = { nav.popBackStack() },
-                                firstHabit = entry.arguments?.getString("preset"), onSaved = ::finishStart)
+                                firstHabit = entry.arguments?.getString("preset"), onSaved = { finishStart(coached = true) })
                         }
                         composable("today") {
                             val vm: TodayViewModel = viewModel(factory = viewModelFactory { initializer { TodayViewModel(repo, createSavedStateHandle()) } })
                             TodayScreen(
                                 vm = vm,
                                 onFirstHabit = { nav.navigate("start") { launchSingleTop = true } },
+                                coach = coach,
+                                onCoach = ::setCoach,
+                                onCoachWorld = { setCoach(null); openTab("world") },
                                 onEndEasyWeek = { app.appScope.launch { app.pauses.end(java.time.LocalDate.now()) } },
                                 onAdd = { kind -> nav.navigate(if (kind == ItemKind.TASK) "task/0" else "habit/0") },
                                 onEditHabit = { id -> nav.navigate("habit/$id") },
