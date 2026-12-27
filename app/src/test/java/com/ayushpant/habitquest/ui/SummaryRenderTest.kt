@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.ayushpant.habitquest.balance.maskOf
@@ -474,7 +475,7 @@ class SummaryRenderTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    @Config(qualifiers = "w390dp-h960dp-xhdpi")
     fun sixHabitsOnToday() {
         // A user with reminders on does not see the "Reminders are off" card.
         org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
@@ -748,7 +749,7 @@ class SummaryRenderTest {
             compose.onNodeWithText("Drink water").performClick()
             await("Tomorrow · 09:00")
             await("Choose a partner")
-            compose.onNodeWithText("Drink water · After breakfast").assertIsDisplayed()
+            compose.onNodeWithText("Drink water · After breakfast").performScrollTo().assertIsDisplayed()
             compose.mainClock.advanceTimeBy(500)
             save(out, "first-done.png")
             compose.onNodeWithText("Undo").performClick()

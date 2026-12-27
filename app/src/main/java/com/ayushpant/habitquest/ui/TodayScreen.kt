@@ -1,5 +1,7 @@
 package com.ayushpant.habitquest.ui
 
+import com.ayushpant.habitquest.stats.NextGoal
+import com.ayushpant.habitquest.stats.nextGoal
 import com.ayushpant.habitquest.reminders.ReminderScheduler
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.activity.result.contract.ActivityResultContracts
@@ -377,6 +379,15 @@ fun TodayScreen(
                     }
                     if (today.idleDays >= 3 && today.habits.isNotEmpty()) item {
                         WelcomeBackCard(today.idleDays)
+                    }
+                    if (today.habits.isNotEmpty() && today.rewards.starterChoices.isEmpty()) {
+                        val goal = nextGoal(
+                            eggCoinsLeft = today.rewards.egg?.let { it.needed - it.total },
+                            pointsToLevel = today.level.toNext, nextLevel = today.level.number + 1,
+                            streak = today.habits.maxOfOrNull { it.streakDays } ?: 0,
+                            doneToday = scheduled > 0 && logged == scheduled,
+                        )
+                        if (goal != null) item(key = "next-goal") { NextGoalCard(goal) }
                     }
                     item {
                         SectionHeading("Your habits") {
@@ -906,5 +917,19 @@ private fun ReminderPermissionCard(onTurnOn: () -> Unit) {
             Text("Allow notifications so Habit Quest can nudge you when a habit is due.", style = MaterialTheme.typography.bodyMedium)
         }
         Button(onClick = onTurnOn) { Text("Turn on") }
+    }
+}
+
+/** One line that says what the next reward is, so there is always a reason to come back. */
+@Composable
+private fun NextGoalCard(goal: NextGoal) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)
+            .background(colors.surfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(goal.emoji, style = MaterialTheme.typography.titleMedium)
+        Text(goal.text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }
