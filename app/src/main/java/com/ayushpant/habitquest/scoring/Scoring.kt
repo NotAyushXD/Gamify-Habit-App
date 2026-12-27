@@ -204,4 +204,4 @@ fun closeDay(
 const val EVERY_DAY_MASK = 0b111_1111
 
 fun isScheduledOn(daysMask: Int, date: LocalDate): Boolean =
-    daysMask and (1 shl (date.dayOfWeek.value - 1)) != 0
+    daysMask and (1 shl (date.dayOfWeek.value - 1)) != 0 && !PauseRules.covers(date)

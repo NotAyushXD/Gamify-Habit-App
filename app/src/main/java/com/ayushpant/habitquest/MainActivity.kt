@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
                             TodayScreen(
                                 vm = vm,
                                 onFirstHabit = { nav.navigate("start") { launchSingleTop = true } },
+                                onEndEasyWeek = { app.appScope.launch { app.pauses.end(java.time.LocalDate.now()) } },
                                 onAdd = { kind -> nav.navigate(if (kind == ItemKind.TASK) "task/0" else "habit/0") },
                                 onEditHabit = { id -> nav.navigate("habit/$id") },
                                 onEditTask = { id -> nav.navigate("task/$id") },
@@ -213,6 +214,7 @@ class MainActivity : ComponentActivity() {
                             SettingsScreen(
                                 onBack = { nav.popBackStack() },
                                 reminders = app.reminders,
+                                pauses = app.pauses,
                                 backup = { ProgressBackupSection(app.database, app::rescheduleReminders) },
                                 onLinkHabit = { id, type -> nav.navigate("habit/$id?type=${type.name}") },
                                 onZones = { nav.navigate("zones") },

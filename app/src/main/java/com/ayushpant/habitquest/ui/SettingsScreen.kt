@@ -1,5 +1,7 @@
 package com.ayushpant.habitquest.ui
 
+import com.ayushpant.habitquest.scoring.PauseRules
+import com.ayushpant.habitquest.data.PauseStore
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Intent
@@ -76,6 +78,7 @@ private val HHMM = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 fun SettingsScreen(
     reminders: ReminderRepository,
+    pauses: PauseStore? = null,
     onLinkHabit: (habitId: Long, type: HabitType) -> Unit = { _, _ -> },
     onZones: () -> Unit = {},
     /** A permission may have changed: register zones and alarms again. */
@@ -218,6 +221,22 @@ fun SettingsScreen(
             }
 
             val s = settings ?: return@Column
+            if (pauses != null) Section("Easy week") {
+                var tick by remember { mutableIntStateOf(0) }
+                val today = remember { java.time.LocalDate.now() }
+                val until = remember(tick) { PauseRules.activeUntil(today) }
+                if (until != null) {
+                    Text("Your habits are resting until ${until.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM"))}. " +
+                        "No misses, no reminders, and your streaks, points and World are safe.")
+                    OutlinedButton(onClick = { scope.launch { pauses.end(today); tick++ } }) { Text("Resume now") }
+                } else {
+                    Text("Ill, travelling or need a break? Pause your habits. Days off are not misses: streaks stay, reminders stop.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { scope.launch { pauses.start(today, 3); tick++ } }) { Text("Pause 3 days") }
+                        OutlinedButton(onClick = { scope.launch { pauses.start(today, 7); tick++ } }) { Text("Pause a week") }
+                    }
+                }
+            }
             Section("Quiet hours") {
                 SwitchRow("No popups during quiet hours", s.quietEnabled) { on -> save { it.copy(quietEnabled = on) } }
                 if (s.quietEnabled) {

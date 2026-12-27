@@ -1,5 +1,6 @@
 package com.ayushpant.habitquest.ui
 
+import com.ayushpant.habitquest.scoring.PauseRules
 import com.ayushpant.habitquest.stats.NextGoal
 import com.ayushpant.habitquest.stats.nextGoal
 import com.ayushpant.habitquest.reminders.ReminderScheduler
@@ -262,6 +263,7 @@ fun TodayScreen(
     onSettings: () -> Unit = {},
     campaign: CampaignDao? = null,
     onFirstHabit: () -> Unit = { onAdd(ItemKind.HABIT) },
+    onEndEasyWeek: () -> Unit = {},
 ) {
     val data by vm.state.collectAsStateWithLifecycle()
     val week by vm.checkedDays.collectAsStateWithLifecycle()
@@ -373,6 +375,9 @@ fun TodayScreen(
                         TodayScenery(journey, today.day, title, companionMood(today.habits, time),
                             today.habits.count { it.isDone }, onWorld, onCollection)
                         if (today.habits.isNotEmpty()) WeekCheckIns(today.day, week)
+                    }
+                    PauseRules.activeUntil(today.day)?.let { until ->
+                        item(key = "easy-week") { EasyWeekCard(until, onResume = onEndEasyWeek) }
                     }
                     if (!canRemind && today.habits.isNotEmpty()) item(key = "reminder-permission") {
                         ReminderPermissionCard(onTurnOn = ::turnOnReminders)
@@ -931,5 +936,23 @@ private fun NextGoalCard(goal: NextGoal) {
     ) {
         Text(goal.emoji, style = MaterialTheme.typography.titleMedium)
         Text(goal.text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Shown while an easy week is on: nothing is missed and nothing is lost. */
+@Composable
+private fun EasyWeekCard(until: java.time.LocalDate, onResume: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
+            .background(colors.primaryContainer, RoundedCornerShape(16.dp)).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Easy week 🌿", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Resting until ${until.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM"))}. Streaks and points are safe. Check in anything you like.",
+                style = MaterialTheme.typography.bodyMedium)
+        }
+        OutlinedButton(onClick = onResume) { Text("Resume") }
     }
 }

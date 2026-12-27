@@ -246,7 +246,8 @@ class HabitRepository(
     // ---- Reading -------------------------------------------------------------------------------
 
     fun observeToday(day: LocalDate): Flow<TodayData> = combine(
-        db.habits().observeActive(),
+        // Starting or ending an easy week writes a row that wakes this flow, so Today re-reads what is scheduled.
+        db.habits().observeActive().combine(db.appState().observe(PauseStore.KEY)) { habits, _ -> habits },
         db.sessions().observeForDay(day),
         db.streaks().observeAll(),
         db.dayBonus().observe(day),

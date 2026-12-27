@@ -130,6 +130,27 @@ class HabitRepositoryTest {
     }
 
     @Test
+    fun `an easy week keeps the streak with no freeze used and no miss`() = runBlocking {
+        val id = newHabit()
+        try {
+            for (d in 0L..2L) { setTime(monday.plusDays(d), 7, 0); repo.tickHabit(id) }   // Mon–Wed done: streak 3
+            // Thursday the user starts a 5-day easy week and does nothing until the next Wednesday.
+            setTime(monday.plusDays(3), 8, 0)
+            com.ayushpant.habitquest.scoring.PauseRules.set(
+                com.ayushpant.habitquest.scoring.PauseRules.withPause(emptyList(), monday.plusDays(3), 5))
+            setTime(monday.plusDays(8), 7, 0)   // Tuesday after: Thu–Mon paused, Tuesday itself is a normal day
+            repo.closePendingDays()
+            val streak = db.streaks().get(id)!!
+            assertEquals(3, streak.currentDays)       // nothing was missed
+            assertEquals(0, streak.freezesUsed)       // and no free miss was spent
+            repo.tickHabit(id)
+            assertEquals(4, habitToday(id).streakDays)
+        } finally {
+            com.ayushpant.habitquest.scoring.PauseRules.set(emptyList())
+        }
+    }
+
+    @Test
     fun `idle days count the days since the last check-in and reset when the user checks in`() = runBlocking {
         val id = newHabit()
         setTime(monday, 7, 0); repo.tickHabit(id)

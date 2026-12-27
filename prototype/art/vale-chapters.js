@@ -25,5 +25,5 @@ const ValeFieldNotes = {
 const ValePracticeMoves = {shellby:"Shell Bump", cindle:"Shoulder Feint", sprigby:"Rootbound Ram"};
 function valeHabitGoal(chapter) {
   const days = ValeFieldNotes[chapter].length;
-  return days === 1 ? "check off one scheduled habit" : `check off a scheduled habit on ${days} different days after the previous crest`;
+  return days === 1 ? "check off one scheduled habit" : `check off a scheduled habit on ${days} different days after the previous crest (a perfect day counts twice)`;
 }

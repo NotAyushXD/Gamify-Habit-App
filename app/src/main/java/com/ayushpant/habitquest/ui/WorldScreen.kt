@@ -1,5 +1,6 @@
 package com.ayushpant.habitquest.ui
 
+import com.ayushpant.habitquest.scoring.PauseRules
 import android.annotation.SuppressLint
 import android.app.TimePickerDialog
 import android.content.Context
@@ -73,6 +74,10 @@ internal fun worldSnapshot(habits: List<Habit>, sessions: List<Session>, tasks: 
     JSONObject().apply {
         put("journal", JSONObject().apply {
             journal.forEach { put(it.day.toEpochDay().toString(), JSONObject().put("score", it.score ?: 0).put("note", it.note)) }
+        })
+        // Easy-week pauses as epoch-day ranges: the World's own streak engine must treat them as rest days too.
+        put("paused", org.json.JSONArray().apply {
+            PauseRules.all().forEach { put(org.json.JSONArray().put(it.first.toEpochDay()).put(it.second.toEpochDay())) }
         })
         put("habits", habits.rows { h ->
             JSONObject().put("id", h.id).put("name", h.name).put("type", h.type.name)

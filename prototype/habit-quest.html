@@ -472,6 +472,9 @@ const monthEnd = (d) => { const x = dd(d); const n = new Date(Date.UTC(x.getUTCF
 const plural = (n) => (n === 1 ? "" : "s");
 const dayCount = (n) => (n === 1 ? "1 day" : `${n} days`);
 const ALL_DAYS = [true, true, true, true, true, true, true];
+/* Easy-week pauses sent by the app: a paused day is a rest day (no miss, no streak loss), like the Kotlin rules. */
+let PAUSED = [];
+const dayOn = (h, d) => !!h.days[weekday(d)] && !PAUSED.some(([a, b]) => d >= a && d <= b);
 
 /* ---------- scoring/Scoring.kt ---------- */
 const roundHalfUp = (x) => Math.floor(Math.round(x * 1e6) / 1e6 + 0.5);
@@ -822,7 +825,9 @@ function habitStats(db, c, today) {
     if (session.status === "CONFIRMED" && session.day <= today &&
         (session.scheduled ?? c.S[session.habitId]?.[session.day]?.sched)) days.add(session.day);
   }
-  return {streak, days};
+  // A perfect day (every planned habit done) also counts for a second chapter day: generous, never a loss.
+  const perfect = new Set([...days].filter(d => (c.dayBonus[d] || 0) > 0));
+  return {streak, days, perfect};
 }
 function chapterProgress(db, D, gym) {
   const count = ValeFieldNotes[gym.n].length;
@@ -830,7 +835,7 @@ function chapterProgress(db, D, gym) {
   const since = gym.n === 1 ? db.world.since - 1 : db.world.crestDays?.[previous] ?? D.today;
   const open = gym.n === 1 || db.world.badges.includes(previous);
   const earned = db.world.badges.includes(gym.id) ? count : open
-    ? Math.min(count, [...D.hs.days].filter(day => day > since).length) : 0;
+    ? Math.min(count, [...D.hs.days].filter(day => day > since).length + [...D.hs.perfect].filter(day => day > since).length) : 0;
   return {earned, ok: earned === count, ratio: earned/count, text: valeHabitGoal(gym.n),
     remaining:count-earned, progress: `${earned} of ${count} check-in day${plural(count)}`};
 }
@@ -1090,19 +1095,36 @@ function dailyQuests(db, D) {
     reward: { balls: 3, coins: 20 }, label: "3 Poké Balls · 20 coins" });
   return q.map((x) => ({ ...x, claimed: done(x.id) }));
 }
+/* Weekly challenges (Monday to Sunday): the loop that never ends. Claim-only gifts; a quiet week costs nothing. */
+function weeklyQuests(db, D) {
+  const ws = weekStart(D.today);
+  const days = [...D.hs.days].filter(d => d >= ws && d <= D.today).length;
+  const perfect = [...D.hs.perfect].filter(d => d >= ws && d <= D.today).length;
+  const defs = [
+    { id: "w0", text: "Check in on 3 different days", have: days, need: 3, reward: { balls: 2, coins: 20 }, label: "2 Poké Balls · 20 coins" },
+    { id: "w1", text: "Check in on 5 different days", have: days, need: 5, reward: { balls: 3, coins: 40 }, label: "3 Poké Balls · 40 coins" },
+    { id: "w2", text: "Have 2 perfect days", have: perfect, need: 2, reward: { balls: 4, coins: 60 }, label: "4 Poké Balls · 60 coins" },
+  ];
+  return defs.map(x => ({ ...x, weekly: true, done: x.have >= x.need, progress: `${Math.min(x.have, x.need)} of ${x.need}`,
+    claimed: !!db.world.quests?.[`${ws}:${x.id}`] }));
+}
 function QuestCard({ db, D, act }) {
-  const qs = dailyQuests(db, D), n = qs.filter((x) => x.done).length;
-  if (!qs.length) return null;
+  const daily = dailyQuests(db, D), weekly = weeklyQuests(db, D);
+  return (<>{daily.length > 0 && <QuestList title="Daily quests" qs={daily} D={D} act={act} />}
+    <QuestList title="This week" qs={weekly} D={D} act={act} /></>);
+}
+function QuestList({ title, qs, D, act }) {
+  const n = qs.filter((x) => x.done).length;
   return (
     <section>
-      <SectionHead title="Daily quests" right={`${n} of ${qs.length} done`} />
+      <SectionHead title={title} right={`${n} of ${qs.length} done`} />
       <Card className="py-1 divide-y divide-olv overflow-hidden">
         {qs.map((x) => (
           <div key={x.id} className="flex items-center gap-3 px-4 py-2.5">
             <span className={cx("w-6 h-6 rounded-full grid place-items-center shrink-0", x.done ? "bg-primary" : "border-2 border-outline")}>{x.done && <I.Check size={14} strokeWidth={3} className="text-onprimary" />}</span>
-            <div className="flex-1 min-w-0"><div className={cx("text-[14.5px] font-semibold truncate", x.claimed ? "text-onsv" : "text-fg")}>{x.text}</div><div className="text-[12px] text-onsv">{x.label}</div></div>
+            <div className="flex-1 min-w-0"><div className={cx("text-[14.5px] font-semibold truncate", x.claimed ? "text-onsv" : "text-fg")}>{x.text}</div><div className="text-[12px] text-onsv">{x.label}{x.progress && !x.done ? ` · ${x.progress}` : ""}</div></div>
             {x.claimed ? <span className="text-[12px] font-semibold text-onsv">Claimed</span>
-              : <Btn kind={x.done ? "filled" : "outlined"} className="h-8 px-3 text-[12.5px]" disabled={!x.done} onClick={() => act.claimQuest(D.today, x)}>Claim</Btn>}
+              : <Btn kind={x.done ? "filled" : "outlined"} className="h-8 px-3 text-[12.5px]" disabled={!x.done} onClick={() => act.claimQuest(x.weekly ? weekStart(D.today) : D.today, x)}>Claim</Btn>}
           </div>))}
       </Card>
     </section>
@@ -1262,7 +1284,7 @@ function computeAll(db, today) {
     const rec = {};
     for (let d = h.created; d <= today; d++) {
       if (h.deleted != null && d >= h.deleted) break;
-      const sched = !!h.days[weekday(d)];
+      const sched = dayOn(h, d);
       const conf = (byHD[h.id + ":" + d] || []).slice().sort((a, b) => a.start - b.start || a.id - b.id);
       const prom = db.promises.find((p) => p.habitId === h.id && p.dueDay === d);
       let pts = 0, bonus = 0;
@@ -1326,7 +1348,7 @@ function deriveToday(db, now) {
     const done = todays.filter((s) => s.status === "CONFIRMED").sort((a, b) => a.start - b.start);
     const promise = db.promises.find((p) => p.habitId === h.id && p.dueDay === today);
     return {
-      habit: h, sched: !!h.days[weekday(today)], done: done.length > 0, sessions: done, points: r.pts || 0,
+      habit: h, sched: dayOn(h, today), done: done.length > 0, sessions: done, points: r.pts || 0,
       streak: st.cur + (done.length ? 1 : 0), freezeUsed: st.fw === weekStart(today) && st.fu > 0,
       suggested: todays.find((s) => s.status === "SUGGESTED"), inProgress: todays.find((s) => s.status === "IN_PROGRESS"),
       promise, skip: db.skips.find((k) => k.habitId === h.id && k.day === today), comebackPending: st.cb,
@@ -6248,7 +6270,7 @@ function readCampaign(raw, tracker) {
     db.sessions = db.sessions.map(session => {
       if (session.scheduled != null || session.status !== "CONFIRMED") return session;
       const h = plans.get(session.habitId);
-      return {...session, scheduled:!!(h && h.created <= session.day && (h.deleted == null || session.day < h.deleted) && h.days[weekday(session.day)])};
+      return {...session, scheduled:!!(h && h.created <= session.day && (h.deleted == null || session.day < h.deleted) && dayOn(h, session.day))};
     });
     if (db.world.badges.some(id => !Number.isInteger(db.world.crestDays?.[id]))) {
       // First-win rewards distinguish crest victories from later rematches in older saves.
@@ -6340,6 +6362,7 @@ const nativeClock = () => { const d = new Date(); return {day:realToday(),min:d.
 // Room owns the tracker. Keep campaign-only data and the companion that earned each check-in.
 // A check-in made before the first partner was chosen has no companion yet: it is stamped once one exists (same day or later), so it is never lost.
 function projectTracker(db, incoming, day) {
+  PAUSED = incoming.paused || [];
   const since = db.world.since;
   const oldHabits = new Map(db.habits.map(h => [h.id,h]));
   const oldSessions = new Map(db.sessions.map(s => [s.id,s]));
@@ -6351,7 +6374,7 @@ function projectTracker(db, incoming, day) {
   const companionOn = d => d >= (db.journeyDay ?? Infinity) ? db.companion : null;
   const sessions = incoming.sessions.filter(s => s.day >= since && plans.has(s.habitId)).map(s => {
     const old = oldSessions.get(s.id), h = plans.get(s.habitId);
-    return {...s, scheduled:old?.scheduled ?? h.days[weekday(s.day)], comp:old && old.comp != null ? old.comp : companionOn(s.day),
+    return {...s, scheduled:old?.scheduled ?? dayOn(h, s.day), comp:old && old.comp != null ? old.comp : companionOn(s.day),
       ws:old?.ws ?? h.ws, we:old?.we ?? h.we};
   });
   const tasks = incoming.tasks.filter(t => t.doneDay == null || t.doneDay >= since).map(t => {
@@ -6627,11 +6650,11 @@ function App({saved, roomRevision, firstRewardDay}) {
     rememberPartnerDay: day => upd(x => x.partnerDay >= day ? x : {...x,partnerDay:day}),
     markSeen: (k) => upd((x) => ({ ...x, world: { ...x.world, seen: [...new Set([...(x.world.seen || []), k])] } })),
     claimQuest: (day, q) => {
-      if (day !== now.day || !q.done || q.claimed) return;
+      if ((q.weekly ? day !== weekStart(now.day) : day !== now.day) || !q.done || q.claimed) return;
       const key = `${day}:${q.id}`;
       upd(x => x.world.quests?.[key] ? x : {...x, bonusCoins:x.bonusCoins + (q.reward.coins || 0),
         world:{...x.world, ballsBought:(x.world.ballsBought || 0) + (q.reward.balls || 0), quests:{...x.world.quests,[key]:true}}});
-      toast(`Quest done: ${q.label}`);
+      toast(`${q.weekly ? "Weekly challenge" : "Quest"} done: ${q.label}`);
     },
     fieldResearch: (cid, record) => upd(x => ({ ...x, dex: (x.dex || []).includes(cid) ? x.dex : [...(x.dex || []), cid],
       world: { ...x.world, fieldResearch: { ...x.world.fieldResearch, [cid]: record } } })),
