@@ -254,8 +254,8 @@ fun SettingsScreen(
                         com.ayushpant.habitquest.calendar.CalendarPrefs.set(calendarContext, true)
                     } else askCalendar.launch(Manifest.permission.READ_CALENDAR)
                 }
-                Text("Read only: events are shown next to your tasks and never change your points. " +
-                    "To put a task on your calendar, open the task and tap Add to calendar.", style = MaterialTheme.typography.bodySmall)
+                Text("Today's events appear in your Tasks list. Tap Done on one when you have done it: it counts as a task and earns task points. " +
+                    "Nothing counts until you tap. To put a task on your calendar, open the task and tap Add to calendar.", style = MaterialTheme.typography.bodySmall)
             }
             Section("Quiet hours") {
                 SwitchRow("No popups during quiet hours", s.quietEnabled) { on -> save { it.copy(quietEnabled = on) } }

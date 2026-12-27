@@ -239,6 +239,18 @@ class TodayViewModel(private val repo: HabitRepository, private val saved: Saved
     fun timeOf(session: Session): LocalTime = repo.localTimeOf(session.startTime)
 
     fun completeTask(taskId: Long) = viewModelScope.launch { repo.completeTask(taskId) }
+
+    /**
+     * Ticking a calendar event is the user's own action: it becomes a normal task due today, completed right away,
+     * so it earns the usual task points. Nothing happens unless the user taps Done.
+     */
+    fun completeEvent(title: String) = viewModelScope.launch {
+        val day = repo.today()
+        val name = title.trim().take(120).ifBlank { return@launch }
+        val id = repo.saveTask(com.ayushpant.habitquest.data.Task(name = name, dueDate = day, basePoints = 0, createdDate = day,
+            mbsMask = com.ayushpant.habitquest.balance.maskOf(com.ayushpant.habitquest.balance.suggestDimensions(name))))
+        repo.completeTask(id)
+    }
     fun reopenTask(taskId: Long) = viewModelScope.launch { repo.reopenTask(taskId) }
 }
 
@@ -269,6 +281,10 @@ fun TodayScreen(
     coach: CoachStep? = null,
     onCoach: (CoachStep?) -> Unit = {},
     onCoachWorld: () -> Unit = {},
+    /** Today's calendar events. The default reads the phone's calendar, only when the user switched it on. */
+    calendarSource: suspend (android.content.Context, java.time.LocalDate) -> List<com.ayushpant.habitquest.calendar.CalendarEvent> = { c, d ->
+        if (com.ayushpant.habitquest.calendar.CalendarPrefs.on(c)) com.ayushpant.habitquest.calendar.CalendarEvents.today(c, d) else emptyList()
+    },
 ) {
     val data by vm.state.collectAsStateWithLifecycle()
     val week by vm.checkedDays.collectAsStateWithLifecycle()
@@ -365,11 +381,7 @@ fun TodayScreen(
             // Today's calendar events (read only), only when the user switched it on and allowed it.
             val calendarContext = LocalContext.current
             val calendarEvents by androidx.compose.runtime.produceState(emptyList<com.ayushpant.habitquest.calendar.CalendarEvent>(), today.day) {
-                value = if (com.ayushpant.habitquest.calendar.CalendarPrefs.on(calendarContext)) {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        com.ayushpant.habitquest.calendar.CalendarEvents.today(calendarContext, today.day)
-                    }
-                } else emptyList()
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { calendarSource(calendarContext, today.day) }
             }
             Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
                 LazyColumn(
@@ -415,14 +427,20 @@ fun TodayScreen(
                     // Open tasks come first: they have a due date and can go overdue. With none open the list stays below.
                     val tasksFirst = today.tasks.any { !it.isDone }
                     fun LazyListScope.taskSection() {
-                        if (calendarEvents.isNotEmpty()) item(key = "calendar") { CalendarCard(calendarEvents) }
-                        if (today.tasks.isNotEmpty()) item(key = "tasks-heading") {
-                            SectionHeading("Tasks", "${today.tasks.count { it.isDone }} of ${today.tasks.size}")
+                        // A calendar event with the same name as a task today is that task (for example one added to the calendar).
+                        val events = calendarEvents.filter { e -> today.tasks.none { it.task.name.trim().equals(e.title.trim(), ignoreCase = true) } }
+                        val sorted = today.tasks.sortedWith(compareBy({ it.isDone }, { it.task.dueDate }, { it.task.dueTime ?: LocalTime.MAX }))
+                        if (sorted.isNotEmpty() || events.isNotEmpty()) item(key = "tasks-heading") {
+                            SectionHeading("Tasks", if (today.tasks.isEmpty()) "" else "${today.tasks.count { it.isDone }} of ${today.tasks.size}")
                         }
-                        items(today.tasks.sortedWith(compareBy({ it.isDone }, { it.task.dueDate }, { it.task.dueTime ?: LocalTime.MAX })),
-                            key = { "task-${it.task.id}" }) { t ->
-                            TaskRow(t, onCheck = { if (t.isDone) vm.reopenTask(t.task.id) else vm.completeTask(t.task.id) },
-                                onOpen = { onEditTask(t.task.id) })
+                        items(sorted.filter { !it.isDone }, key = { "task-${it.task.id}" }) { t ->
+                            TaskRow(t, onCheck = { vm.completeTask(t.task.id) }, onOpen = { onEditTask(t.task.id) })
+                        }
+                        items(events, key = { "event-${it.begin}-${it.title}" }) { e ->
+                            EventRow(e, onDone = { vm.completeEvent(e.title) })
+                        }
+                        items(sorted.filter { it.isDone }, key = { "task-${it.task.id}" }) { t ->
+                            TaskRow(t, onCheck = { vm.reopenTask(t.task.id) }, onOpen = { onEditTask(t.task.id) })
                         }
                     }
                     if (tasksFirst) taskSection()
@@ -1017,20 +1035,21 @@ private fun CoachCard(step: CoachStep, anyDone: Boolean, onCoach: (CoachStep?) -
     }
 }
 
-/** Today's calendar events, read only. They never change a task or a point. */
+/** A calendar event in the Tasks list. It scores nothing until the user taps Done, which turns it into a completed task. */
 @Composable
-private fun CalendarCard(events: List<com.ayushpant.habitquest.calendar.CalendarEvent>) {
+private fun EventRow(e: com.ayushpant.habitquest.calendar.CalendarEvent, onDone: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val zone = java.time.ZoneId.systemDefault()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
-        .background(colors.surfaceVariant.copy(alpha = .5f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text("📅 On your calendar today", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        events.take(3).forEach { e ->
-            val time = if (e.allDay) "All day" else java.time.Instant.ofEpochMilli(e.begin).atZone(zone).toLocalTime().format(HHMM)
-            Text("$time  ${e.title}", style = MaterialTheme.typography.bodyMedium, maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    val time = if (e.allDay) "All day" else timeOfMillis(e.begin).format(HHMM)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Mark ${e.title} done", onClick = onDone)
+            .heightIn(min = 52.dp).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Text(e.title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text("\uD83D\uDCC5 $time · Calendar", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+            Text("Done", style = MaterialTheme.typography.labelLarge, color = colors.primary)
         }
-        if (events.size > 3) Text("+${events.size - 3} more", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        HorizontalDivider(color = colors.outlineVariant)
     }
 }

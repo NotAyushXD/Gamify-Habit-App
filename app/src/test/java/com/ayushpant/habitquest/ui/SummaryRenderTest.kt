@@ -823,6 +823,58 @@ class SummaryRenderTest {
     }
 
     @Test
+    @Config(qualifiers = "w390dp-h960dp-xhdpi")
+    fun aCalendarEventInTasksScoresOnlyWhenTheUserTapsDone() {
+        org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
+            .grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val date = LocalDate.of(2026, 12, 18)
+        val zone = ZoneId.systemDefault()
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val repo = HabitRepository(db, Clock.fixed(date.atTime(9, 15).atZone(zone).toInstant(), zone))
+        val vm = TodayViewModel(repo)
+        val at = { h: Int -> date.atTime(h, 0).atZone(zone).toInstant().toEpochMilli() }
+        val events = listOf(
+            com.ayushpant.habitquest.calendar.CalendarEvent("Dentist", at(15), at(16), false),
+            com.ayushpant.habitquest.calendar.CalendarEvent("Call the bank", at(11), at(12), false), // the same as a task: hidden
+        )
+        try {
+            runBlocking {
+                repo.saveHabit(startingHabit("Read", date))
+                repo.saveTask(com.ayushpant.habitquest.data.Task(name = "call the bank", dueDate = date, basePoints = 10, createdDate = date))
+            }
+            compose.setContent { HabitQuestTheme {
+                Scaffold(bottomBar = { PaperNavigation("today") {} }) { pad ->
+                    Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
+                        TodayScreen(vm, onAdd = {}, onEditHabit = {}, onEditTask = {}, campaign = db.campaign(),
+                            calendarSource = { _, _ -> events })
+                    }
+                }
+            } }
+            compose.waitUntil(8_000) { compose.onAllNodesWithText("Dentist").fetchSemanticsNodes().isNotEmpty() }
+            save(File("build/render").apply { mkdirs() }, "calendar-in-tasks.png")
+            assertEquals("a calendar event with a task's name is shown once, as the task", 1,
+                compose.onAllNodesWithText("Call the bank", ignoreCase = true).fetchSemanticsNodes().size)
+            // Nothing is scored before the tap.
+            assertEquals(1, runBlocking { repo.observeToday(date).first().tasks.size })
+            assertEquals(0, runBlocking { repo.observeToday(date).first().tasks.count { it.isDone } })
+            compose.onNodeWithText("Dentist").performClick()
+            compose.waitUntil(8_000) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                runBlocking { repo.observeToday(date).first().tasks.any { it.task.name == "Dentist" && it.isDone } }
+            }
+            val dentist = runBlocking { repo.observeToday(date).first().tasks.single { it.task.name == "Dentist" } }
+            assertEquals(true, dentist.isDone)
+            assertEquals(true, dentist.points > 0)
+            compose.waitUntil(8_000) { compose.onAllNodesWithText("Reopen").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals("it is now a task, not an event row", 1, compose.onAllNodesWithText("Dentist").fetchSemanticsNodes().size)
+        } finally {
+            vm.viewModelScope.cancel()
+            db.close()
+        }
+    }
+
+    @Test
     fun renderWelcome() {
         compose.setContent { HabitQuestTheme { WelcomeScreen {} } }
         compose.mainClock.advanceTimeBy(500)
