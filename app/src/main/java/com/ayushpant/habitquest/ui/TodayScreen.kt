@@ -338,8 +338,11 @@ fun TodayScreen(
         }
     }
     val hasHabits = data?.habits?.isNotEmpty() == true
-    LaunchedEffect(hasHabits, canRemind) {
-        if (hasHabits && !canRemind && !prefs.getBoolean("asked_notifications", false)) turnOnReminders()
+    // A new user is in the first two walkthrough steps: do not stack Android's question and the reminder card on top.
+    // The question comes after "Got it" (or "Skip the tour"), once the first win has been seen.
+    val firstWinInProgress = coach == CoachStep.CHECK_IN || coach == CoachStep.FIRST_WIN
+    LaunchedEffect(hasHabits, canRemind, firstWinInProgress) {
+        if (hasHabits && !canRemind && !firstWinInProgress && !prefs.getBoolean("asked_notifications", false)) turnOnReminders()
     }
 
     LifecycleResumeEffect(Unit) {
@@ -408,7 +411,7 @@ fun TodayScreen(
                     if (coach != null && today.habits.isNotEmpty()) item(key = "coach") {
                         CoachCard(coach, anyDone = today.habits.any { it.isDone }, onCoach = onCoach, onWorld = onCoachWorld)
                     }
-                    if (!canRemind && today.habits.isNotEmpty()) item(key = "reminder-permission") {
+                    if (!canRemind && !firstWinInProgress && today.habits.isNotEmpty()) item(key = "reminder-permission") {
                         ReminderPermissionCard(onTurnOn = ::turnOnReminders)
                     }
                     if (today.idleDays >= 3 && today.habits.isNotEmpty()) item {

@@ -703,8 +703,6 @@ class SummaryRenderTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp-xhdpi")
     fun newUserPicksHabitsAndIsWalkedThroughTheFirstWin() {
-        org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
-            .grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val date = LocalDate.of(2026, 12, 18)
         val zone = ZoneId.systemDefault()
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
@@ -741,6 +739,8 @@ class SummaryRenderTest {
             compose.onNodeWithText("Gym").performClick()
             compose.onNodeWithText("Start with 2 habits").performClick()
             await("Your first win")
+            // No notification permission yet: the reminder card must wait until the first win has been seen.
+            compose.onNodeWithText("Reminders are off").assertDoesNotExist()
             save(out, "first-today.png")
             val habits = runBlocking { repo.observeToday(date).first().habits.map { it.habit } }
             assertEquals(setOf("Read", "Gym"), habits.map { it.name }.toSet())
@@ -753,6 +753,8 @@ class SummaryRenderTest {
             save(out, "first-win.png")
             compose.onNodeWithText("Got it").performClick()
             await("Your check-ins become steps")
+            // After the first win the reminder card may appear.
+            await("Reminders are off")
             compose.onNodeWithText("Take a look").performClick()
             assertEquals(true, worldOpened)
             compose.onNodeWithText("Your check-ins become steps").assertDoesNotExist()
