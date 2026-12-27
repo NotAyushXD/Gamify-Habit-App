@@ -1079,6 +1079,15 @@ function dailyQuests(db, D) {
   const q = [];
   if (a) q.push({ id: "q0", text: `Finish ${a.habit.name}`, done: a.done, reward: { balls: 2 }, label: "2 Poké Balls" });
   if (b) q.push({ id: "q1", text: `Finish ${b.habit.name}`, done: b.done, reward: { coins: 20 }, label: "20 coins" });
+  // Streaks reach the world: a milestone day pays a gift (claim it any time that day).
+  const streaker = D.habits.filter(h => h.done && h.sched && CFG.milestones.includes(h.streak)).sort((x, y) => y.streak - x.streak)[0];
+  if (streaker) q.push({ id: "qs", text: `${streaker.streak}-day streak: ${streaker.habit.name}`, done: true,
+    reward: { balls: 3, coins: Math.min(60, streaker.streak * 2) }, label: `3 Poké Balls · ${Math.min(60, streaker.streak * 2)} coins` });
+  // Coming back is celebrated, never punished: after 3+ quiet days one check-in earns a welcome-back gift.
+  const before = [...D.hs.days].filter(d => d < D.today);
+  const away = before.length ? D.today - Math.max(...before) - 1 : 0;
+  if (away >= 3) q.push({ id: "qb", text: "Welcome back: check in once", done: D.habits.some(h => h.done),
+    reward: { balls: 3, coins: 20 }, label: "3 Poké Balls · 20 coins" });
   return q.map((x) => ({ ...x, claimed: done(x.id) }));
 }
 function QuestCard({ db, D, act }) {
@@ -4414,7 +4423,7 @@ const Butterfly = ({ x, y, color, delay }) => (
 );
 
 /* ---------- Story routes and meadow trailheads ---------- */
-const MENU = ["Story", "Party", WillowCamp.name, "Companidex", "Bag", "Practice match", "Battle Tower", "Field post", "Journal", "Town map", "How it works", "Focus together", "Lighting", "Save", "Close"];
+const MENU = ["Story", "Party", WillowCamp.name, "Companidex", "Bag", "Practice match", "Battle Tower", "Quests & post", "Journal", "Town map", "How it works", "Focus together", "Lighting", "Save", "Close"];
 const ROUTE_RIDER_SIZE = 47;
 const ROUTE_RIDER_HEIGHT = ROUTE_RIDER_SIZE * 1.12;
 const FIELD_RIDER_HEIGHT = 57;
@@ -5391,7 +5400,7 @@ function WorldScreen({ db, D, act, nav, now }) {
     else if (item === "Party") { if (!comp) say({ who: "Party", icon: "🎒", text: "No partner yet. Talk to Nana Rue: she’ll introduce you to her three couriers." }); else setParty(0); }
     else if (item === "Companidex") nav.tab("companion");
     else if (item === "Focus together") nav.push("focus");
-    else if (item === "Field post") nav.push("post");
+    else if (item === "Quests & post") nav.push("post");
     else if (item === "Practice match") practiceMatch();
     else if (item === "Battle Tower") {
       const t = w.tower || { floor: 1, best: 0 };
@@ -6805,7 +6814,7 @@ function App({saved, roomRevision, firstRewardDay}) {
   let screen;
   switch (top.route) {
     case "focus": screen = <FocusHome now={now} db={db} D={D} act={act} nav={nav}/>; break;
-    case "post": screen = <section className="h-full overflow-y-auto"><TopBar title="Field post" onBack={ANDROID_WORLD ? nav.back : undefined}/><div className="px-4"><FieldPost db={db} D={D} nav={nav}/></div><a className="block px-4 py-3 font-semibold text-primary" href="habit-quest-characters.html">Open field guide</a></section>; break;
+    case "post": screen = <section className="h-full overflow-y-auto"><TopBar title="Quests & post" onBack={ANDROID_WORLD ? nav.back : undefined}/><div className="px-4" style={{display:"flex",flexDirection:"column",gap:16}}>{db.habits.length > 0 && <QuestCard db={db} D={D} act={act} />}<FieldPost db={db} D={D} nav={nav}/></div><a className="block px-4 py-3 font-semibold text-primary" href="habit-quest-characters.html">Open field guide</a></section>; break;
     case "today": screen = <TodayScreen D={D} db={db} now={now} act={act} nav={nav} hop={hop} />; break;
     case "progress": screen = <ProgressScreen db={db} D={D} act={act} />; break;
     case "journal": screen = <JournalScreen db={db} D={D} act={act} nav={nav} />; break;
