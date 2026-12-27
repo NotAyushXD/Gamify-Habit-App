@@ -574,7 +574,8 @@ class HabitRepositoryTest {
         val first = celebrationFor(start, afterOne)!!
         assertFalse(first.big)
         assertEquals("Meditate logged", first.title)
-        assertEquals("+10 points · +10 coins", first.subtitle) // coins come with points (5a)
+        // Coins come with points (5a); while the first egg grows its progress is shown too (20 head start + 10 = 30%).
+        assertEquals("+10 points · +10 coins · Egg 30%", first.subtitle)
 
         repo.tickHabit(b)
         val perfect = celebrationFor(afterOne, today())!!

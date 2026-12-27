@@ -56,7 +56,10 @@ fun celebrationFor(before: TodayData, after: TodayData): Celebration? {
 
     val points = habit?.points ?: task!!.points
     val coins = after.coins - before.coins
-    val gain = "+$points points" + if (coins > 0) " · +$coins coins" else ""
+    // While the very first egg is growing, show how far it is: it is the first thing a new user works toward.
+    val firstEgg = after.rewards.egg?.takeIf { it.number == 1 && before.rewards.egg?.number == 1 && after.rewards.starterChoices.isEmpty() }
+    val eggPart = firstEgg?.let { " · Egg ${(it.progress * 100).toInt()}%" } ?: ""
+    val gain = "+$points points" + (if (coins > 0) " · +$coins coins" else "") + eggPart
     // Finishing the last habit also pays the daily bonus: say so in every receipt, not only the plain one.
     val perfectDay = after.dailyBonus > 0 && before.dailyBonus == 0
     val gainWithBonus = gain + if (perfectDay) " · Perfect day +${after.dailyBonus}" else ""
