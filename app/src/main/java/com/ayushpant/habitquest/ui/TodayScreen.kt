@@ -385,7 +385,8 @@ fun TodayScreen(
                     if (today.idleDays >= 3 && today.habits.isNotEmpty()) item {
                         WelcomeBackCard(today.idleDays)
                     }
-                    if (today.habits.isNotEmpty() && today.rewards.starterChoices.isEmpty()) {
+                    // While an easy week is on, paused days cannot build a streak, so the line would only confuse.
+                    if (today.habits.isNotEmpty() && today.rewards.starterChoices.isEmpty() && PauseRules.activeUntil(today.day) == null) {
                         val goal = nextGoal(
                             eggCoinsLeft = today.rewards.egg?.let { it.needed - it.total },
                             pointsToLevel = today.level.toNext, nextLevel = today.level.number + 1,
